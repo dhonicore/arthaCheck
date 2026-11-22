@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   addExpense,
   createBudget,
@@ -13,6 +13,12 @@ import {
 } from '../lib/api';
 import { categoryLabel, formatRupees } from '../lib/format';
 import { AllocationBar } from '../components/money';
+import {
+  UNDO_WINDOW_MS,
+  buildExpenseSnapshot,
+  snapshotLabel,
+  type ExpenseSnapshot,
+} from '../lib/reviewSafety';
 
 type ProfileForm = { monthlyIncome: string; plannedSavings: string };
 type ExpenseForm = { category: ExpenseCategory; amount: string; isExistingEmi: boolean };
@@ -58,6 +64,46 @@ export default function Budget() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<StoredExpense | null>(null);
+  const [toast, setToast] = useState<{
+    key: number;
+    message: string;
+    undo: ExpenseSnapshot | null;
+  } | null>(null);
+  const submittingRef = useRef<string | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
+
+  // Clear any pending undo countdown on unmount so no timer outlives the page.
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current !== null) {
+        window.clearTimeout(undoTimerRef.current);
+        undoTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  function clearToast() {
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    setToast(null);
+  }
+
+  function showToast(message: string, undo: ExpenseSnapshot | null) {
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    setToast({ key: Date.now(), message, undo });
+    if (undo !== null) {
+      undoTimerRef.current = window.setTimeout(() => {
+        undoTimerRef.current = null;
+        setToast(null);
+      }, UNDO_WINDOW_MS);
+    }
+  }
 
   const load = useCallback(async (signal?: AbortSignal): Promise<BudgetView | null> => {
     const view = await getBudget(signal);
@@ -86,20 +132,79 @@ export default function Budget() {
     return () => controller.abort();
   }, [load]);
 
-  async function run(key: string, action: () => Promise<string | null>): Promise<void> {
+  async function run(
+    key: string,
+    action: () => Promise<{ note: string | null; undo?: ExpenseSnapshot | null }>,
+  ): Promise<void> {
+    // Ref guard: React state updates are async, so a rapid double-click could
+    // otherwise fire the same submission twice before buttons disable.
+    if (submittingRef.current !== null) return;
+    submittingRef.current = key;
     setBusy(key);
     setActionError(null);
     setFieldErrors({});
     setAnnouncement(null);
+    setConfirmDelete(null);
+    // A new action abandons any pending undo (single-slot policy, stated in the toast).
+    clearToast();
     try {
-      const note = await action();
+      const result = await action();
       await load();
-      if (note) setAnnouncement(note);
+      if (result.note) {
+        setAnnouncement(result.note);
+        showToast(result.note, result.undo ?? null);
+      }
     } catch (error) {
       setActionError(messageOf(error));
     } finally {
+      submittingRef.current = null;
       setBusy(null);
     }
+  }
+
+  async function undoDelete(snapshot: ExpenseSnapshot): Promise<void> {
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    setToast(null);
+    await run('undo-delete', async () => {
+      await addExpense(snapshot.profileId, {
+        category: snapshot.category,
+        amount: snapshot.amount,
+        isExistingEmi: snapshot.isExistingEmi,
+      });
+      return { note: `Restored ${snapshotLabel(snapshot)}.`, undo: null };
+    });
+  }
+
+  function askDelete(expense: StoredExpense): void {
+    setConfirmDelete(expense);
+    setActionError(null);
+  }
+
+  function cancelDelete(): void {
+    setConfirmDelete(null);
+  }
+
+  async function confirmDeleteExpense(expense: StoredExpense): Promise<void> {
+    if (!budget) return;
+    const snapshot = buildExpenseSnapshot({
+      profileId: budget.id,
+      category: expense.category,
+      amount: expense.amount,
+      isExistingEmi: expense.isExistingEmi,
+    });
+    const label = `${categoryLabel(expense.category)} ${formatRupees(expense.amount)}`;
+    setConfirmDelete(null);
+    await run(`delete-${expense.id}`, async () => {
+      await deleteExpense(expense.id);
+      if (editingId === expense.id) {
+        setEditingId(null);
+        setExpenseForm(emptyExpenseForm);
+      }
+      return { note: `${label} deleted.`, undo: snapshot };
+    });
   }
 
   function onProfileSubmit(event: FormEvent<HTMLFormElement>): void {
@@ -126,7 +231,7 @@ export default function Budget() {
     void run('profile', async () => {
       if (isNew) await createBudget({ monthlyIncome, plannedSavings });
       else await updateBudget(profileId, { monthlyIncome, plannedSavings });
-      return isNew ? 'Budget created.' : 'Income and savings updated.';
+      return { note: isNew ? 'Budget created.' : 'Income and savings updated.' };
     });
   }
 
@@ -156,7 +261,7 @@ export default function Budget() {
       const label = `${categoryLabel(input.category)} ${formatRupees(input.amount)}`;
       setExpenseForm(emptyExpenseForm);
       setEditingId(null);
-      return expenseId === null ? `${label} added.` : `${label} saved.`;
+      return expenseId === null ? { note: `${label} added.` } : { note: `${label} saved.` };
     });
   }
 
@@ -172,6 +277,7 @@ export default function Budget() {
     setFieldErrors({});
     setActionError(null);
     setAnnouncement(null);
+    setConfirmDelete(null);
   }
 
   function cancelEdit(): void {
@@ -198,6 +304,32 @@ export default function Budget() {
       <div className="sr-live" aria-live="polite" role="status">
         {announcement}
       </div>
+
+      {toast && (
+        <div className="notice notice--ok toast" role="status" aria-live="polite" key={toast.key}>
+          <p>{toast.message}</p>
+          <div className="button-row">
+            {toast.undo && (
+              <button
+                type="button"
+                className="button button--small"
+                onClick={() => void undoDelete(toast.undo as ExpenseSnapshot)}
+                disabled={busy !== null}
+              >
+                Undo within 8 seconds
+              </button>
+            )}
+            <button
+              type="button"
+              className="button button--small button--secondary"
+              onClick={clearToast}
+              disabled={busy !== null}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       {loading && (
         <p className="notice notice--loading" role="status">
@@ -426,22 +558,41 @@ export default function Budget() {
                           <button
                             type="button"
                             className="button button--small button--danger"
-                            onClick={() =>
-                              void run(`delete-${expense.id}`, async () => {
-                                await deleteExpense(expense.id);
-                                if (editingId === expense.id) {
-                                  setEditingId(null);
-                                  setExpenseForm(emptyExpenseForm);
-                                }
-                                return `${categoryLabel(expense.category)} ${formatRupees(expense.amount)} deleted.`;
-                              })
-                            }
+                            onClick={() => askDelete(expense)}
                             disabled={busy !== null}
                             aria-label={`Delete ${categoryLabel(expense.category)} expense`}
+                            aria-expanded={confirmDelete?.id === expense.id}
                           >
                             Delete
                           </button>
                         </div>
+                        {confirmDelete?.id === expense.id && (
+                          <div className="confirm-bar" role="alertdialog" aria-label={`Confirm deleting ${categoryLabel(expense.category)}`}>
+                            <p>
+                              Delete {categoryLabel(expense.category)}{' '}
+                              {formatRupees(expense.amount)}? This removes it from your budget.
+                            </p>
+                            <div className="button-row">
+                              <button
+                                type="button"
+                                className="button button--small button--secondary"
+                                onClick={cancelDelete}
+                                disabled={busy !== null}
+                                autoFocus
+                              >
+                                Keep
+                              </button>
+                              <button
+                                type="button"
+                                className="button button--small button--danger"
+                                onClick={() => void confirmDeleteExpense(expense)}
+                                disabled={busy !== null}
+                              >
+                                {busy === `delete-${expense.id}` ? 'Deleting…' : 'Yes, delete'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </li>
                     );
                   })}

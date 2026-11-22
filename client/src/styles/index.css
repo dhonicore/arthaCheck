@@ -1166,6 +1166,42 @@ input[type='checkbox'] {
   color: #1d3f7a;
 }
 
+.badge--confirmed {
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+
+/* Inline destructive confirm: the second, explicit action before anything is removed. */
+.confirm-bar {
+  margin-top: var(--s-3);
+  padding: var(--s-4);
+  border: 1px solid #f3c5c0;
+  border-radius: var(--r-md);
+  background: var(--danger-soft);
+  color: #7a241a;
+}
+
+.confirm-bar p {
+  margin: 0 0 var(--s-3);
+}
+
+.confirm-bar p:last-child {
+  margin-bottom: 0;
+}
+
+/* Visible success toast with optional Undo. Doubles as the aria-live region. */
+.toast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-3);
+}
+
+.toast p {
+  flex: 1 1 200px;
+}
+
 .badge--positive {
   background: var(--ok-soft);
   color: var(--ok-ink);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import {
   deleteDocument,
   getCandidates,
@@ -11,6 +11,14 @@ import {
   type ReviewCandidate,
   type UploadedDocument,
 } from '../lib/api';
+import {
+  clearConfirmedFields,
+  loadConfirmedFields,
+  provenanceLabel,
+  provenanceView,
+  resolveSaveKind,
+  saveConfirmedFields,
+} from '../lib/reviewSafety';
 
 const MAX_PDF_BYTES = 5 * 1024 * 1024;
 
@@ -79,19 +87,31 @@ function payloadFor(field: KfsField, draft: Draft): { payload?: { value: KfsValu
   }
 }
 
+const PRIORITY_FIELDS: KfsField[] = ['principal', 'interestRate', 'apr', 'emi'];
+
 type FieldRowProps = {
   candidate: ReviewCandidate;
   draft: Draft;
   busy: boolean;
   error?: string;
+  confirmed: boolean;
   onChange: (field: KfsField, patch: Partial<Draft>) => void;
   onManual: (field: KfsField) => void;
   onSave: (field: KfsField) => void;
 };
 
-function FieldRow({ candidate, draft, busy, error, onChange, onManual, onSave }: FieldRowProps) {
+function FieldRow({ candidate, draft, busy, error, confirmed, onChange, onManual, onSave }: FieldRowProps) {
   const field = candidate.field;
   const inputId = `kfs-${field}`;
+  const view = provenanceView(candidate.provenance, confirmed);
+  const badgeClass =
+    view === 'confirmed'
+      ? 'badge badge--confirmed'
+      : view === 'edited'
+        ? 'badge badge--edited'
+        : view === 'from-document'
+          ? 'badge badge--warning'
+          : 'badge badge--none';
   return (
     <li className="review-field">
       <div className="review-field-head">
@@ -102,13 +122,7 @@ function FieldRow({ candidate, draft, busy, error, onChange, onManual, onSave }:
           <span className={`badge badge--${candidate.confidence ?? 'none'}`}>
             Confidence: {candidate.confidence ?? 'not extracted'}
           </span>
-          <span className={`badge badge--${candidate.provenance === 'user_edited' ? 'edited' : 'plain'}`}>
-            {candidate.provenance === 'user_edited'
-              ? 'user_edited'
-              : candidate.provenance === 'extracted'
-                ? 'extracted'
-                : 'not entered'}
-          </span>
+          <span className={badgeClass}>{provenanceLabel(view)}</span>
         </div>
       </div>
 
@@ -160,8 +174,12 @@ function FieldRow({ candidate, draft, busy, error, onChange, onManual, onSave }:
       )}
 
       <p className="source-line">
-        <span className="source-label">Source snippet:</span>{' '}
-        {candidate.sourceSnippet ? <code>{candidate.sourceSnippet}</code> : <em>none — entered manually</em>}
+        <span className="source-label">Original document text:</span>{' '}
+        {candidate.sourceSnippet ? (
+          <code>{candidate.sourceSnippet}</code>
+        ) : (
+          <em>No text was extracted for this field — enter it yourself.</em>
+        )}
       </p>
       {candidate.note && <p className="hint">{candidate.note}</p>}
 
@@ -190,9 +208,15 @@ export default function KfsReview() {
   const [uploading, setUploading] = useState(false);
   const [busyField, setBusyField] = useState<KfsField | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removedNote, setRemovedNote] = useState<string | null>(null);
+  const [confirmedFields, setConfirmedFields] = useState<KfsField[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<KfsField, string>>>({});
   const [dragging, setDragging] = useState(false);
+  const saveGuardRef = useRef(false);
+  const uploadGuardRef = useRef(false);
+  const removeGuardRef = useRef(false);
 
   const messageOf = (problem: unknown) =>
     problem instanceof Error ? problem.message : 'Something went wrong';
@@ -201,6 +225,14 @@ export default function KfsReview() {
     const result = await getCandidates(id);
     setCandidates(result.candidates);
     setDrafts(Object.fromEntries(result.candidates.map((candidate) => [candidate.field, draftFor(candidate)])));
+    // Keep only confirmations that still apply to user-saved fields.
+    const stored = loadConfirmedFields(localStorage, id);
+    const savedFields = new Set(
+      result.candidates.filter((c) => c.provenance === 'user_edited').map((c) => c.field),
+    );
+    const applicable = stored.filter((field) => savedFields.has(field));
+    setConfirmedFields(applicable);
+    saveConfirmedFields(localStorage, id, applicable);
   }, []);
 
   useEffect(() => {
@@ -231,8 +263,10 @@ export default function KfsReview() {
   }, [loadCandidates]);
 
   async function handleFile(file: File | undefined) {
-    if (!file) return;
+    if (!file || uploadGuardRef.current || uploading) return;
     setError(null);
+    setRemovedNote(null);
+    setConfirmRemove(false);
     if (!/\.pdf$/i.test(file.name)) {
       setError('Choose a file ending in .pdf');
       return;
@@ -241,6 +275,7 @@ export default function KfsReview() {
       setError('PDF must be 5 MB or smaller');
       return;
     }
+    uploadGuardRef.current = true;
     setUploading(true);
     try {
       const uploaded = await uploadDocument(file);
@@ -250,6 +285,7 @@ export default function KfsReview() {
     } catch (problem) {
       setError(messageOf(problem));
     } finally {
+      uploadGuardRef.current = false;
       setUploading(false);
     }
   }
@@ -278,39 +314,67 @@ export default function KfsReview() {
   }
 
   async function save(field: KfsField) {
-    if (!document) return;
+    if (!document || saveGuardRef.current || busyField !== null) return;
     const draft = drafts[field] ?? { value: '', unit: 'months' };
     const result = payloadFor(field, draft);
     if (result.error || !result.payload) {
       setFieldErrors((current) => ({ ...current, [field]: result.error ?? 'Invalid value' }));
       return;
     }
+    // Compare against the loaded candidate to distinguish an explicit
+    // confirmation (value matches the document) from an edit. Backend
+    // semantics are unchanged: every save stores provenance user_edited.
+    const loaded = candidates.find((candidate) => candidate.field === field);
+    const kind = resolveSaveKind({
+      candidateValue: loaded?.value ?? null,
+      candidateUnit: loaded?.unit ?? null,
+      draftValue: draft.value,
+      draftUnit: draft.unit,
+    });
+    saveGuardRef.current = true;
     setBusyField(field);
     setFieldErrors((current) => ({ ...current, [field]: undefined }));
     try {
       const saved = await saveCandidate(document.id, field, result.payload);
       setCandidates((current) => current.map((candidate) => (candidate.field === field ? saved : candidate)));
       setDrafts((current) => ({ ...current, [field]: draftFor(saved) }));
+      setConfirmedFields((current) => {
+        const next =
+          kind === 'confirmed'
+            ? [...new Set([...current, field])]
+            : current.filter((name) => name !== field);
+        saveConfirmedFields(localStorage, document.id, next);
+        return next;
+      });
     } catch (problem) {
       setFieldErrors((current) => ({ ...current, [field]: messageOf(problem) }));
     } finally {
+      saveGuardRef.current = false;
       setBusyField(null);
     }
   }
 
   async function removeDocument() {
-    if (!document) return;
+    if (!document || removeGuardRef.current || removing) return;
+    removeGuardRef.current = true;
     setRemoving(true);
     try {
       await deleteDocument(document.id);
+      // Document deletion is permanent (file + record are removed server-side),
+      // so no undo is offered here — unlike expense deletion, which is restorable.
+      clearConfirmedFields(localStorage, document.id);
       localStorage.removeItem(KFS_STORAGE_KEY);
+      setRemovedNote(`Removed ${document.originalName}. The file and all saved field values are gone.`);
       setDocument(null);
       setCandidates([]);
       setDrafts({});
+      setConfirmedFields([]);
+      setConfirmRemove(false);
       setError(null);
     } catch (problem) {
       setError(messageOf(problem));
     } finally {
+      removeGuardRef.current = false;
       setRemoving(false);
     }
   }
@@ -362,46 +426,110 @@ export default function KfsReview() {
         </div>
       </section>
 
+      {removedNote && (
+        <div className="notice notice--ok" role="status">
+          <p>{removedNote}</p>
+        </div>
+      )}
+
       {document && (
         <>
           <section className="panel" aria-labelledby="document-heading">
             <div className="panel-heading">
               <h2 id="document-heading">Document</h2>
-              <div className="button-row">
-                <button
-                  type="button"
-                  className="button button--small button--danger"
-                  onClick={() => void removeDocument()}
-                  disabled={removing}
-                >
-                  {removing ? 'Removing…' : 'Remove document'}
-                </button>
-              </div>
             </div>
             <p><strong>{document.originalName}</strong></p>
             {!document.hasText && (
               <p className="notice notice--warning">{document.message}</p>
             )}
+            {!confirmRemove ? (
+              <div className="button-row">
+                <button
+                  type="button"
+                  className="button button--small button--danger"
+                  onClick={() => {
+                    setConfirmRemove(true);
+                    setRemovedNote(null);
+                  }}
+                  disabled={removing}
+                >
+                  Remove document
+                </button>
+              </div>
+            ) : (
+              <div className="confirm-bar" role="alertdialog" aria-label="Confirm document removal">
+                <p>
+                  Remove <strong>{document.originalName}</strong> and all saved field values?
+                  The uploaded file is deleted permanently. <strong>This cannot be undone.</strong>
+                </p>
+                <div className="button-row">
+                  <button
+                    type="button"
+                    className="button button--small button--secondary"
+                    onClick={() => setConfirmRemove(false)}
+                    disabled={removing}
+                    autoFocus
+                  >
+                    Keep document
+                  </button>
+                  <button
+                    type="button"
+                    className="button button--small button--danger"
+                    onClick={() => void removeDocument()}
+                    disabled={removing}
+                  >
+                    {removing ? 'Removing…' : 'Yes, remove document'}
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
 
           <section className="panel" aria-labelledby="fields-heading">
-            <h2 id="fields-heading">Review and correct all eight fields</h2>
+            <h2 id="fields-heading">Key figures to verify first</h2>
             <p className="hint">
-              Each value keeps its source snippet and confidence until you save a correction; then
-              its provenance becomes <code>user_edited</code>.
+              Principal, interest rate, APR and EMI decide what the loan costs. Each shows the
+              exact text it came from — check it against your KFS before confirming.
             </p>
             <ul className="review-list">
-              {KFS_FIELD_NAMES.map((field) => {
-                const candidate =
-                  candidates.find((item) => item.field === field) ??
-                  ({ field, value: null, unit: null, sourceSnippet: null, confidence: null, note: null, provenance: null } as ReviewCandidate);
+              {PRIORITY_FIELDS.map((field) => (
+                <FieldRow
+                  key={field}
+                  candidate={
+                    candidates.find((item) => item.field === field) ??
+                    ({ field, value: null, unit: null, sourceSnippet: null, confidence: null, note: null, provenance: null } as ReviewCandidate)
+                  }
+                  draft={drafts[field] ?? { value: '', unit: 'months' }}
+                  busy={busyField === field}
+                  error={fieldErrors[field]}
+                  confirmed={confirmedFields.includes(field)}
+                  onChange={changeDraft}
+                  onManual={enterManually}
+                  onSave={(name) => void save(name)}
+                />
+              ))}
+            </ul>
+          </section>
+
+          <section className="panel" aria-labelledby="other-fields-heading">
+            <h2 id="other-fields-heading">Other fields</h2>
+            <p className="hint">
+              Badges tell you where each value stands: “From your document” still needs checking,
+              “Confirmed” means you saved it unchanged, “Edited by you” means you changed or typed it.
+            </p>
+            <ul className="review-list">
+              {KFS_FIELD_NAMES.filter((field) => !PRIORITY_FIELDS.includes(field)).map((field) => {
                 return (
                   <FieldRow
                     key={field}
-                    candidate={candidate}
+                    candidate={
+                      candidates.find((item) => item.field === field) ??
+                      ({ field, value: null, unit: null, sourceSnippet: null, confidence: null, note: null, provenance: null } as ReviewCandidate)
+                    }
                     draft={drafts[field] ?? { value: '', unit: 'months' }}
                     busy={busyField === field}
                     error={fieldErrors[field]}
+                    confirmed={confirmedFields.includes(field)}
                     onChange={changeDraft}
                     onManual={enterManually}
                     onSave={(name) => void save(name)}
