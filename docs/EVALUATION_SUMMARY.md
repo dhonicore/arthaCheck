@@ -9,7 +9,9 @@ quotes, completion rates, or satisfaction scores have been invented.
 - Problem framing and target user are frozen in `BUILD_PLAN.md` §§2–3: households making a loan
   decision with scattered budget information, dense KFS text, and scheme rules spread across portals.
 - Consent script and 10 anonymous survey questions are ready in `docs/survey-questions.md`; success
-  thresholds are written there but **not yet evaluated**.
+  thresholds are written there but **not yet evaluated**. The 5-person usability script is in
+  `docs/usability-test-script.md`, the results calculator is `npm run validation:summary`, and the
+  claim-to-evidence map is `docs/evidence-to-claim.md`.
 - `docs/evaluation-template.csv` contains **headers only** — zero responses.
 - Prototype usability tasks from §3.3 (five people) are **pending**.
 - Official source links were checked on 2026-11-22; results are in `docs/source-log.md`.
