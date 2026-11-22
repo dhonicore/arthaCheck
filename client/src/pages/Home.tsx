@@ -11,7 +11,8 @@ import {
   type LoanImpact,
   type UploadedDocument,
 } from '../lib/api';
-import { formatRupees } from '../lib/format';
+import { categoryLabel, formatRupees } from '../lib/format';
+import { AllocationBar, CategoryBars, type CategorySlice } from '../components/money';
 
 export type HomeTab = 'budget' | 'kfs' | 'impact' | 'schemes' | 'results' | 'privacy';
 
@@ -44,6 +45,26 @@ function readStoredDocument(): UploadedDocument | null {
   } catch {
     return null;
   }
+}
+
+function slicesFor(budget: BudgetView): CategorySlice[] {
+  const byCategory = new Map<string, { amount: number; isEmi: boolean }>();
+  for (const expense of budget.expenses) {
+    const existing = byCategory.get(expense.category) ?? { amount: 0, isEmi: false };
+    existing.amount += expense.amount;
+    existing.isEmi = existing.isEmi || expense.isExistingEmi;
+    byCategory.set(expense.category, existing);
+  }
+  const income = budget.monthlyIncome > 0 ? budget.monthlyIncome : 1;
+  return [...byCategory.entries()]
+    .map(([category, entry]) => ({
+      category,
+      label: categoryLabel(category),
+      amount: entry.amount,
+      isEmi: entry.isEmi,
+      share: Math.round((entry.amount / income) * 100),
+    }))
+    .sort((a, b) => b.amount - a.amount);
 }
 
 export default function Home({ onNavigate }: { onNavigate: (tab: HomeTab) => void }) {
@@ -148,34 +169,61 @@ export default function Home({ onNavigate }: { onNavigate: (tab: HomeTab) => voi
     };
   }, []);
 
-  const loanTarget: HomeTab =
-    loan && loan.kind === 'confirmed' ? 'impact' : 'kfs';
-
   const dataReady = budgetState === 'ready' && loan !== null && schemes !== null;
+  const loanTarget: HomeTab = loan && loan.kind === 'confirmed' ? 'impact' : 'kfs';
 
-  const nextStep =
-    !dataReady
-      ? null
-      : budgetState === 'ready' && !budget
-      ? { title: 'Set up your household budget first', body: 'Income, expenses and savings take about two minutes. Every figure on this page comes from what you save.', cta: 'Plan my Budget', tab: 'budget' as HomeTab }
-      : loan && loan.kind === 'none'
-        ? { title: 'Review your loan document next', body: 'Upload the KFS text PDF. ArthaCheck extracts eight fields with source snippets for you to confirm.', cta: 'Understand my Loan', tab: 'kfs' as HomeTab }
-        : loan && loan.kind === 'unconfirmed'
-          ? { title: 'Confirm the EMI to see its impact', body: 'The extracted EMI is only a candidate until you explicitly save it. Then the impact is calculated from your number.', cta: 'Review loan fields', tab: 'kfs' as HomeTab }
-          : schemes && schemes.kind === 'none'
-            ? { title: 'Answer a few optional scheme questions', body: 'Only categorical answers, stored on this device. Nothing is submitted anywhere.', cta: 'Check Schemes', tab: 'schemes' as HomeTab }
-            : { title: 'Everything is connected', body: 'Budget, confirmed EMI and scheme pointers stay in sync. Revisit any step to update the numbers.', cta: 'View EMI impact', tab: 'impact' as HomeTab };
+  const nextActions: Array<{ title: string; body: string; cta: string; tab: HomeTab }> = [];
+  if (dataReady && !budget) {
+    nextActions.push({
+      title: 'Set up the household budget',
+      body: 'Income, expenses and savings take about two minutes.',
+      cta: 'Plan my Budget',
+      tab: 'budget',
+    });
+  }
+  if (dataReady && loan && loan.kind === 'none') {
+    nextActions.push({
+      title: 'Review the loan document',
+      body: 'Upload the KFS text PDF; eight fields arrive with source snippets.',
+      cta: 'Understand my Loan',
+      tab: 'kfs',
+    });
+  }
+  if (dataReady && loan && loan.kind === 'unconfirmed') {
+    nextActions.push({
+      title: 'Confirm the EMI to unlock the impact',
+      body: 'The extracted EMI stays a candidate until you explicitly save it.',
+      cta: 'Review loan fields',
+      tab: 'kfs',
+    });
+  }
+  if (dataReady && schemes && schemes.kind === 'none') {
+    nextActions.push({
+      title: 'Answer a few optional scheme questions',
+      body: 'Categorical answers only, stored on this device.',
+      cta: 'Check Schemes',
+      tab: 'schemes',
+    });
+  }
+  if (nextActions.length === 0 && dataReady) {
+    nextActions.push({
+      title: 'Everything is connected',
+      body: 'Revisit any step; budget, confirmed EMI and scheme pointers stay in sync.',
+      cta: 'View EMI impact',
+      tab: 'impact',
+    });
+  }
 
   return (
     <main className="app-shell">
-      <section className="hero" aria-labelledby="home-heading">
+      <header className="masthead">
         <p className="eyebrow">ArthaCheck · Household money, made reviewable</p>
-        <h1 id="home-heading">Know where your household stands before you borrow.</h1>
+        <h1>Know where your household stands before you borrow.</h1>
         <p className="lede">
           Budget, loan document and scheme pointers in one place. You confirm every number;
           nothing is decided for you.
         </p>
-        <div className="hero-ctas">
+        <div className="hero-ctas" style={{ marginTop: 'var(--s-4)' }}>
           <button type="button" className="button" onClick={() => onNavigate('budget')}>
             Plan my Budget
           </button>
@@ -184,188 +232,189 @@ export default function Home({ onNavigate }: { onNavigate: (tab: HomeTab) => voi
           </button>
         </div>
         <p className="hero-note">Local only · No account · All figures come from your saved data.</p>
-      </section>
+      </header>
 
-      {nextStep === null ? (
-        <section className="next-step" aria-label="Suggested next step">
-          <p>
-            <strong>Getting your overview ready…</strong>
-            Loading your saved budget, loan and scheme state.
+      {budgetState === 'loading' && (
+        <div role="status" aria-label="Loading overview">
+          <p className="skeleton" />
+          <p className="skeleton" />
+        </div>
+      )}
+
+      {budgetState === 'error' && (
+        <div className="notice notice--error" role="alert">
+          <p>Could not load the budget: {budgetError}</p>
+        </div>
+      )}
+
+      {dataReady && budget && (
+        <div className="command-grid">
+          <section className="surplus-band" aria-labelledby="surplus-h">
+            <p className="eyebrow">Current surplus</p>
+            <p className="metric-value" id="surplus-h">{formatRupees(budget.currentSurplus)}</p>
+            <ul className="surplus-meta">
+              <li>
+                Income <strong>{formatRupees(budget.monthlyIncome)}</strong>
+              </li>
+              <li>
+                Expenses <strong>{formatRupees(budget.totals.essentialExpenses)}</strong>
+              </li>
+              <li>
+                Savings <strong>{formatRupees(budget.totals.plannedSavings)}</strong>
+              </li>
+              <li>
+                Existing EMIs <strong>{formatRupees(budget.totals.existingEmis)}</strong>
+              </li>
+            </ul>
+            <AllocationBar
+              income={budget.monthlyIncome}
+              essentials={budget.totals.essentialExpenses}
+              existingEmis={budget.totals.existingEmis}
+              savings={budget.totals.plannedSavings}
+              surplus={budget.currentSurplus}
+            />
+            <div className="home-card-actions" style={{ marginTop: 'var(--s-4)' }}>
+              <button type="button" className="button button--secondary" onClick={() => onNavigate('budget')}>
+                Open Budget
+              </button>
+            </div>
+          </section>
+
+          <div className="side-stack">
+            <section className="mini-panel" aria-labelledby="loan-h">
+              <h2 id="loan-h">Loan status</h2>
+              {loanError && (
+                <div className="notice notice--error" role="alert">
+                  <p>{loanError}</p>
+                </div>
+              )}
+              {loan?.kind === 'none' && (
+                <>
+                  <p>No loan document uploaded yet.</p>
+                  <button type="button" className="button" onClick={() => onNavigate('kfs')}>
+                    Understand my Loan
+                  </button>
+                </>
+              )}
+              {loan?.kind === 'unconfirmed' && (
+                <>
+                  <p>
+                    {loan.document.originalName} uploaded
+                    {loan.extractedEmi !== null ? ` · candidate EMI ${formatRupees(loan.extractedEmi)}` : ''}.
+                    Confirm the EMI to calculate its impact.
+                  </p>
+                  <button type="button" className="button" onClick={() => onNavigate('kfs')}>
+                    Review loan fields
+                  </button>
+                </>
+              )}
+              {loan?.kind === 'confirmed' && (
+                <>
+                  <p className="mini-figure">{formatRupees(loan.impact.surplusAfterLoan)}</p>
+                  <p>
+                    Surplus after {formatRupees(loan.impact.inputs.newEmi)} confirmed EMI · burden{' '}
+                    {loan.impact.emiBurden === null ? 'n/a' : `${loan.impact.emiBurden}%`}
+                  </p>
+                  <button type="button" className="button button--secondary" onClick={() => onNavigate('impact')}>
+                    View EMI impact
+                  </button>
+                </>
+              )}
+            </section>
+
+            <section className="mini-panel" aria-labelledby="schemes-h">
+              <h2 id="schemes-h">Scheme pointers</h2>
+              {schemes?.kind === 'none' && (
+                <>
+                  <p>No scheme answers saved. A few optional questions unlock preliminary pointers.</p>
+                  <button type="button" className="button button--secondary" onClick={() => onNavigate('schemes')}>
+                    Check Schemes
+                  </button>
+                </>
+              )}
+              {schemes?.kind === 'profile' && (
+                <>
+                  <p>
+                    {schemes.answers} answer{schemes.answers === 1 ? '' : 's'} saved on this device.
+                  </p>
+                  <button type="button" className="button button--secondary" onClick={() => onNavigate('results')}>
+                    View results
+                  </button>
+                </>
+              )}
+              {schemes?.kind === 'results' && (
+                <>
+                  <p className="mini-figure">
+                    {schemes.possible} possible · {schemes.needsInfo} need info
+                  </p>
+                  <p>
+                    {schemes.notMatched} not matched · {schemes.infoOnly} information only. Pointers,
+                    never decisions.
+                  </p>
+                  <button type="button" className="button button--secondary" onClick={() => onNavigate('results')}>
+                    View results
+                  </button>
+                </>
+              )}
+            </section>
+          </div>
+        </div>
+      )}
+
+      {dataReady && !budget && (
+        <section className="panel" aria-labelledby="empty-budget-h">
+          <h2 id="empty-budget-h">Start with your budget</h2>
+          <p className="hint">
+            Set up income, expenses and savings to unlock the surplus, the allocation view and the
+            category breakdown below.
           </p>
-        </section>
-      ) : (
-        <section className="next-step" aria-label="Suggested next step">
-          <p>
-            <strong>{nextStep.title}</strong>
-            {nextStep.body}
-          </p>
-          <button type="button" className="button button--secondary" onClick={() => onNavigate(nextStep.tab)}>
-            {nextStep.cta}
-          </button>
+          <div className="button-row">
+            <button type="button" className="button" onClick={() => onNavigate('budget')}>
+              Plan my Budget
+            </button>
+          </div>
         </section>
       )}
 
-      <div className="home-grid">
-        <article className="panel home-card" aria-labelledby="home-budget-h">
-          <h2 id="home-budget-h">Budget snapshot</h2>
-          {budgetState === 'loading' && (
-            <div role="status" aria-label="Loading budget">
-              <p className="skeleton" />
-              <p className="skeleton" />
-            </div>
-          )}
-          {budgetState === 'error' && (
-            <div className="notice notice--error" role="alert">
-              <p>{budgetError ?? 'Could not load the budget.'}</p>
-            </div>
-          )}
-          {budgetState === 'ready' && !budget && (
-            <>
-              <p className="hint">No budget saved yet. Set one up to unlock every number below.</p>
-              <div className="home-card-actions">
-                <button type="button" className="button" onClick={() => onNavigate('budget')}>
-                  Plan my Budget
-                </button>
-              </div>
-            </>
-          )}
-          {budgetState === 'ready' && budget && (
-            <>
-              <p className="metric-value">{formatRupees(budget.currentSurplus)}</p>
-              <p className="hint">
-                Current surplus · income {formatRupees(budget.monthlyIncome)} · expenses{' '}
-                {formatRupees(budget.totals.essentialExpenses)} · existing EMIs{' '}
-                {formatRupees(budget.totals.existingEmis)}
+      {dataReady && budget && (
+        <section className="panel" aria-labelledby="cashflow-h">
+          <div className="panel-heading">
+            <h2 id="cashflow-h">Where the income goes</h2>
+            <span className="pill">{budget.expenses.length} expense{budget.expenses.length === 1 ? '' : 's'}</span>
+          </div>
+          <CategoryBars slices={slicesFor(budget)} />
+          <div className="definitions">
+            <details className="definition">
+              <summary>How is this read?</summary>
+              <p>
+                Bars scale each category against income. Existing EMIs are part of total expenses and
+                counted once. Every figure comes from the saved budget via the API.
               </p>
-              <div className="home-card-actions">
-                <button type="button" className="button button--secondary" onClick={() => onNavigate('budget')}>
-                  Open Budget
-                </button>
-              </div>
-            </>
-          )}
-        </article>
+            </details>
+          </div>
+        </section>
+      )}
 
-        <article className="panel home-card" aria-labelledby="home-loan-h">
-          <h2 id="home-loan-h">Loan snapshot</h2>
-          {loan === null && !loanError && (
-            <div role="status" aria-label="Loading loan document">
-              <p className="skeleton" />
-              <p className="skeleton" />
-            </div>
-          )}
-          {loanError && (
-            <div className="notice notice--error" role="alert">
-              <p>{loanError}</p>
-            </div>
-          )}
-          {loan?.kind === 'none' && (
-            <>
-              <p className="hint">No loan document uploaded. Start with the KFS text PDF.</p>
-              <div className="home-card-actions">
-                <button type="button" className="button" onClick={() => onNavigate('kfs')}>
-                  Understand my Loan
+      {dataReady && (
+        <section className="panel" aria-labelledby="next-h">
+          <div className="panel-heading">
+            <h2 id="next-h">Next actions</h2>
+          </div>
+          <ul className="action-list">
+            {nextActions.map((action) => (
+              <li key={action.title}>
+                <button type="button" onClick={() => onNavigate(action.tab)}>
+                  <span>
+                    <strong style={{ display: 'block' }}>{action.title}</strong>
+                    <span className="hint" style={{ margin: 0 }}>{action.body}</span>
+                  </span>
+                  <span className="arrow" aria-hidden="true">→</span>
                 </button>
-              </div>
-            </>
-          )}
-          {loan?.kind === 'unconfirmed' && (
-            <>
-              <p className="hint">
-                {loan.document.originalName} uploaded
-                {loan.extractedEmi !== null ? ` · extracted EMI ${formatRupees(loan.extractedEmi)}` : ''}.
-                Confirm the EMI to calculate its impact.
-              </p>
-              <div className="home-card-actions">
-                <button type="button" className="button" onClick={() => onNavigate('kfs')}>
-                  Review loan fields
-                </button>
-              </div>
-            </>
-          )}
-          {loan?.kind === 'confirmed' && (
-            <>
-              <p className="metric-value">{formatRupees(loan.impact.surplusAfterLoan)}</p>
-              <p className="hint">
-                Surplus after {formatRupees(loan.impact.inputs.newEmi)} confirmed EMI · burden{' '}
-                {loan.impact.emiBurden === null ? 'n/a' : `${loan.impact.emiBurden}%`}
-              </p>
-              <div className="home-card-actions">
-                <button type="button" className="button button--secondary" onClick={() => onNavigate('impact')}>
-                  View EMI impact
-                </button>
-              </div>
-            </>
-          )}
-        </article>
-
-        <article className="panel home-card" aria-labelledby="home-schemes-h">
-          <h2 id="home-schemes-h">Scheme pointers</h2>
-          {schemes === null && (
-            <div role="status" aria-label="Loading schemes">
-              <p className="skeleton" />
-              <p className="skeleton" />
-            </div>
-          )}
-          {schemes?.kind === 'none' && (
-            <>
-              <p className="hint">No scheme answers saved. A few optional questions unlock preliminary pointers.</p>
-              <div className="home-card-actions">
-                <button type="button" className="button button--secondary" onClick={() => onNavigate('schemes')}>
-                  Check Schemes
-                </button>
-              </div>
-            </>
-          )}
-          {schemes?.kind === 'profile' && (
-            <>
-              <p className="hint">
-                {schemes.answers} answer{schemes.answers === 1 ? '' : 's'} saved on this device. View the
-                preliminary results.
-              </p>
-              <div className="home-card-actions">
-                <button type="button" className="button button--secondary" onClick={() => onNavigate('results')}>
-                  View results
-                </button>
-              </div>
-            </>
-          )}
-          {schemes?.kind === 'results' && (
-            <>
-              <p className="metric-value">
-                {schemes.possible} possible · {schemes.needsInfo} need info
-              </p>
-              <p className="hint">
-                {schemes.notMatched} not matched · {schemes.infoOnly} information only. Pointers, never
-                decisions.
-              </p>
-              <div className="home-card-actions">
-                <button type="button" className="button button--secondary" onClick={() => onNavigate('results')}>
-                  View results
-                </button>
-              </div>
-            </>
-          )}
-        </article>
-      </div>
-
-      <section className="panel" aria-labelledby="home-how-h">
-        <h2 id="home-how-h">How ArthaCheck works</h2>
-        <ol className="steps">
-          <li>
-            <strong>1 · Record the budget</strong>
-            <p>Income, expenses and savings stay on this device. The surplus is calculated for you.</p>
-          </li>
-          <li>
-            <strong>2 · Review the loan</strong>
-            <p>Eight KFS fields arrive with source snippets. You correct and explicitly confirm the EMI.</p>
-          </li>
-          <li>
-            <strong>3 · Read pointers, verify officially</strong>
-            <p>Scheme cards show their reasons and official links. Verification happens on official portals.</p>
-          </li>
-        </ol>
-      </section>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </main>
   );
 }

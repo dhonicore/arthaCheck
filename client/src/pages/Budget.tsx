@@ -12,6 +12,7 @@ import {
   type StoredExpense,
 } from '../lib/api';
 import { categoryLabel, formatRupees } from '../lib/format';
+import { AllocationBar } from '../components/money';
 
 type ProfileForm = { monthlyIncome: string; plannedSavings: string };
 type ExpenseForm = { category: ExpenseCategory; amount: string; isExistingEmi: boolean };
@@ -55,6 +56,7 @@ export default function Budget() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [actionError, setActionError] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal): Promise<BudgetView | null> => {
@@ -84,13 +86,15 @@ export default function Budget() {
     return () => controller.abort();
   }, [load]);
 
-  async function run(key: string, action: () => Promise<void>): Promise<void> {
+  async function run(key: string, action: () => Promise<string | null>): Promise<void> {
     setBusy(key);
     setActionError(null);
     setFieldErrors({});
+    setAnnouncement(null);
     try {
-      await action();
+      const note = await action();
       await load();
+      if (note) setAnnouncement(note);
     } catch (error) {
       setActionError(messageOf(error));
     } finally {
@@ -118,9 +122,11 @@ export default function Budget() {
       return;
     }
     const profileId = budget?.id;
+    const isNew = profileId === undefined;
     void run('profile', async () => {
-      if (profileId === undefined) await createBudget({ monthlyIncome, plannedSavings });
+      if (isNew) await createBudget({ monthlyIncome, plannedSavings });
       else await updateBudget(profileId, { monthlyIncome, plannedSavings });
+      return isNew ? 'Budget created.' : 'Income and savings updated.';
     });
   }
 
@@ -142,10 +148,15 @@ export default function Budget() {
     const profileId = budget.id;
     const expenseId = editingId;
     void run(expenseId === null ? 'new-expense' : `expense-${expenseId}`, async () => {
-      if (expenseId === null) await addExpense(profileId, input);
-      else await updateExpense(expenseId, input);
+      if (expenseId === null) {
+        await addExpense(profileId, input);
+      } else {
+        await updateExpense(expenseId, input);
+      }
+      const label = `${categoryLabel(input.category)} ${formatRupees(input.amount)}`;
       setExpenseForm(emptyExpenseForm);
       setEditingId(null);
+      return expenseId === null ? `${label} added.` : `${label} saved.`;
     });
   }
 
@@ -160,6 +171,7 @@ export default function Budget() {
     });
     setFieldErrors({});
     setActionError(null);
+    setAnnouncement(null);
   }
 
   function cancelEdit(): void {
@@ -170,17 +182,22 @@ export default function Budget() {
 
   const totals = budget?.totals;
   const expenses = budget?.expenses ?? [];
+  const income = totals?.monthlyIncome ?? 0;
 
   return (
     <main className="app-shell" aria-busy={loading || busy !== null}>
       <header className="masthead">
-        <p className="eyebrow">ArthaCheck</p>
+        <p className="eyebrow">Workspace · Income, spending, savings</p>
         <h1>Household budget</h1>
         <p className="lede">
-          Enter a monthly view of income, savings, and essential spending. Every figure below is
-          calculated by the API from what you save.
+          Shape the month, then watch the surplus move. Every figure is calculated by the API from
+          what you save.
         </p>
       </header>
+
+      <div className="sr-live" aria-live="polite" role="status">
+        {announcement}
+      </div>
 
       {loading && (
         <p className="notice notice--loading" role="status">
@@ -231,8 +248,16 @@ export default function Budget() {
               />
             </div>
 
-            {!budget && (
-              <p className="hint">Create a budget below to see your totals and surplus.</p>
+            {budget ? (
+              <AllocationBar
+                income={totals?.monthlyIncome ?? 0}
+                essentials={totals?.essentialExpenses ?? 0}
+                existingEmis={totals?.existingEmis ?? 0}
+                savings={totals?.plannedSavings ?? 0}
+                surplus={budget.currentSurplus}
+              />
+            ) : (
+              <p className="hint">Create a budget below to see your totals, surplus and allocation.</p>
             )}
 
             <div className="definitions">
@@ -246,8 +271,7 @@ export default function Budget() {
               <details className="definition">
                 <summary>What does EMI burden mean?</summary>
                 <p>
-                  Existing EMIs plus any proposed loan EMI, as a share of monthly income. This
-                  screen has no proposed EMI field yet, so only existing EMIs are shown above.
+                  Existing EMIs plus any proposed loan EMI, as a share of monthly income.
                 </p>
               </details>
             </div>
@@ -259,71 +283,18 @@ export default function Budget() {
             </div>
           )}
 
-          <div className="columns">
-            <section className="panel" aria-labelledby="budget-form-heading">
-              <h2 id="budget-form-heading">Income and savings</h2>
-              <form noValidate onSubmit={onProfileSubmit}>
-                <div className="field">
-                  <label htmlFor="monthly-income">Monthly income (₹)</label>
-                  <input
-                    id="monthly-income"
-                    name="monthlyIncome"
-                    type="number"
-                    inputMode="numeric"
-                    min="0"
-                    step="1"
-                    value={profileForm.monthlyIncome}
-                    onChange={(event) =>
-                      setProfileForm((form) => ({ ...form, monthlyIncome: event.target.value }))
-                    }
-                    aria-invalid={Boolean(fieldErrors.monthlyIncome)}
-                    aria-describedby={fieldErrors.monthlyIncome ? 'income-error' : undefined}
-                    disabled={busy !== null}
-                  />
-                  {fieldErrors.monthlyIncome && (
-                    <p className="field-error" id="income-error">
-                      {fieldErrors.monthlyIncome}
-                    </p>
-                  )}
-                </div>
-
-                <div className="field">
-                  <label htmlFor="planned-savings">Planned savings (₹)</label>
-                  <input
-                    id="planned-savings"
-                    name="plannedSavings"
-                    type="number"
-                    inputMode="numeric"
-                    min="0"
-                    step="1"
-                    value={profileForm.plannedSavings}
-                    onChange={(event) =>
-                      setProfileForm((form) => ({ ...form, plannedSavings: event.target.value }))
-                    }
-                    aria-invalid={Boolean(fieldErrors.plannedSavings)}
-                    aria-describedby={fieldErrors.plannedSavings ? 'savings-error' : undefined}
-                    disabled={busy !== null}
-                  />
-                  {fieldErrors.plannedSavings && (
-                    <p className="field-error" id="savings-error">
-                      {fieldErrors.plannedSavings}
-                    </p>
-                  )}
-                </div>
-
-                <button type="submit" className="button" disabled={busy !== null}>
-                  {busy === 'profile'
-                    ? 'Saving…'
-                    : budget
-                      ? 'Update budget'
-                      : 'Create budget'}
-                </button>
-              </form>
-            </section>
-
+          <div className="workspace">
             <section className="panel" aria-labelledby="expenses-heading">
-              <h2 id="expenses-heading">Expenses</h2>
-              <form noValidate onSubmit={onExpenseSubmit}>
+              <div className="panel-heading">
+                <h2 id="expenses-heading">Spending breakdown</h2>
+                {budget && (
+                  <span className="pill">
+                    {expenses.length} {expenses.length === 1 ? 'entry' : 'entries'}
+                  </span>
+                )}
+              </div>
+
+              <form noValidate onSubmit={onExpenseSubmit} aria-label={editingId === null ? 'Add expense' : 'Edit expense'}>
                 <div className="field">
                   <label htmlFor="expense-category">Category</label>
                   <select
@@ -417,43 +388,129 @@ export default function Budget() {
 
               <h3 className="list-heading">Saved expenses</h3>
               {expenses.length === 0 ? (
-                <p className="hint">No expenses saved yet.</p>
+                <div className="empty-state">
+                  <p>
+                    <strong>No expenses yet</strong>
+                    Add rent, food or an existing EMI above. Each entry immediately reshapes the
+                    allocation above.
+                  </p>
+                </div>
               ) : (
                 <ul className="expense-list">
-                  {expenses.map((expense) => (
-                    <li className="expense-row" key={expense.id}>
-                      <div className="expense-info">
-                        <span className="expense-name">{categoryLabel(expense.category)}</span>
-                        {expense.isExistingEmi && <span className="badge">Existing EMI</span>}
-                      </div>
-                      <span className="expense-amount">{formatRupees(expense.amount)}</span>
-                      <div className="row-actions">
-                        <button
-                          type="button"
-                          className="button button--small"
-                          onClick={() => startEdit(expense)}
-                          disabled={busy !== null}
-                          aria-label={`Edit ${categoryLabel(expense.category)} expense`}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="button button--small button--danger"
-                          onClick={() => void run(`delete-${expense.id}`, async () => {
-                            await deleteExpense(expense.id);
-                          })}
-                          disabled={busy !== null}
-                          aria-label={`Delete ${categoryLabel(expense.category)} expense`}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </li>
-                  ))}
+                  {expenses.map((expense) => {
+                    const share = income > 0 ? Math.round((expense.amount / income) * 100) : 0;
+                    const isEditing = editingId === expense.id;
+                    return (
+                      <li className={`expense-row${isEditing ? ' is-editing' : ''}`} key={expense.id}>
+                        <div className="expense-info">
+                          <span className="expense-name">{categoryLabel(expense.category)}</span>
+                          {expense.isExistingEmi && <span className="badge">Existing EMI</span>}
+                        </div>
+                        <span className="expense-amount">{formatRupees(expense.amount)}</span>
+                        <div className="category-track" aria-hidden="true" style={{ flexBasis: '100%' }}>
+                          <i style={{ width: `${Math.min(100, share)}%` }} />
+                        </div>
+                        <p className="category-sub" style={{ flexBasis: '100%', margin: 0 }}>
+                          {share}% of income{isEditing ? ' · editing now' : ''}
+                        </p>
+                        <div className="row-actions">
+                          <button
+                            type="button"
+                            className="button button--small"
+                            onClick={() => startEdit(expense)}
+                            disabled={busy !== null}
+                            aria-label={`Edit ${categoryLabel(expense.category)} expense`}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="button button--small button--danger"
+                            onClick={() =>
+                              void run(`delete-${expense.id}`, async () => {
+                                await deleteExpense(expense.id);
+                                if (editingId === expense.id) {
+                                  setEditingId(null);
+                                  setExpenseForm(emptyExpenseForm);
+                                }
+                                return `${categoryLabel(expense.category)} ${formatRupees(expense.amount)} deleted.`;
+                              })
+                            }
+                            disabled={busy !== null}
+                            aria-label={`Delete ${categoryLabel(expense.category)} expense`}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>
+
+            <div className="side-stack">
+              <section className="panel" aria-labelledby="budget-form-heading" style={{ marginBottom: 0 }}>
+                <h2 id="budget-form-heading">Income and savings</h2>
+                <form noValidate onSubmit={onProfileSubmit}>
+                  <div className="field">
+                    <label htmlFor="monthly-income">Monthly income (₹)</label>
+                    <input
+                      id="monthly-income"
+                      name="monthlyIncome"
+                      type="number"
+                      inputMode="numeric"
+                      min="0"
+                      step="1"
+                      value={profileForm.monthlyIncome}
+                      onChange={(event) =>
+                        setProfileForm((form) => ({ ...form, monthlyIncome: event.target.value }))
+                      }
+                      aria-invalid={Boolean(fieldErrors.monthlyIncome)}
+                      aria-describedby={fieldErrors.monthlyIncome ? 'income-error' : undefined}
+                      disabled={busy !== null}
+                    />
+                    {fieldErrors.monthlyIncome && (
+                      <p className="field-error" id="income-error">
+                        {fieldErrors.monthlyIncome}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="field">
+                    <label htmlFor="planned-savings">Planned savings (₹)</label>
+                    <input
+                      id="planned-savings"
+                      name="plannedSavings"
+                      type="number"
+                      inputMode="numeric"
+                      min="0"
+                      step="1"
+                      value={profileForm.plannedSavings}
+                      onChange={(event) =>
+                        setProfileForm((form) => ({ ...form, plannedSavings: event.target.value }))
+                      }
+                      aria-invalid={Boolean(fieldErrors.plannedSavings)}
+                      aria-describedby={fieldErrors.plannedSavings ? 'savings-error' : undefined}
+                      disabled={busy !== null}
+                    />
+                    {fieldErrors.plannedSavings && (
+                      <p className="field-error" id="savings-error">
+                        {fieldErrors.plannedSavings}
+                      </p>
+                    )}
+                  </div>
+
+                  <button type="submit" className="button" disabled={busy !== null}>
+                    {busy === 'profile'
+                      ? 'Saving…'
+                      : budget
+                        ? 'Update budget'
+                        : 'Create budget'}
+                  </button>
+                </form>
+              </section>
+            </div>
           </div>
         </>
       )}
