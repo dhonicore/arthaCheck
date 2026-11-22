@@ -1,0 +1,33 @@
+# Dependencies and build output
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Local runtime data (SQLite database, WAL sidecars)
+/server/data/
+*.db
+*.db-shm
+*.db-wal
+
+# Temporary PDF uploads
+uploads/
+**/uploads/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+credentials.json
+credentials*.json
+
+# Personal PDFs (a fictional sample under client/public may be committed later)
+*.pdf
+!client/public/
+!client/public/*.pdf
+
+# Logs and OS files
+*.log
+.DS_Store

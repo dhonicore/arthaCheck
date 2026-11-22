@@ -1,0 +1,308 @@
+{
+  "catalogueVersion": "2026-11-22",
+  "reviewDate": "2026-11-22",
+  "caveat": "Preliminary screening only. A possible match is never eligibility confirmation. Check official conditions, documents, quotas, and current dates before applying.",
+  "verificationNote": "Rules are transcribed from docs/BUILD_PLAN.md section 11. No rule has been independently verified against an official page. Link reachability was checked on 2026-11-22; results are in docs/source-log.md. Every rule is marked verified:false and is a prompt for an official check, not a decision.",
+  "profileFields": {
+    "state": {
+      "label": "State / union territory",
+      "type": "text",
+      "optional": true,
+      "why": "Several schemes differ by state; leaving this blank keeps the official link as the place to check local rules."
+    },
+    "ageBand": {
+      "label": "Age band",
+      "type": "select",
+      "options": ["under18", "18-40", "41-50", "51-70", "over70"],
+      "optional": true,
+      "why": "Some schemes state an age range. Only a broad band is asked, never an exact date of birth."
+    },
+    "gender": {
+      "label": "Gender",
+      "type": "select",
+      "options": ["woman", "man", "other"],
+      "optional": true,
+      "why": "A few schemes have woman-specific conditions. Choose Not sure if you prefer not to answer."
+    },
+    "socialCategory": {
+      "label": "Social category",
+      "type": "select",
+      "options": ["general", "obc", "sc", "st", "other"],
+      "optional": true,
+      "why": "Some schemes mention SC/ST or other categories; this is only a prompt to check the official criteria."
+    },
+    "occupation": {
+      "label": "Main occupation",
+      "type": "select",
+      "options": ["farmer", "unorganised_worker", "street_vendor", "artisan", "salaried", "other"],
+      "optional": true,
+      "why": "Several schemes target a specific occupation group; it is used only for preliminary prompts."
+    },
+    "bankAccount": {
+      "label": "Bank or post-office account",
+      "type": "select",
+      "options": ["yes", "no", "unsure"],
+      "optional": true,
+      "why": "Some schemes require an account. We never ask for account numbers or bank names."
+    },
+    "incomeBand": {
+      "label": "Household income band",
+      "type": "select",
+      "options": ["low", "middle", "other"],
+      "optional": true,
+      "why": "A broad band is enough to prompt income-related official checks; exact income is never requested."
+    },
+    "livingArea": {
+      "label": "Urban or rural",
+      "type": "select",
+      "options": ["urban", "rural"],
+      "optional": true,
+      "why": "Some schemes apply to urban or rural households only."
+    },
+    "needsGirlChildAccount": {
+      "label": "Opening an account for a girl child under 10",
+      "type": "select",
+      "options": ["yes", "no", "unsure"],
+      "optional": true,
+      "why": "This is one prompt for the Sukanya Samriddhi account; no child details are collected."
+    },
+    "needsHousing": {
+      "label": "Looking for housing support",
+      "type": "select",
+      "options": ["yes", "no", "unsure"],
+      "optional": true,
+      "why": "This is one prompt for housing schemes; property details are checked only on the official site."
+    },
+    "plansMicroEnterprise": {
+      "label": "Planning a new micro-enterprise",
+      "type": "select",
+      "options": ["yes", "no", "unsure"],
+      "optional": true,
+      "why": "Several enterprise schemes ask about a new venture; no business documents are collected here."
+    },
+    "needsSocialAssistance": {
+      "label": "Checking social assistance (old age / widow / disability)",
+      "type": "select",
+      "options": ["yes", "no", "unsure"],
+      "optional": true,
+      "why": "This is one prompt for social-assistance schemes; medical or identity documents are never collected."
+    }
+  },
+  "schemes": [
+    {
+      "id": "pmjdy",
+      "name": { "en": "Pradhan Mantri Jan-Dhan Yojana", "kn": "TODO(VERIFY)" },
+      "jurisdiction": "IN",
+      "sourceUrl": "https://financialservices.gov.in/beta/en/pmjdy",
+      "sourceStatus": "link_broken_404",
+      "lastReviewed": "2026-11-22",
+      "verification": { "status": "unverified", "note": "Link returned 404 on 2026-11-22; rules were not verified." },
+      "profileFields": ["bankAccount"],
+      "rules": [
+        { "field": "bankAccount", "operator": "equals", "value": "no", "reasonKey": "may_help_open_basic_account", "verified": false }
+      ],
+      "officialOnlyChecks": ["Current account-opening rules and available service providers", "Check the current official page because the catalogue link is broken"]
+    },
+    {
+      "id": "pmsby",
+      "name": { "en": "Pradhan Mantri Suraksha Bima Yojana", "kn": "TODO(VERIFY)" },
+      "jurisdiction": "IN",
+      "sourceUrl": "https://jansuraksha.gov.in/Files/PMSBY/English/Rules.pdf",
+      "sourceStatus": "certificate_error",
+      "lastReviewed": "2026-11-22",
+      "verification": { "status": "unverified", "note": "Source could not be opened (TLS certificate error); rules were not verified." },
+      "profileFields": ["ageBand", "bankAccount"],
+      "rules": [
+        { "field": "ageBand", "operator": "oneOf", "value": ["18-40", "41-50", "51-70"], "reasonKey": "plan_age_range_18_70", "verified": false },
+        { "field": "bankAccount", "operator": "equals", "value": "yes", "reasonKey": "plan_account_required", "verified": false }
+      ],
+      "officialOnlyChecks": ["Current enrolment terms, account/provider conditions and exact age limits"]
+    },
+    {
+      "id": "pmjjby",
+      "name": { "en": "Pradhan Mantri Jeevan Jyoti Bima Yojana", "kn": "TODO(VERIFY)" },
+      "jurisdiction": "IN",
+      "sourceUrl": "https://jansuraksha.gov.in/",
+      "sourceStatus": "certificate_error",
+      "lastReviewed": "2026-11-22",
+      "verification": { "status": "unverified", "note": "Source could not be opened (TLS certificate error); rules were not verified." },
+      "profileFields": ["ageBand", "bankAccount"],
+      "rules": [
+        { "field": "ageBand", "operator": "oneOf", "value": ["18-40", "41-50"], "reasonKey": "plan_age_range_18_50", "verified": false },
+        { "field": "bankAccount", "operator": "equals", "value": "yes", "reasonKey": "plan_account_required", "verified": false }
+      ],
+      "officialOnlyChecks": ["Current enrolment terms, account/provider conditions and exact age limits"]
+    },
+    {
+      "id": "apy",
+      "name": { "en": "Atal Pension Yojana", "kn": "TODO(VERIFY)" },
+      "jurisdiction": "IN",
+      "sourceUrl": "https://www.pfrda.org.in/",
+      "sourceStatus": "reachable",
+      "lastReviewed": "2026-11-22",
+      "verification": { "status": "unverified", "note": "Homepage opened; specific rule text was not verified." },
+      "profileFields": ["ageBand", "bankAccount"],
+      "rules": [
+        { "field": "ageBand", "operator": "oneOf", "value": ["18-40"], "reasonKey": "plan_age_range_18_40", "verified": false },
+        { "field": "bankAccount", "operator": "equals", "value": "yes", "reasonKey": "plan_savings_account_required", "verified": false }
+      ],
+      "officialOnlyChecks": ["Current tax-status and other conditions", "Exact age and account rules on the official PFRDA page"]
+    },
+    {
+      "id": "ssy",
+      "name": { "en": "Sukanya Samriddhi Account", "kn": "TODO(VERIFY)" },
+      "jurisdiction": "IN",
+      "sourceUrl": "https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx",
+      "sourceStatus": "link_broken_404",
+      "lastReviewed": "2026-11-22",
+      "verification": { "status": "unverified", "note": "Link returned 404 on 2026-11-22; rules were not verified." },
+      "profileFields": ["needsGirlChildAccount"],
+      "rules": [
+        { "field": "needsGirlChildAccount", "operator": "equals", "value": "yes", "reasonKey": "plan_parent_or_guardian_prompt", "verified": false }
+      ],
+      "officialOnlyChecks": ["Account-opening conditions, child age proof and current interest/tenure terms", "Check the current official page because the catalogue link is broken"]
+    },
+    {
+      "id": "pmkisan",
+      "name": { "en": "PM-KISAN", "kn": "TODO(VERIFY)" },
+      "jurisdiction": "IN",
+      "sourceUrl": "https://pmkisan.gov.in/",
+      "sourceStatus": "certificate_error",
+      "lastReviewed": "2026-11-22",
+      "verification": { "status": "unverified", "note": "Source could not be opened (TLS certificate error); rules were not verified." },
+      "profileFields": ["occupation"],
+      "rules": [
+        { "field": "occupation", "operator": "equals", "value": "farmer", "reasonKey": "plan_landholding_farmer_prompt", "verified": false }
+      ],
+      "officialOnlyChecks": ["Official land and beneficiary validation", "Current landholding and state-specific conditions"]
+    },
+    {
+      "id": "pmfby",
+      "name": { "en": "Pradhan Mantri Fasal Bima Yojana", "kn": "TODO(VERIFY)" },
+      "jurisdiction": "IN",
+      "sourceUrl": "https://pmfby.gov.in/",
+      "sourceStatus": "reachable",
+      "lastReviewed": "2026-11-22",
+      "verification": { "status": "unverified", "note": "Homepage opened; specific rule text was not verified." },
+      "profileFields": ["occupation", "state"],
+      "rules": [
+        { "field": "occupation", "operator": "equals", "value": "farmer", "reasonKey": "plan_farmer_prompt", "verified": false }
+      ],
+      "officialOnlyChecks": ["State, crop and season coverage", "Current enrolment dates and premium rates"]
+    },
+    {
+      "id": "eshram",
+      "name": { "en": "e-Shram", "kn": "TODO(VERIFY)" },
+      "jurisdiction": "IN",
+      "sourceUrl": "https://eshram.gov.in/",
+      "sourceStatus": "reachable",
+      "lastReviewed": "2026-11-22",
+      "verification": { "status": "unverified", "note": "Homepage opened; specific rule text was not verified." },
+      "profileFields": ["occupation", "ageBand"],
+      "rules": [
+        { "field": "occupation", "operator": "equals", "value": "unorganised_worker", "reasonKey": "plan_unorganised_worker_prompt", "verified": false }
+      ],
+      "officialOnlyChecks": ["Age and occupation confirmation in the official registration flow", "Current registration terms"]
+    },
+    {
+      "id": "pmsvanidhi",
+      "name": { "en": "PM SVANidhi", "kn": "TODO(VERIFY)" },
+      "jurisdiction": "IN",
+      "sourceUrl": "https://pmsvanidhi.mohua.gov.in/",
+      "sourceStatus": "reachable",
+      "lastReviewed": "2026-11-22",
+      "verification": { "status": "unverified", "note": "Homepage opened; specific rule text was not verified." },
+      "profileFields": ["occupation"],
+      "rules": [
+        { "field": "occupation", "operator": "equals", "value": "street_vendor", "reasonKey": "plan_street_vendor_prompt", "verified": false }
+      ],
+      "officialOnlyChecks": ["Local-body certification / vending ID verification", "Current loan terms and eligibility windows"]
+    },
+    {
+      "id": "pmvishwakarma",
+      "name": { "en": "PM Vishwakarma", "kn": "TODO(VERIFY)" },
+      "jurisdiction": "IN",
+      "sourceUrl": "https://pmvishwakarma.gov.in/",
+      "sourceStatus": "reachable",
+      "lastReviewed": "2026-11-22",
+      "verification": { "status": "unverified", "note": "Homepage opened; specific rule text was not verified." },
+      "profileFields": ["occupation"],
+      "rules": [
+        { "field": "occupation", "operator": "equals", "value": "artisan", "reasonKey": "plan_traditional_artisan_prompt", "verified": false }
+      ],
+      "officialOnlyChecks": ["Trade list and verification", "Current skill/loan/support conditions"]
+    },
+    {
+      "id": "mudra",
+      "name": { "en": "Pradhan Mantri MUDRA Yojana", "kn": "TODO(VERIFY)" },
+      "jurisdiction": "IN",
+      "sourceUrl": "https://www.mudra.org.in/",
+      "sourceStatus": "certificate_error",
+      "lastReviewed": "2026-11-22",
+      "verification": { "status": "unverified", "note": "Source could not be opened (TLS certificate error); rules were not verified." },
+      "profileFields": ["occupation", "plansMicroEnterprise"],
+      "rules": [
+        { "field": "plansMicroEnterprise", "operator": "equals", "value": "yes", "reasonKey": "plan_non_farm_business_prompt", "verified": false }
+      ],
+      "officialOnlyChecks": ["Information only: the lender decides", "Current loan categories and lender conditions"]
+    },
+    {
+      "id": "standupindia",
+      "name": { "en": "Stand-Up India", "kn": "TODO(VERIFY)" },
+      "jurisdiction": "IN",
+      "sourceUrl": "https://www.standupmitra.in/",
+      "sourceStatus": "reachable",
+      "lastReviewed": "2026-11-22",
+      "verification": { "status": "unverified", "note": "Homepage opened; specific rule text was not verified." },
+      "profileFields": ["gender", "socialCategory", "plansMicroEnterprise"],
+      "rules": [
+        { "field": "plansMicroEnterprise", "operator": "equals", "value": "yes", "reasonKey": "plan_greenfield_enterprise_prompt", "verified": false }
+      ],
+      "officialOnlyChecks": ["Lender and scheme conditions", "Current woman / SC-ST and greenfield enterprise criteria"]
+    },
+    {
+      "id": "pmegp",
+      "name": { "en": "Prime Minister's Employment Generation Programme", "kn": "TODO(VERIFY)" },
+      "jurisdiction": "IN",
+      "sourceUrl": "https://kviconline.gov.in/pmegpeportal/pmegphome/index.jsp",
+      "sourceStatus": "dns_error",
+      "lastReviewed": "2026-11-22",
+      "verification": { "status": "unverified", "note": "Hostname could not be resolved on 2026-11-22; rules were not verified." },
+      "profileFields": ["plansMicroEnterprise"],
+      "rules": [
+        { "field": "plansMicroEnterprise", "operator": "equals", "value": "yes", "reasonKey": "plan_new_micro_enterprise_prompt", "verified": false }
+      ],
+      "officialOnlyChecks": ["Age, education, project and category requirements", "Check the current official page because the catalogue link did not resolve"]
+    },
+    {
+      "id": "pmay_u",
+      "name": { "en": "PMAY–Urban 2.0", "kn": "TODO(VERIFY)" },
+      "jurisdiction": "IN",
+      "sourceUrl": "https://pmay-urban.gov.in/",
+      "sourceStatus": "reachable",
+      "lastReviewed": "2026-11-22",
+      "verification": { "status": "unverified", "note": "Homepage opened; specific rule text was not verified." },
+      "profileFields": ["livingArea", "needsHousing", "incomeBand"],
+      "rules": [
+        { "field": "livingArea", "operator": "equals", "value": "urban", "reasonKey": "plan_urban_household_prompt", "verified": false },
+        { "field": "needsHousing", "operator": "equals", "value": "yes", "reasonKey": "plan_housing_need_prompt", "verified": false }
+      ],
+      "officialOnlyChecks": ["Income, category and property criteria", "Current scheme guidelines and beneficiary validation"]
+    },
+    {
+      "id": "nsap",
+      "name": { "en": "National Social Assistance Programme", "kn": "TODO(VERIFY)" },
+      "jurisdiction": "IN",
+      "sourceUrl": "https://nsap.nic.in/",
+      "sourceStatus": "dns_error",
+      "lastReviewed": "2026-11-22",
+      "verification": { "status": "unverified", "note": "Hostname could not be resolved on 2026-11-22; rules were not verified." },
+      "profileFields": ["needsSocialAssistance", "incomeBand", "state", "ageBand"],
+      "rules": [
+        { "field": "needsSocialAssistance", "operator": "equals", "value": "yes", "reasonKey": "plan_social_assistance_prompt", "verified": false },
+        { "field": "incomeBand", "operator": "equals", "value": "low", "reasonKey": "plan_low_income_context_prompt", "verified": false }
+      ],
+      "officialOnlyChecks": ["Exact state and programme criteria", "Check the current official page because the catalogue link did not resolve"]
+    }
+  ]
+}
