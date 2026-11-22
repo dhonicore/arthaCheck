@@ -45,7 +45,7 @@ and existing EMIs are counted exactly once. See `docs/M2_REPORT.md` and `docs/M3
 
 ## Limitations
 
-- **All 15 scheme rulesets are unverified.** Eight official links are broken (404, TLS, or DNS). See `docs/source-log.md`. Scheme results are primarily `information_only`; screening is not validated.
+- **Only 5 of 15 scheme rulesets are verified** (PMJDY, PMSBY, PMJJBY, e-Shram, PM SVANidhi). The other 10 remain unverified and always return `information_only`. Five official links are still broken. See `docs/source-log.md`. Even verified rules are simplified preliminary prompts, not validated screening.
 - No OCR: only text-based PDFs up to 5 MB are supported.
 - No Kannada UI, no authentication, no bank integration, no loan application or complaint submission.
 - No genuine survey responses (0 of 12–20) and no 5-person usability results yet; `docs/evaluation-template.csv` is empty by design.

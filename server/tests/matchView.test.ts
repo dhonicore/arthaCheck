@@ -36,12 +36,13 @@ describe('result display contract', () => {
   });
 
   it('explains information_only results from unverified production rules', () => {
-    const scheme = loadCatalogue().schemes[0];
+    const scheme = loadCatalogue().schemes.find((item) => item.id === 'apy');
+    if (!scheme) throw new Error('Missing unverified test scheme');
     const view = toResultView(matchScheme(scheme, { bankAccount: 'no' }));
     expect(view.status).toBe('information_only');
     expect(view.statusLabel).toBe('Information only');
     expect(view.tone).toBe('neutral');
-    expect(view.why).toEqual([]);
+    expect(view.why.every((line) => !line.startsWith('Passed —') && !line.startsWith('Did not match —'))).toBe(true);
     expect(view.unverifiedNotice).toContain('not verified against official sources');
     expect(view.officialOnlyChecks.length).toBeGreaterThan(0);
     expect(JSON.stringify(view)).not.toContain('eligible');

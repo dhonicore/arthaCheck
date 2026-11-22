@@ -1,30 +1,41 @@
-# Official source link check — scheme catalogue
+# Official source verification log
 
-Checked 2026-11-22 from this machine. Only link reachability was checked; **no scheme rule was
-independently verified**. Every rule in `server/src/data/schemes.v1.json` is marked `verified: false`
-and must be checked on the current official page before any demo. Links with a failing status need a
-human replacement before the catalogue is shown as reviewed.
+Verification date: **2026-11-22**. Only the five schemes in scope were checked against current
+official government pages. Rules are simplified screening prompts; they are pointers, never
+eligibility decisions. A scheme is marked `verified` in `schemes.v1.json` only when **every** rule is
+directly supported by the cited official text.
 
-| ID | Official starting point | Result on 2026-11-22 |
-|---|---|---|
-| `pmjdy` | https://financialservices.gov.in/beta/en/pmjdy | HTTP 404 — “Page not found” |
-| `pmsby` | https://jansuraksha.gov.in/Files/PMSBY/English/Rules.pdf | TLS certificate error — could not open |
-| `pmjjby` | https://jansuraksha.gov.in/ | TLS certificate error — could not open |
-| `apy` | https://www.pfrda.org.in/ | HTTP 200 — homepage opened; rule text not verified |
-| `ssy` | https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx | HTTP 404 |
-| `pmkisan` | https://pmkisan.gov.in/ | TLS certificate error — could not open |
-| `pmfby` | https://pmfby.gov.in/ | HTTP 200 — homepage opened; rule text not verified |
-| `eshram` | https://eshram.gov.in/ | HTTP 200 — homepage opened; rule text not verified |
-| `pmsvanidhi` | https://pmsvanidhi.mohua.gov.in/ | HTTP 200 — homepage opened; rule text not verified |
-| `pmvishwakarma` | https://pmvishwakarma.gov.in/ | HTTP 200 — homepage opened; rule text not verified |
-| `mudra` | https://www.mudra.org.in/ | TLS certificate error — could not open |
-| `standupindia` | https://www.standupmitra.in/ | HTTP 200 — homepage opened; rule text not verified |
-| `pmegp` | https://kviconline.gov.in/pmegpeportal/pmegphome/index.jsp | DNS lookup failed — host not found |
-| `pmay_u` | https://pmay-urban.gov.in/ | HTTP 200 — homepage opened; rule text not verified |
-| `nsap` | https://nsap.nic.in/ | DNS lookup failed — host not found |
+## Verified schemes (5)
 
-**Unverified sources:** all 15 rulesets. Reachable homepages do not confirm any age/income/occupation
-condition; do not present these rules as verified. Replace or re-check the eight broken/unreachable
-links (404, TLS, DNS) before the demo.
+| ID | Authoritative URL | Exact supporting condition | Access date |
+|---|---|---|---|
+| `pmjdy` | https://financialservices.gov.in/pradhan-mantri-jan-dhan-yojana-pmjdy | Department of Financial Services: focus shifted from “every household” to “every unbanked adult”; offers “To unbanked persons a basic bank account without any minimum balance requirement, called a Basic Savings Bank Deposit (BSBD) account”. | 2026-11-22 |
+| `pmsby` | https://financialservices.gov.in/pmsby | DFS FAQ: “All individual (single or joint) account holders of participating banks / Post office, in the age group of 18 to 70 years are entitled to join.” | 2026-11-22 |
+| `pmjjby` | https://financialservices.gov.in/pmjjby | DFS FAQ: “All individual (single or joint) account holders of participating banks / Post office, in the age group of 18 to 50 years are entitled to join.” | 2026-11-22 |
+| `eshram` | https://eshram.gov.in/faqs | e-Shram FAQ Q3: “Any worker who is a home-based worker, self-employed worker or a wage worker working in the unorganised sector and not a member of ESIC or EPFO, is called an unorganised worker.” Q30: age 16+ for registration. | 2026-11-22 |
+| `pmsvanidhi` | https://pmsvanidhi.mohua.gov.in/Home/PreApplication | MoHUA pre-application: “You will fall in one of the following 4 categories of Street vendors…”; portal describes a special micro-credit facility for street vendors. | 2026-11-22 |
 
-No personal data was used in this check.
+Notes: the `bankAccount` answer is a coarse yes/no prompt; official-only checks still require an
+account with a **participating** bank/Post office. Age bands map to the inclusive official ranges.
+For PM SVANidhi, ULB survey/CoV/LoR and notified-State conditions remain official-only checks.
+The original broken links for PMJDY, PMSBY and PMJJBY were replaced with working DFS pages.
+
+## Still unverified (10)
+
+| ID | Link status on 2026-11-22 |
+|---|---|
+| `apy` | Homepage opened; rule text not verified |
+| `ssy` | HTTP 404 |
+| `pmkisan` | TLS certificate error |
+| `pmfby` | Homepage opened; rule text not verified |
+| `pmvishwakarma` | Homepage opened; rule text not verified |
+| `mudra` | TLS certificate error |
+| `standupindia` | Homepage opened; rule text not verified |
+| `pmegp` | DNS lookup failed |
+| `pmay_u` | Homepage opened; rule text not verified |
+| `nsap` | DNS lookup failed |
+
+These 10 records keep `verification.status: "unverified"` and `verified: false` rules, and the
+matcher always returns `information_only` for them. Five official links remain broken (404, TLS,
+DNS). No rule was inferred from incomplete information, and no scheme screening is presented as
+validated. No personal data was used.

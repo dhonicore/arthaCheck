@@ -3,6 +3,10 @@
 **Date:** 2026-11-22 · **Scope:** audit only; no new features. All test data is fictional.
 No Day 15 work was started.
 
+**Later update (2026-11-22):** five schemes (`pmjdy`, `pmsby`, `pmjjby`, `eshram`, `pmsvanidhi`)
+were verified against current official sources after this audit. The results below reflect the
+point-in-time state before that verification; see `docs/source-log.md` for current status.
+
 ## Workflow results
 
 | Workflow | Result | Evidence |

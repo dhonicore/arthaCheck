@@ -17,6 +17,9 @@ export type SchemeRule = {
   value: string | string[] | number[];
   reasonKey: string;
   verified: boolean;
+  sourceUrl?: string;
+  supportingCondition?: string;
+  accessDate?: string;
 };
 
 export type Scheme = {
@@ -140,6 +143,12 @@ export function validateCatalogue(value: unknown, expectedCount = 15): Catalogue
     }
 
     if (!Array.isArray(rawScheme.rules)) throw new ValidationError(`${path}.rules must be an array`);
+    if (
+      rawScheme.verification.status === 'verified' &&
+      rawScheme.rules.some((rule) => !isObject(rule) || rule.verified !== true)
+    ) {
+      throw new ValidationError(`${path}: a verified scheme needs every rule verified`);
+    }
     for (const [ruleIndex, rawRule] of rawScheme.rules.entries()) {
       const rulePath = `${path}.rules[${ruleIndex}]`;
       if (!isObject(rawRule)) throw new ValidationError(`${rulePath} must be an object`);
@@ -168,6 +177,14 @@ export function validateCatalogue(value: unknown, expectedCount = 15): Catalogue
       }
       if (rawScheme.verification.status === 'unverified' && rawRule.verified !== false) {
         throw new ValidationError(`${rulePath}.verified cannot be true on an unverified scheme`);
+      }
+      if (rawRule.verified === true) {
+        const evidenceUrl = requireString(rawRule.sourceUrl, `${rulePath}.sourceUrl`);
+        if (!evidenceUrl.startsWith('https://')) {
+          throw new ValidationError(`${rulePath}.sourceUrl must be https`);
+        }
+        requireString(rawRule.supportingCondition, `${rulePath}.supportingCondition`);
+        requireModuleDate(rawRule.accessDate, `${rulePath}.accessDate`);
       }
     }
 

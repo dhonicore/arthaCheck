@@ -1,6 +1,12 @@
 import type { Catalogue, Scheme, SchemeRule } from '../src/services/catalogue';
 
-const verified = (rule: Omit<SchemeRule, 'verified'>): SchemeRule => ({ ...rule, verified: true });
+const verified = (rule: Omit<SchemeRule, 'verified'>): SchemeRule => ({
+  ...rule,
+  verified: true,
+  sourceUrl: 'https://example.invalid/test-source',
+  supportingCondition: 'Test fixture condition; not an official scheme rule.',
+  accessDate: '2026-11-22',
+});
 
 function scheme(id: string, rules: SchemeRule[]): Scheme {
   return {

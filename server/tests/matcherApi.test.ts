@@ -32,7 +32,7 @@ describe('GET /api/schemes/results', () => {
     await fetch(`${baseUrl}/api/schemes/profile`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ occupation: 'street_vendor', bankAccount: 'yes' }),
+      body: JSON.stringify({ occupation: 'street_vendor', bankAccount: 'yes', ageBand: '18-40' }),
     });
 
     const first = await fetch(`${baseUrl}/api/schemes/results`);
@@ -54,14 +54,23 @@ describe('GET /api/schemes/results', () => {
       }>;
     };
     expect(body.results).toHaveLength(15);
-    expect(body.results.every((result) => result.status === 'information_only')).toBe(true);
-    expect(body.results.every((result) => result.verificationStatus === 'unverified')).toBe(true);
+    const byId = new Map(body.results.map((result) => [result.schemeId, result]));
+    expect(byId.get('pmsby')?.status).toBe('possible_match');
+    expect(byId.get('pmjjby')?.status).toBe('possible_match');
+    expect(byId.get('pmsvanidhi')?.status).toBe('possible_match');
+    expect(byId.get('pmjdy')?.status).toBe('not_matched');
+    expect(byId.get('eshram')?.status).toBe('not_matched');
+    expect(byId.get('pmsby')?.statusLabel).toContain('pointer, not a decision');
+
+    const unverified = body.results.filter((result) => result.verificationStatus === 'unverified');
+    expect(unverified).toHaveLength(10);
+    expect(unverified.every((result) => result.status === 'information_only')).toBe(true);
+    expect(unverified.every((result) => result.statusLabel === 'Information only')).toBe(true);
+    expect(unverified.every((result) => result.tone === 'neutral')).toBe(true);
+    expect(unverified.every((result) => (result.unverifiedNotice ?? '').includes('not verified'))).toBe(true);
     expect(body.results.every((result) => result.sourceUrl.startsWith('https://'))).toBe(true);
     expect(body.results.every((result) => result.officialOnlyChecks.length > 0)).toBe(true);
-    expect(body.results.every((result) => result.statusLabel === 'Information only')).toBe(true);
-    expect(body.results.every((result) => result.tone === 'neutral')).toBe(true);
     expect(body.results.every((result) => Array.isArray(result.why))).toBe(true);
-    expect(body.results.every((result) => (result.unverifiedNotice ?? '').includes('not verified'))).toBe(true);
     expect(body.results.every((result) => /^\d{4}-\d{2}-\d{2}$/.test(result.lastReviewed))).toBe(true);
 
     const second = await fetch(`${baseUrl}/api/schemes/results`);

@@ -94,7 +94,7 @@ describe('deterministic scheme matcher', () => {
     }
   });
 
-  it('never produces possible_match from the unverified production catalogue', () => {
+  it('lets verified production rules produce preliminary statuses', () => {
     const catalogue = loadCatalogue();
     const allAnswers = {
       occupation: 'street_vendor', gender: 'woman', socialCategory: 'sc',
@@ -102,17 +102,44 @@ describe('deterministic scheme matcher', () => {
       needsGirlChildAccount: 'yes', needsHousing: 'yes',
       plansMicroEnterprise: 'yes', needsSocialAssistance: 'yes', ageBand: '18-40',
     };
-    const results = matchCatalogue(catalogue, allAnswers);
-    expect(results).toHaveLength(15);
-    for (const item of results) {
+    const byId = new Map(matchCatalogue(catalogue, allAnswers).map((item) => [item.schemeId, item]));
+
+    expect(byId.get('pmsby')?.status).toBe('possible_match');
+    expect(byId.get('pmjjby')?.status).toBe('possible_match');
+    expect(byId.get('pmsvanidhi')?.status).toBe('possible_match');
+    expect(byId.get('pmjdy')?.status).toBe('not_matched');
+    expect(byId.get('eshram')?.status).toBe('not_matched');
+    expect(byId.get('pmsby')?.passed[0].reason).toContain('ageBand oneOf');
+    expect(JSON.stringify([...byId.values()])).not.toContain('eligible');
+
+    const missing = new Map(
+      matchCatalogue(catalogue, { occupation: 'street_vendor' }).map((item) => [item.schemeId, item]),
+    );
+    expect(missing.get('pmsby')?.status).toBe('needs_information');
+    expect(missing.get('pmsby')?.missingFacts).toContain('ageBand');
+    expect(missing.get('pmsvanidhi')?.status).toBe('possible_match');
+  });
+
+  it('keeps every unverified production scheme at information_only', () => {
+    const catalogue = loadCatalogue();
+    const verifiedIds = new Set(['pmjdy', 'pmsby', 'pmjjby', 'eshram', 'pmsvanidhi']);
+    const allAnswers = {
+      occupation: 'street_vendor', gender: 'woman', bankAccount: 'yes',
+      ageBand: '18-40', incomeBand: 'low', livingArea: 'urban',
+      needsGirlChildAccount: 'yes', needsHousing: 'yes',
+      plansMicroEnterprise: 'yes', needsSocialAssistance: 'yes',
+    };
+    const unverified = matchCatalogue(catalogue, allAnswers).filter(
+      (item) => !verifiedIds.has(item.schemeId),
+    );
+    expect(unverified).toHaveLength(10);
+    for (const item of unverified) {
       expect(item.status).toBe('information_only');
       expect(item.verificationStatus).toBe('unverified');
       expect(item.explanation).toContain('not verified');
       expect(item.passed).toEqual([]);
       expect(item.failed).toEqual([]);
-      expect(item.sourceUrl).toMatch(/^https:\/\//);
       expect(item.officialOnlyChecks.length).toBeGreaterThan(0);
     }
-    expect(JSON.stringify(results)).not.toContain('eligible');
   });
 });

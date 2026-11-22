@@ -22,13 +22,32 @@ describe('schemes.v1.json catalogue', () => {
   });
 
   it('gives every record a source, review date, caveat and official-only checks', () => {
-    for (const scheme of loadCatalogue().schemes) {
+    const catalogue = loadCatalogue();
+    const verifiedIds = ['pmjdy', 'pmsby', 'pmjjby', 'eshram', 'pmsvanidhi'];
+    for (const scheme of catalogue.schemes) {
       expect(scheme.sourceUrl).toMatch(/^https:\/\//);
       expect(scheme.lastReviewed).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(scheme.officialOnlyChecks.length).toBeGreaterThan(0);
-      expect(scheme.verification.status).toBe('unverified');
-      expect(scheme.rules.every((rule) => rule.verified === false)).toBe(true);
+      const isVerified = verifiedIds.includes(scheme.id);
+      expect(scheme.verification.status).toBe(isVerified ? 'verified' : 'unverified');
+      expect(scheme.rules.every((rule) => rule.verified === isVerified)).toBe(true);
     }
+  });
+
+  it('attaches official evidence to every verified rule', () => {
+    const catalogue = loadCatalogue();
+    for (const scheme of catalogue.schemes.filter((item) => item.verification.status === 'verified')) {
+      for (const rule of scheme.rules) {
+        expect(rule.sourceUrl).toMatch(/^https:\/\//);
+        expect(rule.supportingCondition).toBeTruthy();
+        expect(rule.accessDate).toBe('2026-11-22');
+      }
+    }
+    const pmjdy = catalogue.schemes.find((scheme) => scheme.id === 'pmjdy');
+    expect(pmjdy?.sourceUrl).toBe(
+      'https://financialservices.gov.in/pradhan-mantri-jan-dhan-yojana-pmjdy',
+    );
+    expect(pmjdy?.rules[0].supportingCondition).toContain('unbanked adult');
   });
 
   it('references only known, non-sensitive profile fields', () => {
@@ -61,9 +80,15 @@ describe('schemes.v1.json catalogue', () => {
     expect(() => validateCatalogue(sensitive)).toThrow(/sensitive data or documents/);
 
     const falselyVerified = clone();
-    const firstScheme = (falselyVerified.schemes as Array<Record<string, unknown>>)[0];
-    (firstScheme.rules as Array<Record<string, unknown>>)[0].verified = true;
+    const schemes = falselyVerified.schemes as Array<Record<string, unknown>>;
+    const unverifiedIndex = schemes.findIndex((scheme) => scheme.id === 'apy');
+    ((schemes[unverifiedIndex].rules as Array<Record<string, unknown>>)[0]).verified = true;
     expect(() => validateCatalogue(falselyVerified)).toThrow(/cannot be true/);
+
+    const missingEvidence = clone();
+    const verifiedScheme = (missingEvidence.schemes as Array<Record<string, unknown>>)[0];
+    delete ((verifiedScheme.rules as Array<Record<string, unknown>>)[0]).sourceUrl;
+    expect(() => validateCatalogue(missingEvidence)).toThrow(/sourceUrl/);
 
     const unknownRuleField = clone();
     const scheme0 = (unknownRuleField.schemes as Array<Record<string, unknown>>)[0];

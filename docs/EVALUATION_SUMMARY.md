@@ -60,14 +60,12 @@ figures are claimed here.
 
 ## 6. Honest limitations and risks
 
-- **All 15 scheme rulesets are unverified.** None may be described as validated or as an eligibility
-  decision. Eight source links were unreachable on 2026-11-22:
-  - 404: `pmjdy`, `ssy`
-  - TLS certificate error: `pmsby`, `pmjjby`, `pmkisan`, `mudra`
-  - DNS failure: `pmegp`, `nsap`
-  The other seven links opened, but their rule text was **not** verified. See `docs/source-log.md`.
-- Scheme results screen shows `information_only` for every production record, with an explicit
-  unverified-rules notice; this is intentional.
+- **5 of 15 scheme rulesets are verified** (`pmjdy`, `pmsby`, `pmjjby`, `eshram`, `pmsvanidhi`) against
+  current official pages on 2026-11-22, with exact conditions and URLs in `docs/source-log.md`. They
+  remain simplified screening prompts, not validated eligibility checks.
+- **10 of 15 rulesets remain unverified** and always return `information_only` with an explicit
+  unverified-rules notice. Five official links are still broken: `ssy` (404), `pmkisan` and `mudra`
+  (TLS), `pmegp` and `nsap` (DNS). See `docs/source-log.md`.
 - OCR is not implemented; only selectable-text PDFs up to 5 MB work.
 - No Kannada UI, no authentication, no bank/UPI integration, no auto-submission, no LLM advice.
 - No real participant results: survey 0/12–20 responses; usability 0/5 participants.
@@ -83,7 +81,7 @@ figures are claimed here.
 | Rule explanation comprehension | Not measured (pending) | ≥ 4/5 |
 | Parser field recall (fictional fixture) | Fixture-based tests pass; participant recall not measured | ≥ 80% with confirmation |
 | Calculation correctness | 69/69 automated tests pass | 100% |
-| Source coverage | 15/15 have URL + review date; 8 links broken, 15/15 rules unverified | 100% live + verified |
+| Source coverage | 15/15 have URL + review date; 5 rulesets verified, 10 unverified; 5 links broken | 100% live + verified |
 | Critical privacy failures | 0 observed in audit/deletion tests | 0 |
 
 ## 8. Evidence
