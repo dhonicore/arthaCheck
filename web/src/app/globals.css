@@ -1,0 +1,148 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * ArthaCheck V2 design contract — exact values from DESIGN.md / docs/UI_UX_SPEC.md.
+ * shadcn/ui semantic variables are mapped onto the same tokens, so every primitive
+ * uses the specified palette. No colours, radii or fonts outside this file.
+ */
+@theme inline {
+  --font-sans: var(--font-ui);
+  --font-heading: var(--font-ui);
+  --font-mono: var(--font-figure);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: 12px;
+  --radius-md: 12px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 16px;
+  --radius-input: 12px;
+  --radius-card: 16px;
+  --radius-pill: 9999px;
+  --shadow-ambient: 0 4px 20px -2px rgba(15, 23, 42, 0.04);
+
+  /* ArthaCheck semantic tokens (usable as bg-canvas, text-ink, text-safe, ...). */
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-hairline: var(--hairline);
+  --color-ink: var(--ink);
+  --color-muted-ink: var(--muted-ink);
+  --color-action: var(--action);
+  --color-safe: var(--safe);
+  --color-caution: var(--caution);
+  --color-danger: var(--danger);
+  --color-shock-tint: var(--shock-tint);
+  --color-sandbox: var(--sandbox);
+}
+
+:root {
+  /* ArthaCheck tokens — exact spec values. */
+  --canvas: #f8fafc;
+  --surface: #ffffff;
+  --hairline: #e2e8f0;
+  --ink: #0f172a;
+  --muted-ink: #475569;
+  --action: #1e40af;
+  --safe: #059669;
+  --caution: #d97706;
+  --danger: #dc2626;
+  --shock-tint: #fef2f2;
+  --sandbox: #f1f5f9;
+  --font-ui: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-figure: "JetBrains Mono", "Inter", ui-monospace, monospace;
+
+  /* shadcn/ui theme mapped onto ArthaCheck tokens. */
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--action);
+  --primary-foreground: var(--surface);
+  --secondary: var(--sandbox);
+  --secondary-foreground: var(--ink);
+  --muted: var(--sandbox);
+  --muted-foreground: var(--muted-ink);
+  --accent: var(--sandbox);
+  --accent-foreground: var(--ink);
+  --destructive: var(--danger);
+  --border: var(--hairline);
+  --input: var(--hairline);
+  --ring: var(--action);
+  --radius: 16px;
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--action);
+  --sidebar-primary-foreground: var(--surface);
+  --sidebar-accent: var(--sandbox);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--hairline);
+  --sidebar-ring: var(--action);
+  --chart-1: var(--action);
+  --chart-2: var(--safe);
+  --chart-3: var(--caution);
+  --chart-4: var(--danger);
+  --chart-5: var(--muted-ink);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    background: var(--canvas);
+  }
+
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline-color: var(--action);
+  }
+}
+
+/* All money and percentages use monospaced tabular figures (UI spec §2). */
+@utility tabular-figures {
+  font-family: var(--font-figure);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  white-space: nowrap;
+}
+
+@utility surface-card {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-ambient);
+}
+
+@utility touch-target {
+  min-width: 48px;
+  min-height: 48px;
+}

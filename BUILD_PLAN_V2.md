@@ -1,6 +1,6 @@
 # ArthaCheck V2 — Build Plan
 
-**Status:** planning document only. No application code, dependencies or configuration have been changed.
+**Status:** M0–M1 implemented on `rebuild/arthacheck-v2` (no commit); M2+ not started. See `docs/BUILD_LOG_M1.md` for evidence and AC verification.
 **Branch:** `rebuild/arthacheck-v2` (created from `main` @ `fb448d4`).
 **Authority:** `docs/PRODUCT_SPEC.md` > `docs/UI_UX_SPEC.md` > `docs/PREMIUM_UI_GUIDE.md` (workflow only). Supersedes `BUILD_PLAN.md`, `docs/PRODUCT_DESIGN.md` and the V1 `README.md` wherever they conflict.
 **Governance:** `DESIGN.md` (visual contract) and `AGENTS.md` (enforcement). No feature removal or substitution.

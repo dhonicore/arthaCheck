@@ -1,0 +1,23 @@
+[project]
+name = "arthacheck-api"
+version = "0.1.0"
+description = "ArthaCheck V2 FastAPI orchestration layer (M1 scaffold)"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.34",
+    "pydantic>=2.10",
+    "pydantic-settings>=2.7",
+    "supabase>=2.13",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "httpx>=0.28",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
