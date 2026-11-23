@@ -920,45 +920,44 @@ input[type='checkbox'] {
   font-size: 1.0625rem;
 }
 
-.expense-list {
+.spending-list {
   display: grid;
-  gap: var(--s-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.expense-row {
-  display: flex;
-  flex-wrap: wrap;
+.spending-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--s-2) var(--s-3);
-  padding: var(--s-3);
-  border: 1px solid var(--line);
+  gap: var(--s-1) var(--s-3);
+  padding: var(--s-3) 0;
+  border-bottom: 1px solid var(--line);
+  transition: background-color var(--m-in) var(--ease), opacity var(--m-in) var(--ease);
+}
+
+.spending-row.is-editing {
+  background: var(--accent-soft);
   border-radius: var(--r-md);
-  background: var(--surface);
-  transition: border-color var(--m-in) var(--ease);
+  padding-left: var(--s-3);
+  padding-right: var(--s-3);
 }
 
-.expense-row:hover {
-  border-color: var(--line-strong);
+.spending-row.is-dimmed {
+  opacity: 0.45;
 }
 
-.expense-row.is-editing {
-  border-color: var(--accent-line);
-  background: var(--surface-3);
-}
-
-.expense-info {
+.spending-info {
   display: flex;
-  flex: 1 1 140px;
   align-items: center;
   gap: var(--s-2);
   min-width: 0;
 }
 
-.expense-name {
-  font-weight: 600;
+.spending-name {
+  font-weight: 650;
+  font-size: 1rem;
   overflow-wrap: anywhere;
 }
 
@@ -973,15 +972,26 @@ input[type='checkbox'] {
   line-height: 1.4;
 }
 
-.expense-amount {
-  font-weight: 650;
+.spending-amount {
+  font-weight: 700;
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.spending-share {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 
 .row-actions {
+  grid-column: 1 / -1;
   display: flex;
+  justify-content: flex-end;
   gap: var(--s-2);
-  margin-left: auto;
 }
 
 .empty-state {
@@ -1492,5 +1502,521 @@ input[type='checkbox'] {
 
   .skeleton {
     animation: none;
+  }
+}
+
+/* ---------- Fluid Finance: Budget ---------- */
+
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/fraunces-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/fraunces-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/fraunces-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/fraunces-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+input,
+select,
+textarea {
+  caret-color: var(--accent);
+}
+
+/* Surplus statement: the single display voice on this screen. */
+.statement {
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  font-size: clamp(2.1rem, 1.5rem + 3vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  max-width: 22ch;
+  margin: 0 0 var(--s-3);
+  text-wrap: balance;
+}
+
+.statement span {
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.statement.is-deficit {
+  color: var(--danger);
+}
+
+.statement.is-deficit span {
+  color: var(--ink-soft);
+}
+
+.flow-step {
+  margin: 0 0 var(--s-2);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Budget hero: asymmetric editorial grid — statement left, facts rail right. */
+.budget-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--s-5);
+  align-items: end;
+  margin-bottom: var(--s-5);
+}
+
+.budget-hero-main {
+  min-width: 0;
+}
+
+.budget-hero .statement {
+  margin-bottom: 0;
+}
+
+.budget-facts {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: var(--s-1) 0 var(--s-1) var(--s-5);
+  border-left: 1px solid var(--line-strong);
+}
+
+.budget-fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.budget-fact:last-child {
+  border-bottom: 0;
+}
+
+.budget-fact dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.budget-fact dd {
+  margin: 0;
+  font-weight: 700;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.budget-fact--action {
+  border-bottom: 0;
+}
+
+@media (max-width: 880px) {
+  .budget-hero {
+    grid-template-columns: 1fr;
+    gap: var(--s-4);
+    align-items: start;
+  }
+
+  .budget-facts {
+    padding: 0;
+    border-left: 0;
+    border-top: 1px solid var(--line-strong);
+  }
+}
+
+/* Insights: factual readouts derived from API totals — no advice, no targets. */
+.insights {
+  display: grid;
+  gap: var(--s-1);
+  margin: var(--s-3) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.insights li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+
+.insights i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  transform: translateY(-1px);
+}
+
+.text-button {
+  min-height: 44px;
+  padding: 0 var(--s-1);
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.text-button:hover {
+  color: var(--accent-hover);
+}
+
+.hint-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.hint-toggle-button {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: border-color var(--m-in) var(--ease), color var(--m-in) var(--ease);
+}
+
+.hint-toggle-button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.hint-toggle-button[aria-expanded='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.hint-toggle-note {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/* Income flow: the signature visualization. Segments are buttons. */
+.flow {
+  margin: 0 0 var(--s-3);
+}
+
+.flow-band {
+  position: relative;
+  display: flex;
+  height: clamp(88px, 10vw, 128px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  animation: flow-enter 240ms var(--ease) both;
+}
+
+@keyframes flow-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.flow-seg {
+  position: relative;
+  min-width: 0;
+  border: 0;
+  padding: var(--s-3);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity var(--m-in) var(--ease), filter var(--m-in) var(--ease);
+}
+
+.flow-seg:hover {
+  filter: brightness(1.07);
+}
+
+.flow-band:focus-within .flow-seg,
+.flow-band.has-selection .flow-seg {
+  opacity: 0.45;
+}
+
+.flow-band:focus-within .flow-seg:hover,
+.flow-band:focus-within .flow-seg:focus-visible,
+.flow-band.has-selection .flow-seg[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.flow-seg:focus-visible {
+  outline-offset: -3px;
+}
+
+.flow-seg-label {
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+
+.flow-seg-label strong {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.flow-seg-label span {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.flow-seg[data-tone='light'] .flow-seg-label {
+  color: var(--ink);
+}
+
+/* Deficit: striped overlay marks the part of commitments income does not cover.
+   It is drawn over the segments, so it is decorative and the text twin below
+   carries the same facts. */
+.flow-gap-overlay {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  border-left: 2px dashed rgb(255 255 255 / 70%);
+  background-color: rgb(180 35 24 / 88%);
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(255 255 255 / 16%) 0 6px,
+    transparent 6px 14px
+  );
+}
+
+.flow-gap {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  margin: var(--s-3) 0 0;
+  color: var(--danger);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-gap i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--danger);
+  flex: 0 0 auto;
+}
+
+.flow-gap strong {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+@media (max-width: 520px) {
+  .flow-seg-label {
+    display: none;
+  }
+
+  .flow-legend {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--s-3);
+  }
+}
+
+.flow-readout {
+  margin: var(--s-3) 0 0;
+  min-height: 1.75em;
+  color: var(--ink-soft);
+  font-size: 1rem;
+}
+
+.flow-readout strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+  margin: var(--s-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.flow-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--r-sm);
+}
+
+.flow-legend-item i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: 0 0 auto;
+}
+
+.flow-legend-item:hover {
+  color: var(--ink);
+}
+
+.flow-legend-item.is-active {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.flow-annotation {
+  margin: var(--s-3) 0 0;
+  font-size: 1.0625rem;
+  color: var(--ink-soft);
+}
+
+.flow-annotation strong {
+  color: var(--ink);
+}
+
+/* Spending list: hairline rows, shared segment semantics. */
+.spending {
+  margin-top: var(--s-6);
+}
+
+.spending-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-2);
+  border-bottom: 1px solid var(--line-strong);
+  padding-bottom: var(--s-3);
+}
+
+.spending-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+}
+
+.composer {
+  margin-top: var(--s-4);
+}
+
+@media (max-width: 520px) {
+  .composer > .button {
+    width: 100%;
+  }
+}
+
+.composer-form {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  padding: var(--s-4);
+  display: grid;
+  gap: 0;
+}
+
+.income-editor {
+  margin-top: var(--s-3);
+  border-top: 1px solid var(--line);
+  padding-top: var(--s-3);
+}
+
+.income-editor form {
+  display: grid;
+  gap: 0;
+  max-width: 34rem;
+}
+
+.setup-form {
+  max-width: 34rem;
+  margin-top: var(--s-4);
+}
+
+.setup-step-two form {
+  max-width: 34rem;
+  margin-top: var(--s-4);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 880px) {
+  .statement {
+    font-size: clamp(1.9rem, 1.5rem + 6vw, 2.4rem);
+  }
+
+  .flow-band {
+    height: 96px;
   }
 }
