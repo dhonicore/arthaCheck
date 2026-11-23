@@ -1,0 +1,287 @@
+{
+  "pass": "2",
+  "base": "http://localhost:3000",
+  "capturedAt": "2026-11-23T17:50:35.445Z",
+  "checks": [
+    {
+      "state": "01-scan-default",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-corrections/pass2-01-scan-default-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "pillLabel": "Local regex check has not run yet",
+      "comparisonColors": {},
+      "visibleRegions": [],
+      "networkNote": false
+    },
+    {
+      "state": "01-scan-default",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-corrections/pass2-01-scan-default-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "pillLabel": "Local regex check has not run yet",
+      "comparisonColors": {},
+      "visibleRegions": [],
+      "networkNote": false
+    },
+    {
+      "state": "02-scan-paste",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-corrections/pass2-02-scan-paste-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "pillLabel": "Local regex check has run on pasted text",
+      "comparisonColors": {},
+      "visibleRegions": [],
+      "networkNote": true
+    },
+    {
+      "state": "02-scan-paste",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-corrections/pass2-02-scan-paste-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "pillLabel": "Local regex check has run on pasted text",
+      "comparisonColors": {},
+      "visibleRegions": [],
+      "networkNote": true
+    },
+    {
+      "state": "03-kfs-diff",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-corrections/pass2-03-kfs-diff-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "pillLabel": "Local regex check has not run yet",
+      "comparisonColors": {
+        "Net Cash": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ],
+        "Total Payback": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ],
+        "True APR": [
+          "rgb(5, 150, 105)",
+          "rgb(15, 23, 42)"
+        ],
+        "Foreclosure Penalty": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ]
+      },
+      "visibleRegions": [],
+      "networkNote": false
+    },
+    {
+      "state": "03-kfs-diff",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-corrections/pass2-03-kfs-diff-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "pillLabel": "Local regex check has not run yet",
+      "comparisonColors": {
+        "Net Cash": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ],
+        "Total Payback": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ],
+        "True APR": [
+          "rgb(5, 150, 105)",
+          "rgb(15, 23, 42)"
+        ],
+        "Foreclosure Penalty": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ]
+      },
+      "visibleRegions": [],
+      "networkNote": false
+    },
+    {
+      "state": "04-kfs-diff-open-a",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-corrections/pass2-04-kfs-diff-open-a-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "pillLabel": "Local regex check has not run yet",
+      "comparisonColors": {
+        "Net Cash": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ],
+        "Total Payback": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ],
+        "True APR": [
+          "rgb(5, 150, 105)",
+          "rgb(15, 23, 42)"
+        ],
+        "Foreclosure Penalty": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ]
+      },
+      "visibleRegions": [
+        "offer-a-panel"
+      ],
+      "networkNote": false
+    },
+    {
+      "state": "04-kfs-diff-open-a",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-corrections/pass2-04-kfs-diff-open-a-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "pillLabel": "Local regex check has not run yet",
+      "comparisonColors": {
+        "Net Cash": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ],
+        "Total Payback": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ],
+        "True APR": [
+          "rgb(5, 150, 105)",
+          "rgb(15, 23, 42)"
+        ],
+        "Foreclosure Penalty": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ]
+      },
+      "visibleRegions": [
+        "offer-a-panel"
+      ],
+      "networkNote": false
+    },
+    {
+      "state": "05-kfs-diff-open-b",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-corrections/pass2-05-kfs-diff-open-b-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "pillLabel": "Local regex check has not run yet",
+      "comparisonColors": {
+        "Net Cash": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ],
+        "Total Payback": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ],
+        "True APR": [
+          "rgb(5, 150, 105)",
+          "rgb(15, 23, 42)"
+        ],
+        "Foreclosure Penalty": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ]
+      },
+      "visibleRegions": [
+        "offer-b-panel"
+      ],
+      "networkNote": false
+    },
+    {
+      "state": "05-kfs-diff-open-b",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-corrections/pass2-05-kfs-diff-open-b-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "pillLabel": "Local regex check has not run yet",
+      "comparisonColors": {
+        "Net Cash": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ],
+        "Total Payback": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ],
+        "True APR": [
+          "rgb(5, 150, 105)",
+          "rgb(15, 23, 42)"
+        ],
+        "Foreclosure Penalty": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ]
+      },
+      "visibleRegions": [
+        "offer-b-panel"
+      ],
+      "networkNote": false
+    },
+    {
+      "state": "06-kfs-diff-matched-terms",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-corrections/pass2-06-kfs-diff-matched-terms-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "pillLabel": "Local regex check has not run yet",
+      "comparisonColors": {
+        "Net Cash": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ],
+        "Total Payback": [
+          "rgb(5, 150, 105)",
+          "rgb(15, 23, 42)"
+        ],
+        "True APR": [
+          "rgb(5, 150, 105)",
+          "rgb(15, 23, 42)"
+        ],
+        "Foreclosure Penalty": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ]
+      },
+      "visibleRegions": [
+        "offer-b-panel"
+      ],
+      "networkNote": false
+    },
+    {
+      "state": "06-kfs-diff-matched-terms",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-corrections/pass2-06-kfs-diff-matched-terms-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "pillLabel": "Local regex check has not run yet",
+      "comparisonColors": {
+        "Net Cash": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ],
+        "Total Payback": [
+          "rgb(5, 150, 105)",
+          "rgb(15, 23, 42)"
+        ],
+        "True APR": [
+          "rgb(5, 150, 105)",
+          "rgb(15, 23, 42)"
+        ],
+        "Foreclosure Penalty": [
+          "rgb(15, 23, 42)",
+          "rgb(15, 23, 42)"
+        ]
+      },
+      "visibleRegions": [
+        "offer-b-panel"
+      ],
+      "networkNote": false
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "pass": "3",
+  "base": "http://localhost:3000",
+  "capturedAt": "2026-11-23T17:30:04.541Z",
+  "checks": [
+    {
+      "state": "01-scan-default",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-refine/pass3-01-scan-default-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "figureStyles": [],
+      "barLabels": [],
+      "firstHeading": "Loan X-Ray"
+    },
+    {
+      "state": "01-scan-default",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-refine/pass3-01-scan-default-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "figureStyles": [],
+      "barLabels": [],
+      "firstHeading": "Loan X-Ray"
+    },
+    {
+      "state": "02-manual-tab",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-refine/pass3-02-manual-tab-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "figureStyles": [
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        }
+      ],
+      "barLabels": [
+        "Cash in Hand 83% versus total interest and fees 17%"
+      ],
+      "firstHeading": "Loan X-Ray"
+    },
+    {
+      "state": "02-manual-tab",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-refine/pass3-02-manual-tab-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "figureStyles": [
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        }
+      ],
+      "barLabels": [
+        "Cash in Hand 83% versus total interest and fees 17%"
+      ],
+      "firstHeading": "Loan X-Ray"
+    },
+    {
+      "state": "03-manual-filled",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-refine/pass3-03-manual-filled-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "figureStyles": [
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        }
+      ],
+      "barLabels": [
+        "Cash in Hand 80% versus total interest and fees 20%"
+      ],
+      "firstHeading": "Loan X-Ray"
+    },
+    {
+      "state": "03-manual-filled",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-refine/pass3-03-manual-filled-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "figureStyles": [
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        }
+      ],
+      "barLabels": [
+        "Cash in Hand 80% versus total interest and fees 20%"
+      ],
+      "firstHeading": "Loan X-Ray"
+    },
+    {
+      "state": "04-kfs-diff",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-refine/pass3-04-kfs-diff-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "figureStyles": [
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        }
+      ],
+      "barLabels": [],
+      "firstHeading": "Loan X-Ray"
+    },
+    {
+      "state": "04-kfs-diff",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-refine/pass3-04-kfs-diff-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "figureStyles": [
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        }
+      ],
+      "barLabels": [],
+      "firstHeading": "Loan X-Ray"
+    },
+    {
+      "state": "05-scan-paste",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-refine/pass3-05-scan-paste-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "figureStyles": [],
+      "barLabels": [],
+      "firstHeading": "Loan X-Ray"
+    },
+    {
+      "state": "05-scan-paste",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2-refine/pass3-05-scan-paste-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "figureStyles": [],
+      "barLabels": [],
+      "firstHeading": "Loan X-Ray"
+    }
+  ]
+}

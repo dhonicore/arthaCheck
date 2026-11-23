@@ -1,0 +1,314 @@
+{
+  "base": "http://localhost:3000",
+  "capturedAt": "2026-11-23T17:13:25.902Z",
+  "checks": [
+    {
+      "state": "01-scan-default",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2/01-scan-default-desktop-1440.png",
+      "overflow": false,
+      "tabs": [
+        {
+          "text": "Scan Loan Offer",
+          "selected": "true",
+          "h": 48
+        },
+        {
+          "text": "Rough Numbers",
+          "selected": "false",
+          "h": 48
+        }
+      ],
+      "bodyFont": "\"Plus Jakarta Sans\", Inter, system-ui, sans-serif",
+      "bodyBackground": "rgb(248, 250, 252)",
+      "figureCount": 0,
+      "figureStyles": [],
+      "smallTargets": []
+    },
+    {
+      "state": "01-scan-default",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2/01-scan-default-mobile-390.png",
+      "overflow": false,
+      "tabs": [
+        {
+          "text": "Scan Loan Offer",
+          "selected": "true",
+          "h": 48
+        },
+        {
+          "text": "Rough Numbers",
+          "selected": "false",
+          "h": 48
+        }
+      ],
+      "bodyFont": "\"Plus Jakarta Sans\", Inter, system-ui, sans-serif",
+      "bodyBackground": "rgb(248, 250, 252)",
+      "figureCount": 0,
+      "figureStyles": [],
+      "smallTargets": []
+    },
+    {
+      "state": "02-manual-tab",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2/02-manual-tab-desktop-1440.png",
+      "overflow": false,
+      "tabs": [
+        {
+          "text": "Scan Loan Offer",
+          "selected": "false",
+          "h": 48
+        },
+        {
+          "text": "Rough Numbers",
+          "selected": "true",
+          "h": 48
+        }
+      ],
+      "bodyFont": "\"Plus Jakarta Sans\", Inter, system-ui, sans-serif",
+      "bodyBackground": "rgb(248, 250, 252)",
+      "figureCount": 9,
+      "figureStyles": [
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        }
+      ],
+      "smallTargets": []
+    },
+    {
+      "state": "02-manual-tab",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2/02-manual-tab-mobile-390.png",
+      "overflow": false,
+      "tabs": [
+        {
+          "text": "Scan Loan Offer",
+          "selected": "false",
+          "h": 48
+        },
+        {
+          "text": "Rough Numbers",
+          "selected": "true",
+          "h": 48
+        }
+      ],
+      "bodyFont": "\"Plus Jakarta Sans\", Inter, system-ui, sans-serif",
+      "bodyBackground": "rgb(248, 250, 252)",
+      "figureCount": 9,
+      "figureStyles": [
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        }
+      ],
+      "smallTargets": []
+    },
+    {
+      "state": "03-manual-filled",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2/03-manual-filled-desktop-1440.png",
+      "overflow": false,
+      "tabs": [
+        {
+          "text": "Scan Loan Offer",
+          "selected": "false",
+          "h": 48
+        },
+        {
+          "text": "Rough Numbers",
+          "selected": "true",
+          "h": 48
+        }
+      ],
+      "bodyFont": "\"Plus Jakarta Sans\", Inter, system-ui, sans-serif",
+      "bodyBackground": "rgb(248, 250, 252)",
+      "figureCount": 9,
+      "figureStyles": [
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        }
+      ],
+      "smallTargets": []
+    },
+    {
+      "state": "03-manual-filled",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2/03-manual-filled-mobile-390.png",
+      "overflow": false,
+      "tabs": [
+        {
+          "text": "Scan Loan Offer",
+          "selected": "false",
+          "h": 48
+        },
+        {
+          "text": "Rough Numbers",
+          "selected": "true",
+          "h": 48
+        }
+      ],
+      "bodyFont": "\"Plus Jakarta Sans\", Inter, system-ui, sans-serif",
+      "bodyBackground": "rgb(248, 250, 252)",
+      "figureCount": 9,
+      "figureStyles": [
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        }
+      ],
+      "smallTargets": []
+    },
+    {
+      "state": "04-kfs-diff",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2/04-kfs-diff-desktop-1440.png",
+      "overflow": false,
+      "tabs": [
+        {
+          "text": "Scan Loan Offer",
+          "selected": "false",
+          "h": 48
+        },
+        {
+          "text": "Rough Numbers",
+          "selected": "false",
+          "h": 48
+        }
+      ],
+      "bodyFont": "\"Plus Jakarta Sans\", Inter, system-ui, sans-serif",
+      "bodyBackground": "rgb(248, 250, 252)",
+      "figureCount": 11,
+      "figureStyles": [
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        }
+      ],
+      "smallTargets": []
+    },
+    {
+      "state": "04-kfs-diff",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2/04-kfs-diff-mobile-390.png",
+      "overflow": false,
+      "tabs": [
+        {
+          "text": "Scan Loan Offer",
+          "selected": "false",
+          "h": 48
+        },
+        {
+          "text": "Rough Numbers",
+          "selected": "false",
+          "h": 48
+        }
+      ],
+      "bodyFont": "\"Plus Jakarta Sans\", Inter, system-ui, sans-serif",
+      "bodyBackground": "rgb(248, 250, 252)",
+      "figureCount": 11,
+      "figureStyles": [
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        },
+        {
+          "family": "\"JetBrains Mono\", Inter, ui-monospace, monospace",
+          "numeric": "tabular-nums"
+        }
+      ],
+      "smallTargets": []
+    },
+    {
+      "state": "05-scan-paste",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2/05-scan-paste-desktop-1440.png",
+      "overflow": false,
+      "tabs": [
+        {
+          "text": "Scan Loan Offer",
+          "selected": "true",
+          "h": 48
+        },
+        {
+          "text": "Rough Numbers",
+          "selected": "false",
+          "h": 48
+        }
+      ],
+      "bodyFont": "\"Plus Jakarta Sans\", Inter, system-ui, sans-serif",
+      "bodyBackground": "rgb(248, 250, 252)",
+      "figureCount": 0,
+      "figureStyles": [],
+      "smallTargets": []
+    },
+    {
+      "state": "05-scan-paste",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m2/05-scan-paste-mobile-390.png",
+      "overflow": false,
+      "tabs": [
+        {
+          "text": "Scan Loan Offer",
+          "selected": "true",
+          "h": 48
+        },
+        {
+          "text": "Rough Numbers",
+          "selected": "false",
+          "h": 48
+        }
+      ],
+      "bodyFont": "\"Plus Jakarta Sans\", Inter, system-ui, sans-serif",
+      "bodyBackground": "rgb(248, 250, 252)",
+      "figureCount": 0,
+      "figureStyles": [],
+      "smallTargets": []
+    }
+  ]
+}
