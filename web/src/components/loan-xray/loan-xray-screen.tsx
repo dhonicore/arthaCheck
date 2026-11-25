@@ -79,6 +79,28 @@ export function LoanXRayScreen() {
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [view]);
 
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("edit") !== "1") return;
+    const emi = Number(params.get("emi") ?? NaN);
+    const principal = Number(params.get("principal") ?? NaN);
+    const tenure = Number(params.get("tenure") ?? NaN);
+    const deductions = Number(params.get("deductions") ?? NaN);
+    const frame = window.requestAnimationFrame(() => {
+      setValues((current) => ({
+        ...current,
+        amount: Number.isFinite(principal) && principal > 0 ? principal : current.amount,
+        emi: Number.isFinite(emi) && emi > 0 ? emi : current.emi,
+        tenure: Number.isFinite(tenure) && tenure > 0 ? tenure : current.tenure,
+        deductions:
+          Number.isFinite(deductions) && deductions >= 0 ? deductions : current.deductions,
+      }));
+      setTab("manual");
+      setView("entry");
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
   const handleFieldChange = (key: keyof ManualValues, value: number | null) => {
     setValues((current) => ({ ...current, [key]: value }));
   };
@@ -128,7 +150,16 @@ export function LoanXRayScreen() {
 
   const goBudget = () => {
     window.location.assign(
-      auditBudgetHref(auditEmi ?? 0, auditPrincipal ?? 0, result?.trueApr ?? null),
+      auditBudgetHref(auditEmi ?? 0, auditPrincipal ?? 0, result?.trueApr ?? null, {
+        tenure: values.tenure,
+        deductions: values.deductions,
+        findings: audit?.flags.map((flag) => ({
+          family: flag.family,
+          status: flag.status,
+        })),
+        insurancePremium:
+          audit?.flags.find((flag) => flag.family === "bundled_insurance")?.rupeeImpact ?? null,
+      }),
     );
   };
 

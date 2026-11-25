@@ -1,0 +1,127 @@
+"use client";
+
+import { AnimatedFigure } from "@/components/loan-xray/spring-figure";
+import { formatINR } from "@/lib/math";
+import { formatFoirPercent, type SurvivalResult } from "@/lib/survival";
+
+interface FoirMeterCardProps {
+  result: SurvivalResult;
+  instant?: boolean;
+}
+
+export function FoirMeterCard({ result, instant = false }: FoirMeterCardProps) {
+  const clampedGauge = Math.min(100, Math.max(0, result.foir));
+
+  const pillClasses =
+    result.foirZone === "safe"
+      ? "border-[#BDE5CC] bg-[#E6F5EC] text-mint-ink"
+      : result.foirZone === "caution"
+        ? "border-[#F6D28B] bg-[#FEF3C7] text-amber-ink"
+        : "border-[#F5C2C0] bg-shock-tint text-danger";
+
+  const barColor =
+    result.foirZone === "safe"
+      ? "bg-mint"
+      : result.foirZone === "caution"
+        ? "bg-amber"
+        : "bg-danger";
+
+  return (
+    <section aria-labelledby="foir-meter-heading" className="surface-card p-5 sm:p-7">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p id="foir-meter-heading" className="eyebrow">
+            FOIR Debt-Load Meter
+          </p>
+          <p className="mt-1 text-[13px] text-muted-ink">
+            Fixed Obligation to Income Ratio — total EMIs as a share of net monthly salary.
+          </p>
+        </div>
+
+        <span
+          data-testid="foir-status-pill"
+          data-zone={result.foirZone}
+          className={`inline-flex items-center rounded-pill border px-3 py-1.5 text-[12px] font-medium ${pillClasses}`}
+        >
+          {result.foirStatusLabel}
+        </span>
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-baseline justify-between gap-4">
+        <div className="flex items-baseline gap-1.5">
+          {result.incomeMissing ? (
+            <span className="font-serif text-[52px] leading-none tracking-[-0.03em] text-muted-ink sm:text-[64px]">
+              —
+            </span>
+          ) : (
+            <AnimatedFigure
+              value={result.foir}
+              precision={1}
+              instant={instant}
+              formatter={(val) => `${formatFoirPercent(val)}%`}
+              variant="serif"
+              className="text-[52px] leading-none tracking-[-0.03em] text-ink sm:text-[64px]"
+            />
+          )}
+          <span className="text-[13px] text-muted-ink">of take-home pay</span>
+        </div>
+
+        <p className="text-[13px] leading-relaxed text-label">
+          <span className="tabular-figures">{formatINR(result.existingEmis)}</span> existing +{" "}
+          <span className="tabular-figures">{formatINR(result.newEmi)}</span> new ={" "}
+          <span className="tabular-figures font-medium text-ink">
+            {formatINR(result.totalEmis)}/mo
+          </span>{" "}
+          on{" "}
+          <span className="tabular-figures font-medium text-ink">
+            {formatINR(result.effectiveSalary)}
+          </span>
+        </p>
+      </div>
+
+      <div className="mt-5">
+        <div
+          role="meter"
+          aria-label="FOIR debt-load gauge"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={result.incomeMissing ? undefined : Math.round(clampedGauge * 10) / 10}
+          aria-valuetext={result.foirStatusLabel}
+          className="relative h-4 w-full overflow-hidden rounded-full bg-sandbox p-0.5"
+        >
+          {!result.incomeMissing && (
+            <>
+              <div className="grid h-full w-full grid-cols-[40fr_10fr_50fr] gap-0.5 overflow-hidden rounded-full opacity-30">
+                <div className="bg-mint" />
+                <div className="bg-amber" />
+                <div className="bg-danger" />
+              </div>
+              <div
+                className={`absolute inset-y-0.5 left-0.5 rounded-full transition-[width] duration-150 ${barColor}`}
+                style={{ width: `calc(${clampedGauge}% - 4px)` }}
+              />
+            </>
+          )}
+          <div
+            aria-hidden="true"
+            className="absolute inset-y-0 w-0.5 bg-ink/35"
+            style={{ left: "40%" }}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-y-0 w-0.5 bg-ink/35"
+            style={{ left: "50%" }}
+          />
+        </div>
+
+        <div className="tabular-figures mt-2 flex items-center justify-between text-[11px] text-muted-ink">
+          <span>0%</span>
+          <span>20% Safe</span>
+          <span className="font-medium text-ink">40% Tight</span>
+          <span className="font-medium text-ink">50%+ Danger</span>
+          <span>100%</span>
+        </div>
+      </div>
+    </section>
+  );
+}

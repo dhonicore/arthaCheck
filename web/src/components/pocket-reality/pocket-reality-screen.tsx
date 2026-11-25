@@ -1,0 +1,280 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useReducedMotion } from "motion/react";
+import { Logomark } from "@/components/loan-xray/logomark";
+import { PrivacyPill } from "@/components/loan-xray/privacy-pill";
+import { formatINR } from "@/lib/math";
+import { editLoanHref, type AuditFinding } from "@/lib/routes";
+import {
+  calculateSurvival,
+  DEFAULT_SURVIVAL_INPUTS,
+  didCrossPositiveToNegative,
+  type ShockMode,
+} from "@/lib/survival";
+import { FoirMeterCard } from "./foir-meter-card";
+import { PocketInputsCard } from "./pocket-inputs-card";
+import { StressSandbox } from "./stress-sandbox";
+import { SurvivalCards } from "./survival-cards";
+
+export interface PocketRealityInitialContext {
+  emi: number;
+  principal: number | null;
+  tenure: number | null;
+  deductions: number | null;
+  apr: number | null;
+  insurancePremium?: number | null;
+  findings?: AuditFinding[];
+}
+
+export function PocketRealityScreen({
+  initialContext,
+}: {
+  initialContext: PocketRealityInitialContext;
+}) {
+  const reduceMotion = useReducedMotion();
+  const [salary, setSalary] = React.useState<number>(DEFAULT_SURVIVAL_INPUTS.salary);
+  const [expenses, setExpenses] = React.useState<number>(DEFAULT_SURVIVAL_INPUTS.expenses);
+  const [existingEmis, setExistingEmis] = React.useState<number>(
+    DEFAULT_SURVIVAL_INPUTS.existingEmis,
+  );
+  const [includePlannedSavings, setIncludePlannedSavings] = React.useState<boolean>(
+    DEFAULT_SURVIVAL_INPUTS.includePlannedSavings,
+  );
+  const [incomeChangePercent, setIncomeChangePercent] = React.useState<number>(
+    DEFAULT_SURVIVAL_INPUTS.incomeChangePercent,
+  );
+  const [unexpectedExpense, setUnexpectedExpense] = React.useState<number>(
+    DEFAULT_SURVIVAL_INPUTS.unexpectedExpense,
+  );
+  const [shockMode, setShockMode] = React.useState<ShockMode>(DEFAULT_SURVIVAL_INPUTS.shockMode);
+  const [draggingSlider, setDraggingSlider] = React.useState(false);
+  const [hapticCount, setHapticCount] = React.useState(0);
+
+  const newEmi =
+    Number.isFinite(initialContext.emi) && initialContext.emi > 0
+      ? Math.round(initialContext.emi)
+      : DEFAULT_SURVIVAL_INPUTS.newEmi;
+
+  const result = React.useMemo(
+    () =>
+      calculateSurvival({
+        salary,
+        expenses,
+        existingEmis,
+        newEmi,
+        plannedSavings: DEFAULT_SURVIVAL_INPUTS.plannedSavings,
+        includePlannedSavings,
+        incomeChangePercent,
+        unexpectedExpense,
+        shockMode,
+      }),
+    [
+      salary,
+      expenses,
+      existingEmis,
+      newEmi,
+      includePlannedSavings,
+      incomeChangePercent,
+      unexpectedExpense,
+      shockMode,
+    ],
+  );
+
+  const previousSurplusRef = React.useRef({
+    plannedSurplus: result.plannedSurplus,
+    realWorldSurplus: result.realWorldSurplus,
+    shockSurplus: result.shockSurplus,
+  });
+
+  const fireBoundaryHapticIfCrossed = React.useCallback(
+    (nextInputs: {
+      incomeChangePercent?: number;
+      unexpectedExpense?: number;
+      shockMode?: ShockMode;
+    }) => {
+      const nextResult = calculateSurvival({
+        salary,
+        expenses,
+        existingEmis,
+        newEmi,
+        plannedSavings: DEFAULT_SURVIVAL_INPUTS.plannedSavings,
+        includePlannedSavings,
+        incomeChangePercent: nextInputs.incomeChangePercent ?? incomeChangePercent,
+        unexpectedExpense: nextInputs.unexpectedExpense ?? unexpectedExpense,
+        shockMode: nextInputs.shockMode ?? shockMode,
+      });
+
+      const crossed = didCrossPositiveToNegative(previousSurplusRef.current, nextResult);
+      previousSurplusRef.current = {
+        plannedSurplus: nextResult.plannedSurplus,
+        realWorldSurplus: nextResult.realWorldSurplus,
+        shockSurplus: nextResult.shockSurplus,
+      };
+
+      if (crossed && !reduceMotion) {
+        setHapticCount((count) => count + 1);
+        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+          try {
+            navigator.vibrate(10);
+          } catch {
+            // Ignore browser haptic permission restrictions
+          }
+        }
+      }
+    },
+    [
+      salary,
+      expenses,
+      existingEmis,
+      newEmi,
+      includePlannedSavings,
+      incomeChangePercent,
+      unexpectedExpense,
+      shockMode,
+      reduceMotion,
+    ],
+  );
+
+  React.useEffect(() => {
+    previousSurplusRef.current = {
+      plannedSurplus: result.plannedSurplus,
+      realWorldSurplus: result.realWorldSurplus,
+      shockSurplus: result.shockSurplus,
+    };
+  }, [result.plannedSurplus, result.realWorldSurplus, result.shockSurplus]);
+
+  const handleIncomeSliderChange = (nextPercent: number) => {
+    fireBoundaryHapticIfCrossed({ incomeChangePercent: nextPercent });
+    setIncomeChangePercent(nextPercent);
+  };
+
+  const handleUnexpectedExpenseChange = (nextAmount: number) => {
+    fireBoundaryHapticIfCrossed({ unexpectedExpense: nextAmount });
+    setUnexpectedExpense(nextAmount);
+  };
+
+  const handleShockModeChange = (nextMode: ShockMode) => {
+    fireBoundaryHapticIfCrossed({ shockMode: nextMode });
+    setShockMode(nextMode);
+  };
+
+  const handleResetSliders = () => {
+    setIncomeChangePercent(0);
+    setUnexpectedExpense(0);
+  };
+
+  const editHref = editLoanHref({
+    emi: newEmi,
+    principal: initialContext.principal,
+    tenure: initialContext.tenure,
+    deductions: initialContext.deductions,
+    apr: initialContext.apr,
+  });
+
+  return (
+    <div className="min-h-dvh bg-canvas">
+      <header className="bg-canvas">
+        <div className="flex h-16 items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-12">
+          <Link
+            href={editHref}
+            className="flex min-h-12 min-w-0 items-center gap-2.5 rounded-[10px] pr-2 focus-visible:outline-none"
+          >
+            <Logomark className="size-[26px] shrink-0" />
+            <span className="truncate text-[16px] font-semibold tracking-[-0.01em] text-ink">
+              ArthaCheck
+            </span>
+          </Link>
+          <PrivacyPill active={false} />
+        </div>
+      </header>
+
+      <main className="px-4 pt-3 pb-16 sm:px-12 sm:pt-5">
+        {/* Pinned Context Header Pill */}
+        <div
+          data-testid="context-header-pill"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-hairline bg-surface px-4 py-2.5 shadow-card sm:px-5"
+        >
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="size-2 shrink-0 rounded-full bg-mint" aria-hidden="true" />
+            <p className="tabular-figures text-[13px] font-medium text-ink sm:text-[14px]">
+              Testing New Loan: {formatINR(newEmi)} / mo EMI
+            </p>
+            {initialContext.principal !== null && initialContext.principal > 0 && (
+              <span className="tabular-figures text-[12px] text-muted-ink">
+                · Sanctioned {formatINR(initialContext.principal)}
+              </span>
+            )}
+            {initialContext.apr !== null && Number.isFinite(initialContext.apr) && (
+              <span className="tabular-figures text-[12px] text-amber-ink">
+                · True APR {initialContext.apr.toFixed(1)}%
+              </span>
+            )}
+          </div>
+
+          <Link
+            href={editHref}
+            data-testid="edit-loan-link"
+            className="inline-flex min-h-12 items-center justify-center rounded-[12px] border border-hairline bg-sandbox/70 px-4 text-[13px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
+          >
+            Edit Loan
+          </Link>
+        </div>
+
+        {/* Screen 2 Editorial Header */}
+        <header className="mt-6 max-w-[780px]">
+          <p className="eyebrow">Screen 2 · Pocket Reality &amp; Live Stress Sandbox</p>
+          <h1 className="display-heading mt-1 font-serif text-[40px] leading-[1.04] text-ink sm:text-[54px]">
+            Will your household survive a <em className="italic">bad month</em>?
+          </h1>
+          <p className="mt-2.5 max-w-[620px] text-[15px] leading-relaxed text-muted-ink sm:text-[16px]">
+            Paper budgets assume nothing goes wrong. Model your real-world UPI spend and an
+            emergency shock before committing to {formatINR(newEmi)}/mo.
+          </p>
+        </header>
+
+        {/* Two-column workspace on desktop, thumb-friendly stack on mobile */}
+        <div className="mt-7 grid gap-6 xl:grid-cols-[430px_minmax(0,1fr)] xl:items-start xl:gap-8">
+          {/* Section A: 3-Field Quick Pocket Input + Planned Savings Toggle */}
+          <div className="min-w-0">
+            <PocketInputsCard
+              salary={salary}
+              expenses={expenses}
+              existingEmis={existingEmis}
+              plannedSavings={DEFAULT_SURVIVAL_INPUTS.plannedSavings}
+              includePlannedSavings={includePlannedSavings}
+              onSalaryChange={setSalary}
+              onExpensesChange={setExpenses}
+              onExistingEmisChange={setExistingEmis}
+              onTogglePlannedSavings={setIncludePlannedSavings}
+            />
+          </div>
+
+          {/* Section B & Section C: FOIR Meter, 3 Survival Cards & Live Stress Sliders */}
+          <div className="min-w-0 space-y-6">
+            <FoirMeterCard result={result} instant={draggingSlider} />
+
+            <SurvivalCards
+              result={result}
+              onShockModeChange={handleShockModeChange}
+              instant={draggingSlider}
+            />
+
+            <StressSandbox
+              incomeChangePercent={incomeChangePercent}
+              unexpectedExpense={unexpectedExpense}
+              result={result}
+              hapticCount={hapticCount}
+              onIncomeChange={handleIncomeSliderChange}
+              onUnexpectedExpenseChange={handleUnexpectedExpenseChange}
+              onPresetSelect={handleUnexpectedExpenseChange}
+              onReset={handleResetSliders}
+              onDragChange={setDraggingSlider}
+            />
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

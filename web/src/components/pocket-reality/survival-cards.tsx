@@ -1,0 +1,207 @@
+"use client";
+
+import { AlertTriangle, Info } from "lucide-react";
+import { AnimatedFigure } from "@/components/loan-xray/spring-figure";
+import { formatINR } from "@/lib/math";
+import {
+  buildShockWarning,
+  formatSignedINR,
+  formatSurvivalCopy,
+  type ShockMode,
+  type SurvivalResult,
+} from "@/lib/survival";
+
+interface SurvivalCardsProps {
+  result: SurvivalResult;
+  onShockModeChange: (mode: ShockMode) => void;
+  instant?: boolean;
+}
+
+export function SurvivalCards({
+  result,
+  onShockModeChange,
+  instant = false,
+}: SurvivalCardsProps) {
+  const plannedCopy = formatSurvivalCopy(result.plannedSurplus);
+  const realCopy = formatSurvivalCopy(result.realWorldSurplus);
+  const shockCopy = formatSurvivalCopy(result.shockSurplus);
+
+  return (
+    <section aria-labelledby="survival-cards-heading" className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p id="survival-cards-heading" className="eyebrow">
+            3-State Monthly Cashflow Survival
+          </p>
+          <p className="mt-1 text-[13px] text-muted-ink">
+            What actually remains at month-end across paper, real-world and emergency months.
+          </p>
+        </div>
+
+        <div
+          role="group"
+          aria-label="Shock month buffer mode"
+          className="inline-flex gap-1 rounded-[12px] bg-tab-track p-1"
+        >
+          <button
+            type="button"
+            onClick={() => onShockModeChange("emergency_5000")}
+            aria-pressed={result.shockMode === "emergency_5000"}
+            className={`inline-flex min-h-12 items-center rounded-[9px] px-3 text-[12px] transition-colors ${
+              result.shockMode === "emergency_5000"
+                ? "bg-surface font-medium text-ink shadow-[0_1px_2px_rgba(20,19,15,0.06)]"
+                : "text-muted-ink hover:text-ink"
+            }`}
+          >
+            ₹5,000 Emergency
+          </button>
+          <button
+            type="button"
+            onClick={() => onShockModeChange("pay_drop_10")}
+            aria-pressed={result.shockMode === "pay_drop_10"}
+            className={`inline-flex min-h-12 items-center rounded-[9px] px-3 text-[12px] transition-colors ${
+              result.shockMode === "pay_drop_10"
+                ? "bg-surface font-medium text-ink shadow-[0_1px_2px_rgba(20,19,15,0.06)]"
+                : "text-muted-ink hover:text-ink"
+            }`}
+          >
+            10% Pay Drop
+          </button>
+        </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        {/* Card 1 — Planned Month */}
+        <article
+          data-testid="survival-card-planned"
+          className="surface-card flex flex-col justify-between p-5"
+        >
+          <div>
+            <h3 className="text-[14px] font-semibold text-ink">Planned Month</h3>
+            <p className="mt-1 text-[12px] text-muted-ink">Your ideal paper budget</p>
+
+            <div className="mt-4 flex flex-wrap items-baseline gap-2">
+              <AnimatedFigure
+                value={result.plannedSurplus}
+                formatter={formatSignedINR}
+                instant={instant}
+                className={`text-[28px] font-semibold tracking-[-0.02em] ${
+                  plannedCopy.isNegative ? "text-[#DC2626]" : "text-ink"
+                }`}
+              />
+              <span
+                className={`text-[13px] font-medium ${
+                  plannedCopy.isNegative ? "text-[#DC2626]" : "text-mint-ink"
+                }`}
+              >
+                {plannedCopy.suffix}
+              </span>
+            </div>
+          </div>
+
+          <p className="mt-4 border-t border-divider pt-3 font-mono text-[11.5px] leading-relaxed text-muted-ink tabular-nums">
+            {formatINR(result.effectiveSalary)} salary − ({formatINR(result.expenses)} bills +{" "}
+            {formatINR(result.totalEmis)} EMIs
+            {result.includePlannedSavings ? ` + ${formatINR(result.savingsApplied)} savings` : ""}
+            {result.unexpectedExpense > 0
+              ? ` + ${formatINR(result.unexpectedExpense)} shock`
+              : ""}
+            )
+          </p>
+        </article>
+
+        {/* Card 2 — Real-World Month (+15% UPI Spend) */}
+        <article
+          data-testid="survival-card-real"
+          className="surface-card flex flex-col justify-between p-5"
+        >
+          <div>
+            <h3 className="text-[14px] font-semibold text-ink">
+              Real-World Month (+15% UPI Spend)
+            </h3>
+            <p className="mt-1 text-[12px] text-muted-ink">
+              Accounts for untracked daily micro-expenses
+            </p>
+
+            <div className="mt-4 flex flex-wrap items-baseline gap-2">
+              <AnimatedFigure
+                value={result.realWorldSurplus}
+                formatter={formatSignedINR}
+                instant={instant}
+                className={`text-[28px] font-semibold tracking-[-0.02em] ${
+                  realCopy.isNegative ? "text-[#DC2626]" : "text-ink"
+                }`}
+              />
+              <span
+                className={`text-[13px] font-medium ${
+                  realCopy.isNegative ? "text-[#DC2626]" : "text-amber-ink"
+                }`}
+              >
+                {realCopy.suffix}
+              </span>
+            </div>
+          </div>
+
+          <p className="mt-4 border-t border-divider pt-3 font-mono text-[11.5px] leading-relaxed text-muted-ink tabular-nums">
+            Deducts {formatINR(result.upiLeakage)}/mo (15% of {formatINR(result.expenses)} living
+            bills)
+          </p>
+        </article>
+
+        {/* Card 3 — Shock Month (₹5,000 Emergency / 10% Pay Drop) */}
+        <article
+          data-testid="survival-card-shock"
+          style={{ backgroundColor: "#FEF2F2" }}
+          className="flex flex-col justify-between rounded-card border border-[#F5C2C0] bg-[#FEF2F2] p-5 shadow-card"
+        >
+          <div>
+            <h3 className="text-[14px] font-semibold text-ink">
+              {result.shockMode === "pay_drop_10"
+                ? "Shock Month (10% Pay Drop)"
+                : "Shock Month (₹5,000 Emergency)"}
+            </h3>
+            <p className="mt-1 text-[12px] text-label">
+              {result.shockMode === "pay_drop_10"
+                ? `Models a 10% pay drop (−${formatINR(result.shockBuffer)}/mo)`
+                : "Models a sudden ₹5,000 emergency"}
+            </p>
+
+            <div className="mt-4 flex flex-wrap items-baseline gap-2">
+              <AnimatedFigure
+                value={result.shockSurplus}
+                formatter={formatSignedINR}
+                instant={instant}
+                className={`text-[28px] font-semibold tracking-[-0.02em] ${
+                  shockCopy.isNegative ? "text-[#DC2626]" : "text-ink"
+                }`}
+              />
+              <span
+                style={{ color: shockCopy.isNegative ? "#DC2626" : undefined }}
+                className={`text-[13px] font-medium ${
+                  shockCopy.isNegative ? "text-[#DC2626]" : "text-mint-ink"
+                }`}
+              >
+                {shockCopy.suffix}
+              </span>
+            </div>
+          </div>
+
+          <div
+            className={`mt-4 flex items-start gap-2 border-t pt-3 text-[12px] leading-relaxed ${
+              result.shockBounceRisk
+                ? "border-[#F5C2C0] text-[#DC2626]"
+                : "border-hairline text-label"
+            }`}
+          >
+            {result.shockBounceRisk ? (
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            )}
+            <p data-testid="shock-cibil-warning">{buildShockWarning(result.shockSurplus)}</p>
+          </div>
+        </article>
+      </div>
+    </section>
+  );
+}

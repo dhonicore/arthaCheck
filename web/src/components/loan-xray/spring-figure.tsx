@@ -10,6 +10,7 @@ interface AnimatedFigureProps {
   className?: string;
   precision?: number;
   variant?: "mono" | "serif" | "sans";
+  instant?: boolean;
 }
 
 /**
@@ -22,6 +23,7 @@ export function AnimatedFigure({
   className,
   precision = 0,
   variant = "mono",
+  instant = false,
 }: AnimatedFigureProps) {
   const reduceMotion = useReducedMotion();
   const [display, setDisplay] = useState(value);
@@ -37,11 +39,11 @@ export function AnimatedFigure({
       return;
     }
 
-    if (reduceMotion) {
+    if (reduceMotion || instant) {
       previousRef.current = value;
       currentRef.current = value;
-      const instant = requestAnimationFrame(() => setDisplay(value));
-      return () => cancelAnimationFrame(instant);
+      const frame = requestAnimationFrame(() => setDisplay(value));
+      return () => cancelAnimationFrame(frame);
     }
 
     const from = previousRef.current;
@@ -69,7 +71,7 @@ export function AnimatedFigure({
       cancelAnimationFrame(frame);
       previousRef.current = currentRef.current;
     };
-  }, [value, reduceMotion]);
+  }, [value, reduceMotion, instant]);
 
   const factor = Math.pow(10, precision);
   const rendered = formatter(Math.round(display * factor) / factor);

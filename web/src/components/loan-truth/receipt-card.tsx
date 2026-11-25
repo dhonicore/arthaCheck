@@ -191,7 +191,13 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit }: ReceiptCard
         </AnimatePresence>
       </div>
 
-      <BudgetNextStep emi={fieldsReady ? inputs.emi : null} />
+      <BudgetNextStep
+        emi={fieldsReady ? inputs.emi : null}
+        principal={fieldsReady ? inputs.principal : null}
+        tenure={fieldsReady ? inputs.tenure : null}
+        deductions={fieldsReady ? inputs.deductions : null}
+        apr={result?.trueApr ?? null}
+      />
 
       <p className="text-[12px] leading-relaxed text-muted-ink">
         Based on the figures you entered.

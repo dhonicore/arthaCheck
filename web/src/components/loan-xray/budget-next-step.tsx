@@ -3,10 +3,28 @@ import { budgetRouteHref } from "@/lib/routes";
 
 interface BudgetNextStepProps {
   emi: number | null;
+  principal?: number | null;
+  tenure?: number | null;
+  deductions?: number | null;
+  apr?: number | null;
 }
 
-export function BudgetNextStep({ emi }: BudgetNextStepProps) {
-  const href = emi !== null ? budgetRouteHref(emi) : null;
+export function BudgetNextStep({
+  emi,
+  principal,
+  tenure,
+  deductions,
+  apr,
+}: BudgetNextStepProps) {
+  const href =
+    emi !== null
+      ? budgetRouteHref(emi, {
+          principal,
+          tenure,
+          deductions,
+          apr,
+        })
+      : null;
   const label =
     emi !== null
       ? `Check if my monthly budget can handle ${formatINR(emi)}/mo`
@@ -30,7 +48,7 @@ export function BudgetNextStep({ emi }: BudgetNextStepProps) {
     >
       <p className="text-[13px] font-medium leading-snug text-ink">{label}</p>
       <span className="shrink-0 rounded-pill border border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-muted-ink">
-        Coming next
+        Enter loan figures first
       </span>
     </div>
   );
