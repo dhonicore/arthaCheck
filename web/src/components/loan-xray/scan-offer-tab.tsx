@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
-import { Upload, FileText, AlertCircle, Check, Columns2 } from "lucide-react";
+import { Upload, FileText, AlertCircle, Check, Columns2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { scrubPii } from "@/lib/pii-scrubber";
+import { extractPdfText } from "@/lib/pdf-text";
+import { SAMPLE_KFS_TEXT } from "@/lib/sample-kfs";
 
 const CHECKLIST = [
   "Stripping PAN, Aadhaar & account numbers locally",
@@ -18,30 +20,50 @@ interface ScanOfferTabProps {
   onOpenDiff: () => void;
   onTrySample: () => void;
   onScrubStateChange?: (active: boolean) => void;
+  onAudit: (text: string, sourceLabel: string, file: File | null) => void;
 }
 
-export function ScanOfferTab({ onOpenDiff, onTrySample, onScrubStateChange }: ScanOfferTabProps) {
+export function ScanOfferTab({
+  onOpenDiff,
+  onTrySample,
+  onScrubStateChange,
+  onAudit,
+}: ScanOfferTabProps) {
   const [isDragging, setIsDragging] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [file, setFile] = React.useState<File | null>(null);
   const [pasted, setPasted] = React.useState("");
   const [scrubbed, setScrubbed] = React.useState<ReturnType<typeof scrubPii> | null>(null);
   const [scrubSource, setScrubSource] = React.useState<"file" | "paste" | null>(null);
+  const [fileTextExtracted, setFileTextExtracted] = React.useState(false);
+  const [extracting, setExtracting] = React.useState(false);
   const [scanStep, setScanStep] = React.useState(0);
+  const timersRef = React.useRef<number[]>([]);
   const reduceMotion = useReducedMotion();
   const quickTransition = { duration: reduceMotion ? 0 : 0.25 };
 
-  const startLocalScrubCheck = React.useCallback(() => {
-    setScanStep(0);
-    // Only mark the local PII check as completed in-browser. Extraction and
-    // audit steps remain pending until a real document pipeline exists.
-    const timer = setTimeout(() => {
-      setScanStep(1);
-    }, 400);
-    return () => clearTimeout(timer);
-  }, []);
+  React.useEffect(
+    () => () => {
+      timersRef.current.forEach((timer) => window.clearTimeout(timer));
+    },
+    [],
+  );
 
-  const handleFile = (selected: File | undefined) => {
+  const startScan = React.useCallback(
+    (text: string, sourceLabel: string, auditFile: File | null) => {
+      timersRef.current.forEach((timer) => window.clearTimeout(timer));
+      setScanStep(0);
+      timersRef.current = [
+        window.setTimeout(() => setScanStep(1), 400),
+        window.setTimeout(() => setScanStep(2), 800),
+        window.setTimeout(() => setScanStep(3), 1200),
+        window.setTimeout(() => onAudit(text, sourceLabel, auditFile), 1200),
+      ];
+    },
+    [onAudit],
+  );
+
+  const handleFile = async (selected: File | undefined) => {
     setError(null);
     if (!selected) return;
     if (![selected.type, selected.name].some((s) => /pdf|image|png|jpe?g|webp/i.test(s))) {
@@ -52,12 +74,41 @@ export function ScanOfferTab({ onOpenDiff, onTrySample, onScrubStateChange }: Sc
       setError("File size must be under 10 MB.");
       return;
     }
+
     setFile(selected);
-    // Only the filename is checked here. File contents are not scanned.
-    setScrubbed(scrubPii(selected.name));
-    setScrubSource("file");
-    onScrubStateChange?.(false);
-    setScanStep(0);
+    setPasted("");
+    if (!/pdf/i.test(selected.type) && !/\.pdf$/i.test(selected.name)) {
+      const checked = scrubPii(selected.name);
+      setScrubbed(checked);
+      setScrubSource("file");
+      setFileTextExtracted(false);
+      onScrubStateChange?.(false);
+      setScanStep(0);
+      return;
+    }
+
+    setExtracting(true);
+    try {
+      const text = await extractPdfText(selected);
+      if (!text.trim()) {
+        throw new Error("This PDF has no selectable text. Use a digital KFS for clause citations.");
+      }
+      const checked = scrubPii(text);
+      setScrubbed(checked);
+      setScrubSource("file");
+      setFileTextExtracted(true);
+      onScrubStateChange?.(true);
+      startScan(checked.text, selected.name, selected);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "This PDF could not be read on this device.");
+      setFile(null);
+      setScrubbed(null);
+      setScrubSource(null);
+      setFileTextExtracted(false);
+      onScrubStateChange?.(false);
+    } finally {
+      setExtracting(false);
+    }
   };
 
   const handlePasteChange = (value: string) => {
@@ -66,6 +117,7 @@ export function ScanOfferTab({ onOpenDiff, onTrySample, onScrubStateChange }: Sc
     if (!value.trim() && !file) {
       setScrubbed(null);
       setScrubSource(null);
+      setFileTextExtracted(false);
       setScanStep(0);
       onScrubStateChange?.(false);
     }
@@ -77,20 +129,32 @@ export function ScanOfferTab({ onOpenDiff, onTrySample, onScrubStateChange }: Sc
       setError("Paste a loan SMS or agent pitch before analyzing.");
       return;
     }
-    // scrubbed.text is the only sanitized payload eligible for any future
-    // network call; the raw `pasted` value stays in this component's state.
-    setScrubbed(scrubPii(pasted));
+    const checked = scrubPii(pasted);
+    setScrubbed(checked);
     setScrubSource("paste");
+    setFile(null);
+    setFileTextExtracted(false);
     onScrubStateChange?.(true);
-    startLocalScrubCheck();
+    startScan(checked.text, "Pasted offer", null);
   };
 
-  const renderScrubStatus = (
-    result: ReturnType<typeof scrubPii>,
-    source: "file" | "paste" | null
-  ) => {
-    if (source === "file") {
+  const handleAuditSample = () => {
+    setError(null);
+    const checked = scrubPii(SAMPLE_KFS_TEXT);
+    setScrubbed(checked);
+    setScrubSource("paste");
+    setFile(null);
+    setFileTextExtracted(false);
+    onScrubStateChange?.(true);
+    startScan(checked.text, "Sample KFS (fictional)", null);
+  };
+
+  const renderScrubStatus = (result: ReturnType<typeof scrubPii>, source: "file" | "paste" | null) => {
+    if (source === "file" && !fileTextExtracted) {
       return "Only the filename was checked on this device. The file contents have not been scanned or uploaded.";
+    }
+    if (source === "file" && fileTextExtracted) {
+      return `Text was extracted from this PDF on this device. ${result.scrubbed ? `Masked ${result.redactions.join(", ")} locally.` : "No PII patterns were found."} Nothing was uploaded.`;
     }
     if (!result.scrubbed) {
       return "No PAN, Aadhaar, phone or account-number patterns were found in the pasted text. Your text stays on this device; other personal details may still be present.";
@@ -118,8 +182,7 @@ export function ScanOfferTab({ onOpenDiff, onTrySample, onScrubStateChange }: Sc
         onDrop={(event) => {
           event.preventDefault();
           setIsDragging(false);
-          const dropped = event.dataTransfer.files[0];
-          handleFile(dropped);
+          void handleFile(event.dataTransfer.files[0]);
         }}
         onClick={() => document.getElementById("offer-upload")?.click()}
         onKeyDown={(event) => {
@@ -146,14 +209,14 @@ export function ScanOfferTab({ onOpenDiff, onTrySample, onScrubStateChange }: Sc
           </p>
         </div>
         <span aria-hidden="true" className="hidden shrink-0 text-[13px] font-medium text-ink sm:block">
-          Choose file →
+          {extracting ? "Reading locally…" : "Choose file →"}
         </span>
         <Input
           id="offer-upload"
           type="file"
           accept=".pdf,image/*"
           className="hidden"
-          onChange={(event) => handleFile(event.target.files?.[0])}
+          onChange={(event) => void handleFile(event.target.files?.[0])}
         />
       </div>
 
@@ -173,6 +236,7 @@ export function ScanOfferTab({ onOpenDiff, onTrySample, onScrubStateChange }: Sc
           <Button
             type="button"
             onClick={handleAnalyzePitch}
+            disabled={extracting}
             className="h-[52px] rounded-[14px] bg-ink px-6 text-[15px] font-medium text-light hover:bg-[#24221C] focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 sm:shrink-0"
           >
             Analyze offer
@@ -189,13 +253,23 @@ export function ScanOfferTab({ onOpenDiff, onTrySample, onScrubStateChange }: Sc
           <Columns2 className="size-4 shrink-0" aria-hidden="true" />
           <span>Compare two offers side-by-side (KFS Diff)</span>
         </button>
-        <button
-          type="button"
-          onClick={onTrySample}
-          className="inline-flex min-h-12 items-center self-start rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-[#CFCCC2] underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none sm:self-auto"
-        >
-          Try a sample offer
-        </button>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <button
+            type="button"
+            onClick={onTrySample}
+            className="inline-flex min-h-12 items-center self-start rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-[#CFCCC2] underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none sm:self-auto"
+          >
+            Try a sample offer
+          </button>
+          <button
+            type="button"
+            onClick={handleAuditSample}
+            className="inline-flex min-h-12 items-center gap-2 self-start rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-[#CFCCC2] underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none sm:self-auto"
+          >
+            <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
+            Audit a sample KFS
+          </button>
+        </div>
       </div>
 
       <AnimatePresence initial={false}>
@@ -228,7 +302,7 @@ export function ScanOfferTab({ onOpenDiff, onTrySample, onScrubStateChange }: Sc
                 <FileText className="size-4 shrink-0 text-muted-ink" aria-hidden="true" />
                 <span className="break-all text-[13px] font-medium text-ink">{file.name}</span>
                 <span className="rounded-pill border border-hairline bg-surface px-2.5 py-0.5 text-[10.5px] font-medium tracking-[0.08em] text-muted-ink uppercase">
-                  {scrubSource === "file" ? "Filename checked" : "Text checked locally"}
+                  {fileTextExtracted ? "Text checked locally" : "Filename checked"}
                 </span>
               </div>
             )}
@@ -236,6 +310,7 @@ export function ScanOfferTab({ onOpenDiff, onTrySample, onScrubStateChange }: Sc
             <div className="space-y-3">
               {CHECKLIST.map((step, index) => {
                 const completed = scanStep > index;
+                const active = scanStep === index;
                 return (
                   <div
                     key={step}
@@ -247,7 +322,9 @@ export function ScanOfferTab({ onOpenDiff, onTrySample, onScrubStateChange }: Sc
                       className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] ${
                         completed
                           ? "bg-mint text-[#0F1411]"
-                          : "border border-[#D9D6CC] bg-white/60 text-muted-ink"
+                          : active
+                            ? "bg-amber text-[#0F1411]"
+                            : "border border-[#D9D6CC] bg-white/60 text-muted-ink"
                       }`}
                     >
                       {completed ? <Check className="size-3" aria-hidden="true" /> : index + 1}

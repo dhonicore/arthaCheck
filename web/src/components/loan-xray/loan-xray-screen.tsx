@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { AnimatePresence } from "motion/react";
 import { PrivacyPill } from "./privacy-pill";
 import { ScanOfferTab } from "./scan-offer-tab";
 import { ManualForm, EMPTY_MANUAL_VALUES, SAMPLE_MANUAL_VALUES, type ManualValues } from "./manual-form";
@@ -10,11 +11,26 @@ import { Logomark } from "./logomark";
 import { AprPanel } from "./apr-panel";
 import { MobileResultBar, useOutOfView } from "./mobile-result-bar";
 import { ReceiptCard } from "@/components/loan-truth/receipt-card";
+import { RbiAuditPanel } from "./rbi-audit-panel";
+import { ClauseViewer } from "./clause-viewer";
 import { calculateReceipt, type ReceiptInputs } from "@/lib/receipt";
 import { canCalculateLoan, enteredField } from "@/lib/values";
+import { auditKfsText, type AuditFlag, type KfsAudit } from "@/lib/rbi-audit";
+import { SAMPLE_KFS_EMI, SAMPLE_KFS_PRINCIPAL } from "@/lib/sample-kfs";
+import { auditBudgetHref } from "@/lib/routes";
 
-type View = "entry" | "receipt" | "diff";
+type View = "entry" | "receipt" | "diff" | "audit";
 type EntryTab = "scan" | "manual";
+
+function extractFigure(text: string, pattern: RegExp): number | null {
+  const match = pattern.exec(text);
+  if (!match) return null;
+  const value = Number(match[1].replace(/,/g, ""));
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+const EMI_PATTERN = /(?:EMI|equated monthly instal(?:l)?ment)[^\d]{0,16}(?:Rs\.?|₹)?\s*([\d,]+)/i;
+const PRINCIPAL_PATTERN = /(?:sanctioned amount|loan amount)[^\d]{0,16}(?:Rs\.?|₹)?\s*([\d,]+)/i;
 
 export function LoanXRayScreen() {
   const [view, setView] = React.useState<View>("entry");
@@ -22,6 +38,11 @@ export function LoanXRayScreen() {
   const [values, setValues] = React.useState<ManualValues>(EMPTY_MANUAL_VALUES);
   const [sampleLoaded, setSampleLoaded] = React.useState(false);
   const [scrubbedOnce, setScrubbedOnce] = React.useState(false);
+  const [audit, setAudit] = React.useState<KfsAudit | null>(null);
+  const [auditFile, setAuditFile] = React.useState<File | null>(null);
+  const [auditEmi, setAuditEmi] = React.useState<number | null>(null);
+  const [auditPrincipal, setAuditPrincipal] = React.useState<number | null>(null);
+  const [selectedFlag, setSelectedFlag] = React.useState<AuditFlag | null>(null);
   const aprRef = React.useRef<HTMLDivElement>(null);
 
   const fields = React.useMemo(
@@ -83,6 +104,34 @@ export function LoanXRayScreen() {
     setView("entry");
   };
 
+  const handleAudit = (text: string, sourceLabel: string, file: File | null) => {
+    const emi = values.emi ?? extractFigure(text, EMI_PATTERN) ?? SAMPLE_KFS_EMI;
+    const principal =
+      values.amount ?? extractFigure(text, PRINCIPAL_PATTERN) ?? SAMPLE_KFS_PRINCIPAL;
+    if (sourceLabel.startsWith("Sample KFS")) {
+      setValues(SAMPLE_MANUAL_VALUES);
+      setSampleLoaded(true);
+    }
+    setAudit(
+      auditKfsText(text, {
+        principal,
+        emi,
+        sourceLabel,
+      }),
+    );
+    setAuditFile(file);
+    setAuditEmi(emi);
+    setAuditPrincipal(principal);
+    setSelectedFlag(null);
+    setView("audit");
+  };
+
+  const goBudget = () => {
+    window.location.assign(
+      auditBudgetHref(auditEmi ?? 0, auditPrincipal ?? 0, result?.trueApr ?? null),
+    );
+  };
+
   return (
     <div className="min-h-dvh bg-canvas">
       <header className="bg-canvas">
@@ -122,6 +171,7 @@ export function LoanXRayScreen() {
                       onOpenDiff={openDiff}
                       onTrySample={handleTrySample}
                       onScrubStateChange={setScrubbedOnce}
+                      onAudit={handleAudit}
                     />
                   </SegmentedPanel>
                   <SegmentedPanel value="manual" current={tab} id="panel-manual">
@@ -195,6 +245,14 @@ export function LoanXRayScreen() {
             </div>
           </div>
 
+          <button
+            type="button"
+            onClick={() => (audit ? setView("audit") : (setTab("scan"), setView("entry")))}
+            className="mt-6 inline-flex min-h-12 items-center rounded-[12px] border border-hairline bg-surface px-4 text-[13px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
+          >
+            {audit ? "See RBI red flags" : "Run the RBI red-flag audit"}
+          </button>
+
           <div
             className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-[rgba(245,244,240,0.92)] px-4 pt-4 backdrop-blur-sm xl:hidden"
             style={{ paddingBottom: "max(28px, env(safe-area-inset-bottom))" }}
@@ -213,6 +271,27 @@ export function LoanXRayScreen() {
       {view === "diff" && (
         <main className="px-4 pt-5 pb-12 sm:px-12 sm:pt-6">
           <KfsDiffPanel onClose={closeDiff} />
+        </main>
+      )}
+
+      {view === "audit" && audit && (
+        <main className="px-4 pt-5 sm:px-12 sm:pt-6">
+          <RbiAuditPanel
+            audit={audit}
+            emi={auditEmi}
+            onBack={() => setView(fieldsReady ? "receipt" : "entry")}
+            onOpenCitation={setSelectedFlag}
+            onBudget={goBudget}
+          />
+          <AnimatePresence>
+            {selectedFlag && (
+              <ClauseViewer
+                flag={selectedFlag}
+                file={auditFile}
+                onClose={() => setSelectedFlag(null)}
+              />
+            )}
+          </AnimatePresence>
         </main>
       )}
     </div>

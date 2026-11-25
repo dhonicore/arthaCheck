@@ -1,0 +1,241 @@
+"use client";
+
+import * as React from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { X } from "lucide-react";
+import { RBI_CITATIONS } from "@/lib/rbi-citations";
+import type { AuditFlag, ClauseBox } from "@/lib/rbi-audit";
+
+interface ClauseViewerProps {
+  flag: AuditFlag | null;
+  file?: File | null;
+  onClose: () => void;
+}
+
+type PdfModule = typeof import("pdfjs-dist");
+
+function normalize(value: string): string {
+  return value.replace(/[’]/g, "'").replace(/\s+/g, " ").trim();
+}
+
+function findClauseBox(
+  pdf: PdfModule,
+  items: Array<{ str: string; transform: number[]; width: number; height: number }>,
+  viewport: { transform: number[]; scale: number; width: number; height: number },
+  quote: string,
+): ClauseBox | null {
+  const wanted = normalize(quote);
+  const joined = normalize(items.map((item) => item.str).join(""));
+  const index = joined.indexOf(wanted);
+  if (index < 0) return null;
+
+  let consumed = 0;
+  const matched: typeof items = [];
+  for (const item of items) {
+    const text = normalize(item.str);
+    if (!text) continue;
+    if (consumed + text.length <= index) {
+      consumed += text.length;
+      continue;
+    }
+    matched.push(item);
+    consumed += text.length;
+    if (consumed >= index + wanted.length) break;
+  }
+  if (matched.length === 0) return null;
+
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const item of matched) {
+    const transform = pdf.Util.transform(viewport.transform, item.transform);
+    const x = transform[4];
+    const baseline = transform[5];
+    const width = item.width * viewport.scale;
+    const height = item.height * viewport.scale;
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, baseline - height);
+    maxX = Math.max(maxX, x + width);
+    maxY = Math.max(maxY, baseline);
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) return null;
+  return { page: 1, x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
+export function ClauseViewer({ flag, file, onClose }: ClauseViewerProps) {
+  const reduceMotion = useReducedMotion();
+  const canvasRef = React.useRef<HTMLCanvasElement>(null);
+  const stageRef = React.useRef<HTMLDivElement>(null);
+  const startedRef = React.useRef(false);
+  const [box, setBox] = React.useState<ClauseBox | null>(null);
+  const [pageSize, setPageSize] = React.useState({ width: 595, height: 842 });
+  const [error, setError] = React.useState<string | null>(null);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    if (!flag) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [flag, onClose]);
+
+  React.useEffect(() => {
+    if (!flag || startedRef.current) return;
+    startedRef.current = true;
+    let objectUrl: string | null = null;
+
+    const render = async () => {
+      setLoading(true);
+      setError(null);
+      setBox(null);
+      try {
+        const pdf = await import("pdfjs-dist");
+        pdf.GlobalWorkerOptions.workerSrc = new URL(
+          "pdfjs-dist/build/pdf.worker.min.mjs",
+          import.meta.url,
+        ).toString();
+        if (file) objectUrl = URL.createObjectURL(file);
+        const document = await pdf.getDocument({ url: objectUrl ?? "/sample-kfs.pdf" }).promise;
+        const page = await document.getPage(flag.clauseBox?.page ?? 1);
+        const availableWidth = Math.min(stageRef.current?.clientWidth ?? 560, 620) - 32;
+        const baseViewport = page.getViewport({ scale: 1 });
+        const scale = Math.max(0.5, availableWidth / baseViewport.width);
+        const viewport = page.getViewport({ scale });
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        canvas.style.width = `${viewport.width}px`;
+        canvas.style.height = `${viewport.height}px`;
+        await page.render({ canvas, viewport }).promise;
+        setPageSize({ width: viewport.width, height: viewport.height });
+
+        const content = await page.getTextContent();
+        const items = content.items
+          .filter((item) => "str" in item)
+          .map((item) => ({
+            str: item.str,
+            transform: item.transform as number[],
+            width: item.width,
+            height: item.height,
+          }));
+        const located = findClauseBox(pdf, items, viewport, flag.clauseQuote);
+        setBox(located ?? flag.clauseBox ?? null);
+      } catch (cause) {
+        setError(
+          cause instanceof Error
+            ? `The PDF could not be rendered: ${cause.message}`
+            : "The PDF could not be rendered.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    void render();
+  }, [flag, file]);
+
+  if (!flag) return null;
+  const citation = RBI_CITATIONS[flag.citationId];
+  const transition = reduceMotion ? { duration: 0 } : { duration: 0.25 };
+
+  return (
+    <motion.div
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-stretch sm:justify-end"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={transition}
+    >
+      <button
+        type="button"
+        aria-label="Close PDF citation"
+        onClick={onClose}
+        className="absolute inset-0 bg-ink/30 backdrop-blur-[2px]"
+      />
+      <motion.section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="clause-viewer-title"
+        initial={reduceMotion ? false : { y: 40, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        exit={reduceMotion ? { opacity: 0 } : { y: 40, opacity: 0 }}
+        transition={transition}
+        className="relative flex h-[86dvh] w-full flex-col overflow-hidden rounded-t-hero bg-surface shadow-dark sm:h-full sm:w-[min(620px,55vw)] sm:rounded-none sm:border-l sm:border-hairline"
+      >
+        <header className="flex items-start justify-between gap-3 border-b border-hairline px-5 py-4">
+          <div className="min-w-0">
+            <p id="clause-viewer-title" className="eyebrow">
+              See in PDF
+            </p>
+            <p className="mt-1 truncate text-[14px] font-medium text-ink">{citation.documentTitle}</p>
+            <p className="tabular-figures mt-0.5 text-[11px] text-muted-ink">
+              {citation.referenceNumber} · {citation.date}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            autoFocus
+            aria-label="Close PDF citation"
+            className="inline-flex size-12 shrink-0 items-center justify-center rounded-full border border-hairline bg-surface text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
+          >
+            <X className="size-[18px]" aria-hidden="true" />
+          </button>
+        </header>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+          <p className="mb-3 text-[13px] leading-relaxed text-label">
+            Cited clause: “{flag.clauseQuote}”
+          </p>
+          <p className="mb-3 text-[11px] text-muted-ink">
+            {file ? "Uploaded PDF" : "Sample KFS (fictional)"} · page {flag.clauseBox?.page ?? 1}
+          </p>
+          <div ref={stageRef} className="relative flex justify-center">
+            <div className="relative w-fit max-w-full">
+              <canvas ref={canvasRef} className="block max-w-full bg-white" />
+              {box && (
+                <div
+                  aria-hidden="true"
+                  className="absolute border border-ink/40 bg-ink/[0.14]"
+                  style={{
+                    left: `${(box.x / pageSize.width) * 100}%`,
+                    top: `${(box.y / pageSize.height) * 100}%`,
+                    width: `${(box.width / pageSize.width) * 100}%`,
+                    height: `${(box.height / pageSize.height) * 100}%`,
+                  }}
+                />
+              )}
+              {loading && <div className="absolute inset-0 bg-white/70" aria-hidden="true" />}
+            </div>
+          </div>
+          {error && (
+            <p role="alert" className="mt-3 rounded-[12px] bg-shock-tint px-4 py-3 text-[12px] text-danger">
+              {error}
+            </p>
+          )}
+          {!error && !loading && !box && (
+            <p className="mt-3 text-[12px] text-muted-ink">
+              The exact clause could not be located in this PDF. Check the cited text in the document.
+            </p>
+          )}
+        </div>
+
+        <footer className="border-t border-hairline px-5 py-3 text-[11px] leading-relaxed text-muted-ink">
+          {citation.authority} · {citation.paragraph} ·{" "}
+          <a
+            href={citation.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-12 items-center underline underline-offset-4"
+          >
+            Official source
+          </a>
+        </footer>
+      </motion.section>
+    </motion.div>
+  );
+}

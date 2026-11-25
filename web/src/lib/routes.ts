@@ -9,3 +9,12 @@ export function budgetRouteHref(emi: number): string | null {
   const params = new URLSearchParams({ emi: String(emi) });
   return `${BUDGET_ROUTE}?${params.toString()}`;
 }
+
+export function auditBudgetHref(emi: number, principal: number, apr: number | null): string {
+  const params = new URLSearchParams({
+    emi: String(emi),
+    principal: String(principal),
+  });
+  if (apr !== null) params.set("apr", apr.toFixed(1));
+  return `/budget?${params.toString()}`;
+}

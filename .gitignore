@@ -27,6 +27,7 @@ credentials*.json
 *.pdf
 !client/public/
 !client/public/*.pdf
+!web/public/sample-kfs.pdf
 
 # Logs and OS files
 *.log
