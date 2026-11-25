@@ -13,6 +13,7 @@ import {
   didCrossPositiveToNegative,
   type ShockMode,
 } from "@/lib/survival";
+import { ContextualActions } from "./contextual-actions";
 import { FoirMeterCard } from "./foir-meter-card";
 import { PocketInputsCard } from "./pocket-inputs-card";
 import { StressSandbox } from "./stress-sandbox";
@@ -274,6 +275,19 @@ export function PocketRealityScreen({
             />
           </div>
         </div>
+
+        <ContextualActions
+          context={{
+            emi: newEmi,
+            principal: initialContext.principal,
+            tenure: initialContext.tenure,
+            deductions: initialContext.deductions,
+            apr: initialContext.apr,
+            insurancePremium: initialContext.insurancePremium ?? null,
+            findings: initialContext.findings ?? [],
+          }}
+          result={result}
+        />
       </main>
     </div>
   );

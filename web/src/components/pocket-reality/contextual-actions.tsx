@@ -1,0 +1,108 @@
+"use client";
+
+import * as React from "react";
+import { buildShareData } from "@/lib/actions";
+import { calculateLoan } from "@/lib/math";
+import type { AuditFinding } from "@/lib/routes";
+import type { SurvivalResult } from "@/lib/survival";
+import { FamilyVerdictCard } from "./family-verdict-card";
+import { GovernmentCreditCard } from "./government-credit-card";
+import { NegotiationCard } from "./negotiation-card";
+import { SaveInsteadCard } from "./save-instead-card";
+
+export interface ActionLoanContext {
+  emi: number;
+  principal: number | null;
+  tenure: number | null;
+  deductions: number | null;
+  apr: number | null;
+  insurancePremium: number | null;
+  findings: AuditFinding[];
+}
+
+export function ContextualActions({
+  context,
+  result,
+}: {
+  context: ActionLoanContext;
+  result: SurvivalResult;
+}) {
+  const loan = React.useMemo(() => {
+    if (
+      context.principal === null ||
+      context.tenure === null ||
+      context.deductions === null ||
+      context.principal <= 0 ||
+      context.tenure <= 0 ||
+      context.emi <= 0
+    ) {
+      return null;
+    }
+    return calculateLoan({
+      principal: context.principal,
+      emi: context.emi,
+      tenure: context.tenure,
+      deductions: context.deductions,
+    });
+  }, [context.principal, context.tenure, context.deductions, context.emi]);
+
+  const shareData = React.useMemo(
+    () =>
+      buildShareData({
+        netCash: loan?.netCash ?? null,
+        totalInterestAndFees: loan?.totalInterestAndFees ?? null,
+        foirZone: result.foirZone,
+        shockBounceRisk: result.shockBounceRisk,
+        incomeMissing: result.incomeMissing,
+      }),
+    [loan?.netCash, loan?.totalInterestAndFees, result.foirZone, result.shockBounceRisk, result.incomeMissing],
+  );
+
+  const negotiationInput = React.useMemo(
+    () => ({
+      findings: context.findings,
+      principal: context.principal,
+      emi: context.emi,
+      tenure: context.tenure,
+      deductions: context.deductions,
+      insurancePremium: context.insurancePremium,
+    }),
+    [
+      context.findings,
+      context.principal,
+      context.emi,
+      context.tenure,
+      context.deductions,
+      context.insurancePremium,
+    ],
+  );
+
+  return (
+    <section aria-labelledby="contextual-actions-heading" className="mt-12 space-y-6">
+      <header className="max-w-[760px]">
+        <p className="eyebrow">Contextual exit options</p>
+        <h2
+          id="contextual-actions-heading"
+          className="mt-1 font-serif text-[32px] leading-[1.06] text-ink sm:text-[40px]"
+        >
+          What you can do <em className="italic">next</em>
+        </h2>
+        <p className="mt-2 text-[14px] leading-relaxed text-muted-ink">
+          These modules appear only when your loan figures, audit findings or stress test actually
+          support them. Nothing here is an eligibility decision or an offer.
+        </p>
+      </header>
+
+      <NegotiationCard input={negotiationInput} />
+      <SaveInsteadCard principal={context.principal} emi={context.emi} />
+      <GovernmentCreditCard
+        apr={context.apr}
+        foirZone={result.foirZone}
+        principal={context.principal}
+        tenure={context.tenure}
+        totalInterestAndFees={loan?.totalInterestAndFees ?? null}
+      />
+      <FamilyVerdictCard data={shareData} />
+    </section>
+  );
+}
