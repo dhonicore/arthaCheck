@@ -1,0 +1,358 @@
+{
+  "rows": [
+    {
+      "id": "net-disbursal-itemised",
+      "expected": {
+        "gst": 540,
+        "specified": 5740,
+        "netCash": 94260
+      },
+      "actual": {
+        "gst": 540,
+        "specified": 5740,
+        "netCash": 94260
+      },
+      "pass": true
+    },
+    {
+      "id": "apr-sample",
+      "expected": {
+        "apr": 23.74240360222757,
+        "apr1d": 23.7,
+        "netCash": 94800,
+        "totalPayback": 120000,
+        "totalInterestAndFees": 25200,
+        "costPerHundred": 26.582278481012654
+      },
+      "actual": {
+        "apr": 23.74240360222757,
+        "apr1d": 23.7,
+        "netCash": 94800,
+        "totalPayback": 120000,
+        "totalInterestAndFees": 25200,
+        "costPerHundred": 26.582278481
+      },
+      "pass": true
+    },
+    {
+      "id": "apr-zero-fee",
+      "expected": {
+        "apr": 18.15701276063919
+      },
+      "actual": {
+        "apr": 18.15701276063919
+      },
+      "pass": true
+    },
+    {
+      "id": "apr-zero-interest",
+      "expected": {
+        "apr": 0
+      },
+      "actual": {
+        "apr": 0.0
+      },
+      "pass": true
+    },
+    {
+      "id": "apr-fee-heavy",
+      "expected": {
+        "apr": 64.27038861438632
+      },
+      "actual": {
+        "apr": 64.27038861438632
+      },
+      "pass": true
+    },
+    {
+      "id": "emi-for-rate",
+      "expected": [
+        4707,
+        791,
+        4481
+      ],
+      "actual": [
+        4707,
+        791,
+        4481
+      ],
+      "pass": true
+    },
+    {
+      "id": "foir-boundaries",
+      "expected": [
+        {
+          "foir": 39.900000000000006,
+          "zone": "safe",
+          "label": "Safe Zone (39.9% of salary)"
+        },
+        {
+          "foir": 40,
+          "zone": "caution",
+          "label": "Tight Buffer (40% of salary)"
+        },
+        {
+          "foir": 50,
+          "zone": "caution",
+          "label": "Tight Buffer (50% of salary)"
+        },
+        {
+          "foir": 50.1,
+          "zone": "danger",
+          "label": "Danger Zone (50.1% of salary — High EMI Bounce Risk)"
+        }
+      ],
+      "actual": [
+        {
+          "foir": 39.900000000000006,
+          "zone": "safe",
+          "label": "Safe Zone (39.9% of salary)"
+        },
+        {
+          "foir": 40.0,
+          "zone": "caution",
+          "label": "Tight Buffer (40% of salary)"
+        },
+        {
+          "foir": 50.0,
+          "zone": "caution",
+          "label": "Tight Buffer (50% of salary)"
+        },
+        {
+          "foir": 50.1,
+          "zone": "danger",
+          "label": "Danger Zone (50.1% of salary — High EMI Bounce Risk)"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "survival-golden",
+      "expected": {
+        "foir": 20,
+        "upiLeakage": 3600,
+        "plannedSurplus": 4000,
+        "realWorldSurplus": 400,
+        "shockSurplus": -4600
+      },
+      "actual": {
+        "foir": 20.0,
+        "upiLeakage": 3600,
+        "plannedSurplus": 4000,
+        "realWorldSurplus": 400,
+        "shockSurplus": -4600
+      },
+      "pass": true
+    },
+    {
+      "id": "survival-savings-excluded",
+      "expected": {
+        "plannedSurplus": 8000,
+        "realWorldSurplus": 4400,
+        "shockSurplus": -600
+      },
+      "actual": {
+        "plannedSurplus": 8000,
+        "realWorldSurplus": 4400,
+        "shockSurplus": -600
+      },
+      "pass": true
+    },
+    {
+      "id": "survival-pay-drop",
+      "expected": {
+        "shockBuffer": 4000,
+        "shockSurplus": -3600
+      },
+      "actual": {
+        "shockBuffer": 4000,
+        "shockSurplus": -3600
+      },
+      "pass": true
+    },
+    {
+      "id": "stress-extremes",
+      "expected": {
+        "effectiveSalary": 32000,
+        "plannedSurplus": -15000,
+        "realWorldSurplus": -18600,
+        "shockSurplus": -23600
+      },
+      "actual": {
+        "effectiveSalary": 32000,
+        "plannedSurplus": -15000,
+        "realWorldSurplus": -18600,
+        "shockSurplus": -23600
+      },
+      "pass": true
+    },
+    {
+      "id": "zero-income",
+      "expected": {
+        "incomeMissing": true,
+        "foir": 0,
+        "zone": "danger",
+        "label": "Danger Zone (income missing — High EMI Bounce Risk)"
+      },
+      "actual": {
+        "incomeMissing": true,
+        "foir": 0.0,
+        "zone": "danger",
+        "label": "Danger Zone (income missing — High EMI Bounce Risk)"
+      },
+      "pass": true
+    },
+    {
+      "id": "save-instead",
+      "expected": {
+        "months": 16,
+        "boundaryAt100000": 20
+      },
+      "actual": {
+        "months": 16,
+        "boundaryAt100000": 20
+      },
+      "pass": true
+    },
+    {
+      "id": "scheme-comparison",
+      "expected": {
+        "business": [
+          {
+            "id": "pm_mudra",
+            "status": "worth_checking",
+            "saving": 0
+          },
+          {
+            "id": "pmegp",
+            "status": "worth_checking",
+            "saving": 791
+          },
+          {
+            "id": "pm_svanidhi",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pmay_u2",
+            "status": "not_for_this_purpose",
+            "saving": null
+          }
+        ],
+        "vending": [
+          {
+            "id": "pm_mudra",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pmegp",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pm_svanidhi",
+            "status": "worth_checking",
+            "saving": 52
+          },
+          {
+            "id": "pmay_u2",
+            "status": "not_for_this_purpose",
+            "saving": null
+          }
+        ],
+        "home": [
+          {
+            "id": "pm_mudra",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pmegp",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pm_svanidhi",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pmay_u2",
+            "status": "worth_checking",
+            "saving": 197
+          }
+        ]
+      },
+      "actual": {
+        "business": [
+          {
+            "id": "pm_mudra",
+            "status": "worth_checking",
+            "saving": 0
+          },
+          {
+            "id": "pmegp",
+            "status": "worth_checking",
+            "saving": 791
+          },
+          {
+            "id": "pm_svanidhi",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pmay_u2",
+            "status": "not_for_this_purpose",
+            "saving": null
+          }
+        ],
+        "vending": [
+          {
+            "id": "pm_mudra",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pmegp",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pm_svanidhi",
+            "status": "worth_checking",
+            "saving": 52
+          },
+          {
+            "id": "pmay_u2",
+            "status": "not_for_this_purpose",
+            "saving": null
+          }
+        ],
+        "home": [
+          {
+            "id": "pm_mudra",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pmegp",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pm_svanidhi",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pmay_u2",
+            "status": "worth_checking",
+            "saving": 197
+          }
+        ]
+      },
+      "pass": true
+    }
+  ]
+}

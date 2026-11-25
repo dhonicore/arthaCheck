@@ -15,6 +15,7 @@ dependencies = [
 dev = [
     "pytest>=8.3",
     "httpx>=0.28",
+    "hypothesis>=6.112",
 ]
 
 [tool.pytest.ini_options]

@@ -125,8 +125,9 @@ export function emiForRate(principal: number, annualPercent: number, months: num
   if (!Number.isFinite(annualPercent) || annualPercent < 0) return null;
 
   const monthlyRate = annualPercent / 100 / 12;
+  // Below 1e-12 the annuity denominator underflows to zero; use the 0% limit.
   const emi =
-    monthlyRate === 0
+    monthlyRate < 1e-12
       ? principal / months
       : (principal * monthlyRate) / (1 - Math.pow(1 + monthlyRate, -months));
   return Number.isFinite(emi) ? Math.round(emi) : null;

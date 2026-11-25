@@ -1,0 +1,67 @@
+{
+  "total": 10,
+  "passed": 10,
+  "failed": [],
+  "checks": [
+    {
+      "name": "screen1_true_apr_1dp",
+      "expected": "23.7%",
+      "actual": "23.7%",
+      "pass": true
+    },
+    {
+      "name": "screen1_cash_in_hand",
+      "expected": "₹94,800",
+      "actual": "₹94,800",
+      "pass": true
+    },
+    {
+      "name": "screen1_total_payback",
+      "expected": "₹1,20,000",
+      "actual": "₹1,20,000",
+      "pass": true
+    },
+    {
+      "name": "screen2_foir_label",
+      "expected": "Safe Zone (20% of salary)",
+      "actual": "Safe Zone (20% of salary)",
+      "pass": true
+    },
+    {
+      "name": "screen2_planned_surplus",
+      "expected": "₹4,000 left",
+      "actual": "₹4,000 left",
+      "pass": true
+    },
+    {
+      "name": "screen2_real_world_surplus",
+      "expected": "₹400 left",
+      "actual": "₹400 left",
+      "pass": true
+    },
+    {
+      "name": "screen2_shock_surplus",
+      "expected": "-₹4,600 (Shortfall)",
+      "actual": "-₹4,600 (Shortfall)",
+      "pass": true
+    },
+    {
+      "name": "screen2_pmepg_monthly_saving",
+      "expected": "₹791/mo",
+      "actual": "₹791/mo",
+      "pass": true
+    },
+    {
+      "name": "screen2_share_cash_in_hand",
+      "expected": "₹94,800",
+      "actual": "₹94,800",
+      "pass": true
+    },
+    {
+      "name": "screen2_share_total_interest",
+      "expected": "₹25,200",
+      "actual": "₹25,200",
+      "pass": true
+    }
+  ]
+}

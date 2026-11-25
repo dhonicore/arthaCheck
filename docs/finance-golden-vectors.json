@@ -1,0 +1,326 @@
+{
+  "version": "1.0.0",
+  "generatedBy": "audited TypeScript engines in web/src/lib (M7 consolidation audit)",
+  "units": {
+    "money": "whole INR (integer rupees)",
+    "rates": "percent per annum (e.g. 23.7 means 23.7% p.a.)",
+    "tenure": "whole months",
+    "foir": "percent",
+    "rounding": "half-up to whole rupees; APR displayed to one decimal"
+  },
+  "vectors": [
+    {
+      "id": "net-disbursal-itemised",
+      "inputs": {
+        "principal": 100000,
+        "breakdown": {
+          "processingFee": 3000,
+          "bundledInsurance": 1500,
+          "stampDuty": 500,
+          "other": 200
+        }
+      },
+      "expected": {
+        "gst": 540,
+        "specified": 5740,
+        "netCash": 94260
+      }
+    },
+    {
+      "id": "apr-sample",
+      "inputs": {
+        "principal": 100000,
+        "deductions": 5200,
+        "emi": 5000,
+        "tenure": 24
+      },
+      "expected": {
+        "apr": 23.74240360222757,
+        "apr1d": 23.7,
+        "netCash": 94800,
+        "totalPayback": 120000,
+        "totalInterestAndFees": 25200,
+        "costPerHundred": 26.582278481012654
+      }
+    },
+    {
+      "id": "apr-zero-fee",
+      "inputs": {
+        "principal": 100000,
+        "deductions": 0,
+        "emi": 5000,
+        "tenure": 24
+      },
+      "expected": {
+        "apr": 18.15701276063919
+      }
+    },
+    {
+      "id": "apr-zero-interest",
+      "inputs": {
+        "principal": 120000,
+        "deductions": 0,
+        "emi": 5000,
+        "tenure": 24
+      },
+      "expected": {
+        "apr": 0
+      }
+    },
+    {
+      "id": "apr-fee-heavy",
+      "inputs": {
+        "principal": 50000,
+        "deductions": 10000,
+        "emi": 3000,
+        "tenure": 24
+      },
+      "expected": {
+        "apr": 64.27038861438632
+      }
+    },
+    {
+      "id": "emi-for-rate",
+      "inputs": [
+        {
+          "principal": 100000,
+          "annualPercent": 12,
+          "months": 24
+        },
+        {
+          "principal": 15000,
+          "annualPercent": 23.7,
+          "months": 24
+        },
+        {
+          "principal": 85000,
+          "annualPercent": 23.7,
+          "months": 24
+        }
+      ],
+      "expected": [
+        4707,
+        791,
+        4481
+      ]
+    },
+    {
+      "id": "foir-boundaries",
+      "inputs": [
+        {
+          "existingEmis": 11960,
+          "newEmi": 4000,
+          "salary": 40000
+        },
+        {
+          "existingEmis": 12000,
+          "newEmi": 4000,
+          "salary": 40000
+        },
+        {
+          "existingEmis": 16000,
+          "newEmi": 4000,
+          "salary": 40000
+        },
+        {
+          "existingEmis": 16040,
+          "newEmi": 4000,
+          "salary": 40000
+        }
+      ],
+      "expected": [
+        {
+          "foir": 39.900000000000006,
+          "zone": "safe",
+          "label": "Safe Zone (39.9% of salary)"
+        },
+        {
+          "foir": 40,
+          "zone": "caution",
+          "label": "Tight Buffer (40% of salary)"
+        },
+        {
+          "foir": 50,
+          "zone": "caution",
+          "label": "Tight Buffer (50% of salary)"
+        },
+        {
+          "foir": 50.1,
+          "zone": "danger",
+          "label": "Danger Zone (50.1% of salary — High EMI Bounce Risk)"
+        }
+      ]
+    },
+    {
+      "id": "survival-golden",
+      "inputs": {
+        "salary": 40000,
+        "expenses": 24000,
+        "existingEmis": 3000,
+        "newEmi": 5000,
+        "plannedSavings": 4000,
+        "includePlannedSavings": true
+      },
+      "expected": {
+        "foir": 20,
+        "upiLeakage": 3600,
+        "plannedSurplus": 4000,
+        "realWorldSurplus": 400,
+        "shockSurplus": -4600
+      }
+    },
+    {
+      "id": "survival-savings-excluded",
+      "inputs": {
+        "salary": 40000,
+        "expenses": 24000,
+        "existingEmis": 3000,
+        "newEmi": 5000,
+        "plannedSavings": 4000,
+        "includePlannedSavings": false
+      },
+      "expected": {
+        "plannedSurplus": 8000,
+        "realWorldSurplus": 4400,
+        "shockSurplus": -600
+      }
+    },
+    {
+      "id": "survival-pay-drop",
+      "inputs": {
+        "salary": 40000,
+        "expenses": 24000,
+        "existingEmis": 3000,
+        "newEmi": 5000,
+        "plannedSavings": 4000,
+        "includePlannedSavings": true,
+        "shockMode": "pay_drop_10"
+      },
+      "expected": {
+        "shockBuffer": 4000,
+        "shockSurplus": -3600
+      }
+    },
+    {
+      "id": "stress-extremes",
+      "inputs": {
+        "salary": 40000,
+        "expenses": 24000,
+        "existingEmis": 3000,
+        "newEmi": 5000,
+        "plannedSavings": 4000,
+        "incomeChangePercent": -20,
+        "unexpectedExpense": 15000
+      },
+      "expected": {
+        "effectiveSalary": 32000,
+        "plannedSurplus": -15000,
+        "realWorldSurplus": -18600,
+        "shockSurplus": -23600
+      }
+    },
+    {
+      "id": "zero-income",
+      "inputs": {
+        "salary": 0,
+        "expenses": 24000,
+        "existingEmis": 3000,
+        "newEmi": 5000,
+        "plannedSavings": 4000
+      },
+      "expected": {
+        "incomeMissing": true,
+        "foir": 0,
+        "zone": "danger",
+        "label": "Danger Zone (income missing — High EMI Bounce Risk)"
+      }
+    },
+    {
+      "id": "save-instead",
+      "inputs": {
+        "principal": 80000,
+        "emi": 5000
+      },
+      "expected": {
+        "months": 16,
+        "boundaryAt100000": 20
+      }
+    },
+    {
+      "id": "scheme-comparison",
+      "inputs": {
+        "principal": 100000,
+        "tenure": 24,
+        "apr": 23.7
+      },
+      "expected": {
+        "business": [
+          {
+            "id": "pm_mudra",
+            "status": "worth_checking",
+            "saving": 0
+          },
+          {
+            "id": "pmegp",
+            "status": "worth_checking",
+            "saving": 791
+          },
+          {
+            "id": "pm_svanidhi",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pmay_u2",
+            "status": "not_for_this_purpose",
+            "saving": null
+          }
+        ],
+        "vending": [
+          {
+            "id": "pm_mudra",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pmegp",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pm_svanidhi",
+            "status": "worth_checking",
+            "saving": 52
+          },
+          {
+            "id": "pmay_u2",
+            "status": "not_for_this_purpose",
+            "saving": null
+          }
+        ],
+        "home": [
+          {
+            "id": "pm_mudra",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pmegp",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pm_svanidhi",
+            "status": "not_for_this_purpose",
+            "saving": null
+          },
+          {
+            "id": "pmay_u2",
+            "status": "worth_checking",
+            "saving": 197
+          }
+        ]
+      }
+    }
+  ]
+}
