@@ -1,45 +1,93 @@
 "use client";
 
-import { useEffect } from "react";
-import { motion, useReducedMotion, useSpring, useTransform } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "motion/react";
+import { easeMotion, MOTION_DURATION_MS } from "@/lib/motion";
 
-interface SpringFigureProps {
+interface AnimatedFigureProps {
   value: number;
   formatter: (value: number) => string;
   className?: string;
   precision?: number;
+  variant?: "mono" | "serif" | "sans";
 }
 
-export function SpringFigure({
+/**
+ * Number tween via requestAnimationFrame from the previous value.
+ * The first paint is never animated; reduced motion is instant.
+ */
+export function AnimatedFigure({
   value,
   formatter,
   className,
   precision = 0,
-}: SpringFigureProps) {
+  variant = "mono",
+}: AnimatedFigureProps) {
   const reduceMotion = useReducedMotion();
-  const spring = useSpring(value, { stiffness: 400, damping: 30 });
+  const [display, setDisplay] = useState(value);
+  const previousRef = useRef(value);
+  const currentRef = useRef(value);
+  const mountedRef = useRef(false);
 
   useEffect(() => {
-    if (reduceMotion) {
-      spring.jump(value);
-    } else {
-      spring.set(value);
+    if (!mountedRef.current) {
+      mountedRef.current = true;
+      previousRef.current = value;
+      currentRef.current = value;
+      return;
     }
-  }, [value, spring, reduceMotion]);
+
+    if (reduceMotion) {
+      previousRef.current = value;
+      currentRef.current = value;
+      const instant = requestAnimationFrame(() => setDisplay(value));
+      return () => cancelAnimationFrame(instant);
+    }
+
+    const from = previousRef.current;
+    const to = value;
+    if (from === to) return;
+
+    let frame = 0;
+    const startedAt = performance.now();
+
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - startedAt) / MOTION_DURATION_MS);
+      const next = from + (to - from) * easeMotion(progress);
+      currentRef.current = next;
+      setDisplay(next);
+      if (progress < 1) {
+        frame = requestAnimationFrame(tick);
+      } else {
+        previousRef.current = to;
+        currentRef.current = to;
+      }
+    };
+
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      previousRef.current = currentRef.current;
+    };
+  }, [value, reduceMotion]);
 
   const factor = Math.pow(10, precision);
-  const display = useTransform(spring, (latest) =>
-    formatter(Math.round(latest * factor) / factor)
-  );
+  const rendered = formatter(Math.round(display * factor) / factor);
+  const family =
+    variant === "serif"
+      ? "font-serif tabular-nums"
+      : variant === "sans"
+        ? "font-sans tabular-nums"
+        : "tabular-figures";
 
   return (
-    <motion.span
-      aria-live="polite"
-      className={`tabular-figures ${className ?? ""}`}
-      initial={false}
-      transition={reduceMotion ? { duration: 0 } : undefined}
+    <span
+      className={`${family} ${className ?? ""}`}
+      aria-label={formatter(value)}
     >
-      {display}
-    </motion.span>
+      {rendered}
+    </span>
   );
 }
+
+export const SpringFigure = AnimatedFigure;

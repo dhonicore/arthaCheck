@@ -24,17 +24,26 @@ import {
 } from "@/components/ui/tooltip";
 
 const TOKENS = [
-  { name: "Canvas", css: "bg-canvas", label: "--canvas", value: "#F8FAFC", ink: "text-ink" },
+  { name: "Canvas", css: "bg-canvas", label: "--canvas", value: "#F5F4F0", ink: "text-ink" },
   { name: "Surface", css: "bg-surface", label: "--surface", value: "#FFFFFF", ink: "text-ink" },
-  { name: "Hairline", css: "bg-hairline", label: "--hairline", value: "#E2E8F0", ink: "text-ink" },
-  { name: "Primary ink", css: "bg-ink", label: "--ink", value: "#0F172A", ink: "text-surface" },
-  { name: "Muted ink", css: "bg-muted-ink", label: "--muted-ink", value: "#475569", ink: "text-surface" },
-  { name: "Action", css: "bg-action", label: "--action", value: "#1E40AF", ink: "text-surface" },
-  { name: "Safe", css: "bg-safe", label: "--safe", value: "#059669", ink: "text-surface" },
-  { name: "Caution", css: "bg-caution", label: "--caution", value: "#D97706", ink: "text-surface" },
-  { name: "Danger", css: "bg-danger", label: "--danger", value: "#DC2626", ink: "text-surface" },
+  { name: "Hairline", css: "bg-hairline", label: "--hairline", value: "#E8E6DF", ink: "text-ink" },
+  { name: "Primary ink", css: "bg-ink", label: "--ink", value: "#14130F", ink: "text-light" },
+  { name: "Label ink", css: "bg-label", label: "--label", value: "#4A4840", ink: "text-light" },
+  { name: "Muted ink", css: "bg-muted-ink", label: "--muted-ink", value: "#6B685F", ink: "text-light" },
+  { name: "Action", css: "bg-action", label: "--action", value: "#14130F", ink: "text-light" },
+  { name: "Truth panel", css: "bg-dark", label: "--dark", value: "#0F1411", ink: "text-light" },
+  { name: "Light on dark", css: "bg-light", label: "--light", value: "#F2EFE8", ink: "text-ink" },
+  { name: "Mint", css: "bg-mint", label: "--mint", value: "#7DD3A8", ink: "text-ink" },
+  { name: "Mint ink", css: "bg-mint-ink", label: "--mint-ink", value: "#1F7A55", ink: "text-light" },
+  { name: "Amber", css: "bg-amber", label: "--amber", value: "#F2B26B", ink: "text-ink" },
+  { name: "Amber ink", css: "bg-amber-ink", label: "--amber-ink", value: "#8A4B0F", ink: "text-light" },
+  { name: "Danger", css: "bg-danger", label: "--danger", value: "#B42318", ink: "text-light" },
   { name: "Shock tint", css: "bg-shock-tint", label: "--shock-tint", value: "#FEF2F2", ink: "text-ink" },
-  { name: "Sandbox", css: "bg-sandbox", label: "--sandbox", value: "#F1F5F9", ink: "text-ink" },
+  { name: "Sandbox", css: "bg-sandbox", label: "--sandbox", value: "#F1EFE8", ink: "text-ink" },
+  { name: "Field", css: "bg-field", label: "--field", value: "#FCFBF9", ink: "text-ink" },
+  { name: "Field border", css: "bg-field-border", label: "--field-border", value: "#E1DFD7", ink: "text-ink" },
+  { name: "Divider", css: "bg-divider", label: "--divider", value: "#EEECE6", ink: "text-ink" },
+  { name: "Tab track", css: "bg-tab-track", label: "--tab-track", value: "#EAE8E1", ink: "text-ink" },
 ] as const;
 
 export default function TokensPage() {
@@ -42,8 +51,8 @@ export default function TokensPage() {
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
       <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-medium tracking-wide text-muted-ink">ArthaCheck V2</p>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Design tokens</h1>
+          <p className="eyebrow">ArthaCheck V2</p>
+          <h1 className="font-serif text-[40px] leading-[1.05] text-ink sm:text-[52px]">Design tokens</h1>
         </div>
       </header>
 
@@ -51,7 +60,7 @@ export default function TokensPage() {
         <Card className="surface-card lg:col-span-2">
           <CardHeader>
             <CardTitle>Palette</CardTitle>
-            <CardDescription>Exact ArthaCheck colours from the UI specification.</CardDescription>
+            <CardDescription>Exact warm editorial colours from the redesign reference.</CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {TOKENS.map((token) => (
@@ -67,12 +76,12 @@ export default function TokensPage() {
         <Card className="surface-card lg:col-span-2">
           <CardHeader>
             <CardTitle>Typography &amp; figures</CardTitle>
-            <CardDescription>Plus Jakarta Sans for UI, JetBrains Mono tabular numerals for money.</CardDescription>
+            <CardDescription>Geist for UI, Instrument Serif for editorial figures, Geist Mono tabular numerals for money.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <p className="text-base font-semibold">Cash in Hand ₹94,800</p>
+            <p className="font-serif text-[32px] leading-none text-ink">True APR 23.7%</p>
             <p className="tabular-figures text-2xl">₹1,00,000</p>
-            <p className="tabular-figures text-lg text-caution">18.4%</p>
+            <p className="tabular-figures text-lg text-amber-ink">18.4%</p>
           </CardContent>
         </Card>
 
@@ -89,8 +98,8 @@ export default function TokensPage() {
             </div>
             <Tabs defaultValue="a">
               <TabsList>
-                <TabsTrigger value="a" className="touch-target">Scan Loan Offer</TabsTrigger>
-                <TabsTrigger value="b" className="touch-target">I Only Have Rough Numbers</TabsTrigger>
+                <TabsTrigger value="a" className="touch-target">Scan offer</TabsTrigger>
+                <TabsTrigger value="b" className="touch-target">Rough numbers</TabsTrigger>
               </TabsList>
               <TabsContent value="a">Document entry surface.</TabsContent>
               <TabsContent value="b">Manual entry surface.</TabsContent>
@@ -115,8 +124,8 @@ export default function TokensPage() {
 
         <Card className="surface-card lg:col-span-2">
           <CardHeader>
-            <CardTitle>Spring figures</CardTitle>
-            <CardDescription>motion/react with stiffness 400, damping 30; tabular numerals stay aligned.</CardDescription>
+            <CardTitle>Figure motion</CardTitle>
+            <CardDescription>350ms eased interpolation for figures; spring 400/30 for physical gestures. Tabular numerals stay aligned.</CardDescription>
           </CardHeader>
           <CardContent>
             <SpringDemo />

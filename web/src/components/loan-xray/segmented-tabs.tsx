@@ -4,7 +4,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 interface SegmentedTabsProps {
-  value: "scan" | "manual" | null;
+  value: "scan" | "manual";
   onChange: (value: "scan" | "manual") => void;
   children: React.ReactNode;
 }
@@ -15,7 +15,7 @@ export function SegmentedTabs({ value, onChange, children }: SegmentedTabsProps)
       <div
         role="tablist"
         aria-label="Loan entry method"
-        className="mx-auto mb-6 grid w-full max-w-md grid-cols-2 rounded-input bg-sandbox p-[3px]"
+        className="mb-5 inline-flex w-auto gap-[2px] rounded-[12px] bg-tab-track p-1"
       >
         <TabButton
           id="tab-scan"
@@ -23,7 +23,7 @@ export function SegmentedTabs({ value, onChange, children }: SegmentedTabsProps)
           onClick={() => onChange("scan")}
           ariaControls="panel-scan"
         >
-          Scan Loan Offer
+          Scan offer
         </TabButton>
         <TabButton
           id="tab-manual"
@@ -31,7 +31,7 @@ export function SegmentedTabs({ value, onChange, children }: SegmentedTabsProps)
           onClick={() => onChange("manual")}
           ariaControls="panel-manual"
         >
-          Rough Numbers
+          Rough numbers
         </TabButton>
       </div>
       {children}
@@ -61,10 +61,10 @@ function TabButton({
       aria-controls={ariaControls}
       onClick={onClick}
       className={cn(
-        "touch-target relative inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        "inline-flex min-h-12 items-center justify-center rounded-[9px] px-[18px] text-[14px] whitespace-nowrap transition-colors outline-none",
         active
-          ? "border border-hairline bg-surface text-ink"
-          : "border border-transparent text-muted-ink hover:text-ink"
+          ? "bg-surface font-medium text-ink shadow-[0_1px_2px_rgba(20,19,15,0.06)]"
+          : "font-normal text-muted-ink hover:text-ink"
       )}
     >
       {children}
@@ -82,12 +82,7 @@ interface SegmentedPanelProps {
 export function SegmentedPanel({ value, current, id, children }: SegmentedPanelProps) {
   if (value !== current) return null;
   return (
-    <div
-      id={id}
-      role="tabpanel"
-      aria-labelledby={`tab-${value}`}
-      className="surface-card p-4 sm:p-6"
-    >
+    <div id={id} role="tabpanel" aria-labelledby={`tab-${value}`}>
       {children}
     </div>
   );

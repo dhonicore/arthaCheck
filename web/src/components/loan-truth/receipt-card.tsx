@@ -1,0 +1,209 @@
+"use client";
+
+import * as React from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { ChevronDown } from "lucide-react";
+import { MoneyInput } from "@/components/loan-xray/money-input";
+import { AnimatedFigure } from "@/components/loan-xray/spring-figure";
+import { BudgetNextStep } from "@/components/loan-xray/budget-next-step";
+import { formatINR, type LoanResult } from "@/lib/math";
+import {
+  buildDeductionRows,
+  EMPTY_BREAKDOWN,
+  type DeductionBreakdown,
+  type DeductionKey,
+  type DeductionRow,
+  type ReceiptInputs,
+} from "@/lib/receipt";
+import { MOTION_TRANSITION } from "@/lib/motion";
+
+interface ReceiptCardProps {
+  inputs: ReceiptInputs;
+  result: LoanResult | null;
+  fieldsReady: boolean;
+  onEdit: () => void;
+}
+
+const EDITABLE_KEYS: DeductionKey[] = ["processingFee", "bundledInsurance", "stampDuty", "other"];
+
+function negativeINR(value: number): string {
+  return `−${formatINR(value)}`;
+}
+
+export function ReceiptCard({ inputs, result, fieldsReady, onEdit }: ReceiptCardProps) {
+  const [expanded, setExpanded] = React.useState(false);
+  const [breakdown, setBreakdown] = React.useState<DeductionBreakdown>({ ...EMPTY_BREAKDOWN });
+  const reduceMotion = useReducedMotion();
+
+  const { rows, unspecified, overflow } = buildDeductionRows(breakdown, inputs.deductions);
+  const gstRow = rows.find((row) => row.key === "gst");
+  const transition = reduceMotion ? { duration: 0 } : MOTION_TRANSITION;
+
+  const updateComponent = (key: DeductionKey, value: number | null) => {
+    setBreakdown((current) => ({ ...current, [key]: value ?? 0 }));
+  };
+
+  const value = (amount: number, formatter: (amount: number) => string = formatINR) =>
+    fieldsReady ? formatter(amount) : "—";
+
+  return (
+    <section aria-labelledby="receipt-heading" className="space-y-5">
+      <h2 id="receipt-heading" className="sr-only">
+        Loan truth receipt
+      </h2>
+
+      <div className="surface-card divide-y divide-divider px-5 py-1.5 sm:px-7">
+        <div className="flex items-baseline justify-between gap-4 py-4">
+          <p className="text-[14px] text-muted-ink">Sanctioned</p>
+          <p className="tabular-figures text-[16px] font-medium text-ink sm:text-[17px]">
+            {value(inputs.principal)}
+          </p>
+        </div>
+
+        <div className="flex items-baseline justify-between gap-4 py-4">
+          <p className="text-[14px] text-muted-ink">Cash in hand</p>
+          <p
+            className={`tabular-figures text-[16px] font-medium sm:text-[17px] ${
+              fieldsReady && result && result.netCash > 0 ? "text-mint-ink" : "text-muted-ink"
+            }`}
+          >
+            {result ? (
+              <AnimatedFigure value={result.netCash} formatter={formatINR} />
+            ) : (
+              "—"
+            )}
+          </p>
+        </div>
+
+        <div className="flex items-baseline justify-between gap-4 py-4">
+          <p className="text-[14px] text-muted-ink">Deducted upfront</p>
+          <p
+            className={`tabular-figures text-[16px] font-medium sm:text-[17px] ${
+              fieldsReady && inputs.deductions > 0 ? "text-amber-ink" : "text-ink"
+            }`}
+          >
+            {fieldsReady
+              ? inputs.deductions > 0
+                ? negativeINR(inputs.deductions)
+                : formatINR(0)
+              : "—"}
+          </p>
+        </div>
+
+        <div className="flex items-baseline justify-between gap-4 py-4">
+          <p className="text-[14px] text-muted-ink">You pay back</p>
+          <p className="tabular-figures text-[16px] font-medium text-ink sm:text-[17px]">
+            {result ? (
+              <AnimatedFigure value={result.totalPayback} formatter={formatINR} />
+            ) : (
+              "—"
+            )}
+          </p>
+        </div>
+      </div>
+
+      <div>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls="receipt-deductions"
+          onClick={() => setExpanded((current) => !current)}
+          className="flex min-h-12 w-full items-center justify-between gap-3 rounded-[10px] px-2 text-[15px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
+        >
+          <span>{expanded ? "Hide the breakdown" : "See the breakdown"}</span>
+          <ChevronDown
+            className={`size-4 shrink-0 text-muted-ink transition-transform motion-standard ${
+              expanded ? "rotate-180" : ""
+            }`}
+            aria-hidden="true"
+          />
+        </button>
+
+        <AnimatePresence initial={false}>
+          {expanded && (
+            <motion.div
+              id="receipt-deductions"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={transition}
+              className="overflow-hidden"
+            >
+              <div className="surface-card mt-2 space-y-5 p-5 sm:p-7">
+                <p className="text-[12px] leading-relaxed text-muted-ink">
+                  Optional detail. The total above uses the upfront deductions you entered.
+                </p>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {rows
+                    .filter((row) => EDITABLE_KEYS.includes(row.key as DeductionKey))
+                    .map((row: DeductionRow) => {
+                      const key = row.key as DeductionKey;
+                      return (
+                        <MoneyInput
+                          key={row.key}
+                          id={`receipt-${row.key}`}
+                          label={row.label}
+                          value={breakdown[key]}
+                          onChange={(next) => updateComponent(key, next)}
+                          allowEmpty
+                          allowZero
+                          showWords={false}
+                        />
+                      );
+                    })}
+                </div>
+
+                <div className="border-t border-divider">
+                  {gstRow && (
+                    <div className="flex min-h-[46px] items-center justify-between gap-3 border-b border-divider px-1">
+                      <span className="text-[13px] text-muted-ink">{gstRow.label}</span>
+                      <span className="tabular-figures text-[14px] font-medium text-ink">
+                        {formatINR(gstRow.amount)}
+                      </span>
+                    </div>
+                  )}
+                  {unspecified > 0 && (
+                    <div className="flex min-h-[46px] items-center justify-between gap-3 px-1">
+                      <span className="text-[13px] text-muted-ink">Unnamed remainder</span>
+                      <span className="tabular-figures text-[14px] font-medium text-ink">
+                        {formatINR(unspecified)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {gstRow && gstRow.amount === 0 && (
+                  <p className="text-[12px] leading-relaxed text-[#9B978C]">
+                    GST is 18% of the processing fee you enter.
+                  </p>
+                )}
+
+                {overflow > 0 && (
+                  <p role="alert" className="text-[12px] leading-relaxed text-danger">
+                    Itemised charges exceed the entered deduction total by {formatINR(overflow)}.
+                    The receipt still uses the total you entered.
+                  </p>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      <BudgetNextStep emi={fieldsReady ? inputs.emi : null} />
+
+      <p className="text-[12px] leading-relaxed text-muted-ink">
+        Based on the figures you entered.
+      </p>
+
+      <button
+        type="button"
+        onClick={onEdit}
+        className="hidden h-[52px] w-full items-center justify-center rounded-[14px] bg-ink text-[15px] font-medium text-light transition-colors hover:bg-[#24221C] focus-visible:outline-none xl:flex"
+      >
+        Edit loan
+      </button>
+    </section>
+  );
+}

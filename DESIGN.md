@@ -2,157 +2,143 @@
 
 **Status:** authoritative UI contract for the rebuild. Every UI decision must trace to this file.
 **Sources (in precedence order):**
-1. `docs/PRODUCT_SPEC.md` — product behavior and feature scope.
-2. `docs/UI_UX_SPEC.md` — exact visual, copy, motion and accessibility rules.
-3. `docs/PREMIUM_UI_GUIDE.md` — engineering workflow only (stack, three passes, Playwright loop).
+1. `docs/PRODUCT_SPEC.md` — product behaviour and feature scope.
+2. `docs/UI_UX_SPEC.md` — exact copy, layout, motion and accessibility rules.
+3. `docs/references/ArthaCheck redesign.pdf` and `.html` — visual authority for Screens 1–3 (entry, receipt, KFS Diff).
+4. `docs/PREMIUM_UI_GUIDE.md` — engineering workflow only (stack, three passes, Playwright loop).
 
-**Precedence rule:** the product and UI/UX specifications override the generic examples in the premium guide. Do **not** copy the guide's dark `#0A0A0B` canvas, Geist fonts, Linear/Vercel aesthetic, blue `#3B82F6` accent, or 3-column feature grids. `docs/PRODUCT_DESIGN.md`, `BUILD_PLAN.md` and `README.md` describe the superseded V1 app and yield to these specs wherever they conflict.
-
----
-
-## 1. Aesthetic direction — "Calm Clarity"
-
-A loan decision is an anxious moment. The interface must feel like a **trusted, private financial co-pilot**: the crisp minimalism of Zerodha, the tactile warmth of Jupiter, the calm diagnostic clarity of Apple Health.
-
-- **De-escalate anxiety.** Generous whitespace, soft hairline borders, calm language. Bold red is reserved strictly for genuine cashflow danger (EMI-bounce / CIBIL risk).
-- **Progressive disclosure.** Never show 15 numbers at once. Lead with the headline truth — *Cash in Hand vs. Total Repaid* — then let users expand itemised deductions and PDF clauses.
-- **Tactile and live.** Dragging a slider must visibly and smoothly change the monthly buffer in real time (60fps).
-- **Mobile-first, thumb-friendly.** Most borrowers receive KFS files on WhatsApp phones. Primary actions sit in thumb reach; desktop scales to a two-column workspace.
-- **Zero dark patterns.** No pre-checked boxes, no "Apply Now" affiliate links, no urgency timers, no lender ranking, no commission-driven ordering.
+**Precedence rule:** the product and UI/UX specifications override the generic examples in the premium guide. The reference redesign overrides the superseded V2 "Calm Clarity"/Inter/indigo visual system. `docs/PRODUCT_DESIGN.md`, `BUILD_PLAN.md` and `README.md` describe the V1 app and yield wherever they conflict. No feature in the product spec may be removed to simplify the redesign.
 
 ---
 
-## 2. Color system
+## 1. Aesthetic direction — "Warm Editorial Finance"
 
-Default is **high-contrast daylight**. Obsidian mode is *optional per spec* and, if built, must remap the same semantic roles with WCAG AA+ contrast — never change meaning.
+A loan decision is an anxious moment. The interface must feel like a **trusted, private financial co-pilot**: an editorial, paper-like canvas with a near-black truth panel; mint for money that reaches the borrower; amber for verification; red only for genuine cashflow danger.
 
-| Role | Name | Hex | Mandatory usage |
+- **De-escalate anxiety.** Warm off-white canvas, white cards, hairline borders, calm language. No blue fintech gradients, no dark app canvas.
+- **One hero truth.** The Instrument Serif APR dominates the dark panel; supporting figures are Geist Mono and visually subordinate.
+- **Progressive disclosure.** Show the three input fields and the headline truth first; deductions, itemisation and offer editors stay behind explicit controls.
+- **Lead with value before friction.** No budget form before the Screen 1 audit. The budget CTA is honest: `Coming next` while no route exists.
+- **Tactile and live.** Figures interpolate on change; reduced-motion users see correct values instantly.
+- **Mobile-first, thumb-friendly.** Primary actions are 48px tall and sit in thumb reach; desktop uses a fluid `1fr / 420px` workspace.
+- **Zero dark patterns.** No pre-checked boxes, no affiliate CTAs, no urgency timers, no lender ranking, no fabricated extraction or RBI audit.
+
+---
+
+## 2. Colour system
+
+Default is **high-contrast daylight**; the only large dark surface is the True APR/verdict panel.
+
+| Role | Token | Hex | Mandatory usage |
 | :--- | :--- | :--- | :--- |
-| App canvas | Alabaster Slate | `#F8FAFC` | Main background (softer than pure white) |
-| Card surface | Pure White | `#FFFFFF` | Elevated cards, `1px solid #E2E8F0` hairline |
-| Primary ink | Deep Midnight | `#0F172A` | Headings, rupee figures, high-priority labels |
-| Secondary ink | Muted Slate | `#475569` | Explanatory copy, subtitles, input labels |
-| Primary action | Trust Indigo | `#1E40AF` | Primary buttons, active slider tracks, PDF citation highlights |
-| Safe / verified | Emerald Teal | `#059669` | FOIR < 40%, RBI protections, money saved, cash credited |
-| Caution / verify | Warm Amber | `#D97706` | FOIR 40–50%, hidden fees, low-confidence OCR fields |
-| Danger / trap | Coral Crimson | `#DC2626` | Negative shock surplus, FOIR > 50%, predatory clauses |
-| Shock card tint | Rose | `#FEF2F2` | Shock-month card background |
-| Slider container | Slate | `#F1F5F9` | Inline what-if stress sandbox background |
+| App canvas | `--canvas` | `#F5F4F0` | Page background; sticky bar tint at 92% opacity |
+| Card surface | `--surface` | `#FFFFFF` | Receipt/form/table cards, 1px `#E8E6DF` hairline |
+| Field fill | `--field` | `#FCFBF9` | Inputs and textareas, 1px `#E1DFD7` border |
+| Primary ink | `--ink` | `#14130F` | Headings, primary buttons, high-priority figures |
+| Label ink | `--label` | `#4A4840` | Field labels, table row labels |
+| Muted ink | `--muted-ink` | `#6B685F` | Helpers, eyebrows, secondary copy |
+| Action | `--action` | `#14130F` | Primary buttons and links; not a coloured accent |
+| Truth panel | `--dark` | `#0F1411` | Live/receipt APR panel background |
+| Light on dark | `--light` | `#F2EFE8` | Text and primary button on the truth panel |
+| Mint fill | `--mint` | `#7DD3A8` | Cash credited segment, positive signal |
+| Mint ink | `--mint-ink` | `#1F7A55` | Lower-APR pill, cash-in-hand figure |
+| Amber fill | `--amber` | `#F2B26B` | Deductions segment, quoted-rate gap, verify |
+| Amber ink | `--amber-ink` | `#8A4B0F` | Deduction amounts and amber text on light |
+| Danger | `--danger` | `#B42318` | Genuine cashflow/invalid-input danger only |
+| Shock tint | `--shock-tint` | `#FEF2F2` | Shock-month/contact card tint |
+| Sandbox/what-if | `--sandbox` | `#F1EFE8` | Stress sandbox and quiet hover fills |
+| Hairline | `--hairline` | `#E8E6DF` | Card borders and dividers between blocks |
+| Divider | `--divider` | `#EEECE6` | Receipt/table row dividers |
+| Tab track | `--tab-track` | `#EAE8E1` | Compact inline tab container |
+| APR muted | `--apr-muted` | `#9BA39B` | Labels and `%` on the dark panel |
 
-FOIR thresholds map **only** to safe/caution/danger: `<40%` emerald, `40–50%` amber, `>50%` crimson. Citations highlight in translucent indigo. Amber always means *verify*, never *decorative accent*.
+FOIR thresholds map **only** to mint/amber/danger: `<40%` mint, `40–50%` amber, `>50%` danger. Amber always means *verify*, never decoration. Unknown values are neutral `—`; never a green ₹0, never a filled bar. PDF clause citation highlights (later milestone) use a translucent ink wash `rgba(20, 19, 15, 0.14)`, not indigo.
 
 ---
 
 ## 3. Typography
 
-- **UI & headings:** `Plus Jakarta Sans` (preferred) or `Inter`. Humanist geometric sans, open counters for small screens.
-- **Financial figures:** `JetBrains Mono` (preferred) or `Inter` with `tabular-nums`. **All** currency amounts and percentages use tabular numerals so slider dragging causes zero horizontal jitter.
-- Include Indian digit grouping (`₹1,00,000`), keep currency symbol attached to the number, never wrap a rupee figure from its unit.
-- Sentence case everywhere. Headline truth figures dominate; supporting numbers are visually subordinate.
+- **UI:** locally loaded **Geist** (400/500/600/700). Sizes: `12 / 13 / 14 / 16 / 20px`.
+- **Editorial figures and headings:** locally loaded **Instrument Serif** (400 + italic). Hero H1 `56px/1.02` desktop and `44px/1.02` mobile; True APR `112px` desktop and `96px` mobile; comparison verdict `52px` desktop and `40px` mobile.
+- **Supporting figures:** locally loaded **Geist Mono**, tabular numerals with slashed zero. Used for input values, receipt amounts, comparison table values, mobile result bar and all helper numbers. No figure may jitter during a tween or slider drag.
+- Never letterspace body copy. Use Indian digit grouping (`₹1,00,000`), keep the rupee symbol attached to the number, and never wrap a rupee figure from its unit.
+- Unknown required data renders `—` in muted ink. Optional fields left blank stay blank; they never fabricate a zero.
+
+**Verbatim copy anchors:** `Stays on your device` / `Processed on your device`; `Scan offer` / `Rough numbers`; `Drop the offer or paste the message. Nothing leaves this device.`; `Three numbers from the offer are enough to begin.`; `True APR`; `See full receipt`; `Sanctioned` / `Cash in hand` / `Deducted upfront` / `You pay back`; `See the breakdown`; `Edit loan`; `KFS Diff`; `Offer B costs 3.7 points more.`; `Cash in hand and total payback are shown for context, not ranked.`
 
 ---
 
 ## 4. Elevation, radius, spacing
 
-- **Radius:** `16px` primary cards, `12px` input containers, `9999px` status badges and quick-action chips.
-- **Elevation:** crisp `1px` borders (`#E2E8F0`) plus ambient shadow `0 4px 20px -2px rgba(15, 23, 42, 0.04)`. No heavy or coloured shadows.
-- **Spacing:** 4pt/8pt grid (`p-4`, `p-6`, `gap-4`, `gap-6`), generous vertical breathing room between decision blocks. (Grid is a guide-derived implementation default; spec copy and hierarchy always win.)
-
-**Tailwind/shadcn token mapping** (define once, use everywhere):
-
-```
---canvas: #F8FAFC; --surface: #FFFFFF; --border: #E2E8F0;
---ink: #0F172A; --ink-muted: #475569; --action: #1E40AF;
---safe: #059669; --caution: #D97706; --danger: #DC2626;
---shock-tint: #FEF2F2; --sandbox: #F1F5F9;
---radius-card: 16px; --radius-input: 12px; --radius-pill: 9999px;
---shadow-ambient: 0 4px 20px -2px rgba(15,23,42,0.04);
-```
+- **Radius:** `9px` active tab pill, `12px` input/textarea, `14px` button, `20px` card, `24px` dark hero and mobile bar, `9999px` pills.
+- **Elevation:** hairline borders plus `0 1px 2px rgba(20,19,15,.04), 0 12px 32px -12px rgba(20,19,15,.1)`. Dark panel uses a soft dark shadow. No heavy or coloured shadows.
+- **Focus:** 2px transparent outline plus a 3px ink ring at 12% opacity; border changes to ink.
+- **Spacing:** 4pt/8pt grid. Desktop main padding `24px 48px 0`, grid `minmax(0,1fr) 420px`, gap `40px`; mobile padding `16px`, gap `12–24px`.
+- **Touch targets:** every interactive control is at least `48×48px`, including tabs, close button and inline links.
 
 ---
 
-## 5. Screen 1 — Zero-Friction Loan X-Ray
+## 5. Screen 1 — Zero-Friction Loan X-Ray (built)
 
 **Objective:** the "Aha!" within 10 seconds, before asking for income.
 
-1. **Top navigation:** ArthaCheck wordmark left; **Privacy Shield Pill** reading exactly `Local PII Scrubbing Active` right.
-2. **Hero entry zone:** centred card with segmented switcher.
-   - Tab A `Scan Loan Offer` (default): large dashed-indigo dropzone — `Drop KFS PDF, WhatsApp screenshot, or paste loan SMS.` Secondary link: `+ Compare 2 offers side-by-side (KFS Diff)`.
-   - Tab B `I Only Have Rough Numbers`: three large inputs — `Loan Amount`, `Monthly EMI`, `Tenure in Months` — with instant live calculation as the user types.
-3. **Loan Truth Receipt card** (on result): entry zone collapses into a compact bar at top; receipt shows:
-   - **Haircut bar:** `Cash Credited to Your Bank` (bold emerald/midnight) vs `Upfront Deductions Shaved Off` (amber segment, expandable to Processing Fee + 18% GST + Bundled Insurance).
-   - **Total Payback callout:** `Total You Pay Back` and `True APR`, with a subtle badge when True APR significantly exceeds the advertised rate.
-   - **Confidence Verification Pill:** any low-confidence/blurry OCR field shows a soft amber outline and `Tap to verify` micro-badge; no math runs on unverified fields (product spec §3 guardrail).
-4. **RBI Red-Flag Audit stack:** 2–4 cards, sorted by severity. Each = left severity accent bar + plain-English headline + one-sentence rupee explanation + `See in PDF` pill. The pill opens a **bottom sheet (mobile)** / **split-screen drawer (desktop)** showing the actual uploaded page with the exact clause highlighted in translucent indigo.
-   Required flag families: Bundled Insurance Trap; Penal Charge Abuse; Foreclosure & Lock-In; Cooling-Off Escape Hatch.
-5. **Sticky bottom CTA:** `Check If My Monthly Budget Can Handle ₹5,000/mo →` (amount reflects the actual confirmed EMI).
+1. **Header:** static `72px` desktop / `64px` mobile; ArthaCheck logomark + wordmark left; privacy pill right. No sticky border.
+2. **Entry hero:** eyebrow `Loan X-Ray`; two-line H1; tab-dependent subcopy. Compact inline tabs: `Scan offer` (default) and `Rough numbers`.
+3. **Scan path:** dashed dropzone (`Drop KFS PDF, WhatsApp screenshot, or paste loan SMS.`), paste area, `Analyze offer`, `Compare two offers side-by-side (KFS Diff)` and `Try a sample offer`. Only the local PII scrub step completes; extraction and RBI audit remain honestly pending until the backend exists. No fabricated document read.
+4. **Manual path:** `Loan amount`, `Monthly EMI`, `Tenure`, `Upfront deductions`, `Advertised rate`. Values use Geist Mono; helpers use Geist. Inline errors; deductions ≥ amount blocks math. Sample figures carry a `Sample values` badge until `Clear sample`; the badge survives edits so sample numbers are never unlabelled.
+5. **Live truth panel:** `True APR` label, serif APR, quoted-rate gap sentence, proportional mint/amber haircut bar with labels **below** the bar. Live variant adds `Cash in hand`, `You pay back` and `See full receipt`. Receipt variant hides those on mobile so the hero is exactly the compact reference panel.
+6. **Receipt:** four-row white card (`Sanctioned`, `Cash in hand`, `Deducted upfront`, `You pay back`), optional `See the breakdown`, honest budget row (`Coming next`), desktop `Edit loan` button and a mobile sticky `Edit loan` bar. Itemisation never changes the deterministic total.
+7. **KFS Diff (Screen 3):** full-width verdict `Offer B costs 3.7 points more.`, compact cost-per-₹100 summary, A/B table (True APR, interest + fees per ₹100, cash in hand, total payback, foreclosure), `Lower APR` pill, per-offer editors with `Sample` pills removed only when that offer is edited, and a close X that returns to entry. The displayed gap is derived from the displayed one-decimal APRs so `23.7%` vs `27.4%` reads `3.7 points`, not `3.6`.
+
+**Later milestone, still in scope:** RBI red-flag audit cards with clause quotes, rupee impact and `See in PDF`; confidence verification pill for `extracted_uncertain` fields. Neither is simulated in the M2/M3 shell.
 
 ---
 
-## 6. Screen 2 — Pocket Reality & Live Stress Sandbox
+## 6. Screen 2 — Pocket Reality & Live Stress Sandbox (future milestone)
 
-**Objective:** budgeting + debt diagnostics + stress testing on **one screen, zero extra tabs**.
+**Objective:** budgeting + debt diagnostics + stress testing on one screen, zero extra tabs. Use the same tokens: warm canvas, white cards, mint/amber/danger status only, Geist Mono figures.
 
-1. **Context header:** pinned pill `Testing New Loan: ₹5,000 / mo EMI` with `[Edit Loan]` action (reflect actual EMI).
-2. **Section A — 3-field quick pocket input:** `Monthly Take-Home Salary`, `Monthly Living Bills`, `Existing Loan EMIs`, Indian comma formatting, quick `-₹1,000` / `+₹1,000` stepper buttons. Toggle `Include Planned Savings` off/separate by default with micro-note: *"Kept separate because you can pause savings in an emergency, but you cannot pause an EMI."*
-3. **Section B — verdict dashboard:**
-   - **FOIR meter:** semi-circular or segmented horizontal gauge; status pill copy exactly `Safe Zone (…% of salary)` emerald / `Tight Buffer (…% of salary)` amber / `Danger Zone (…% of salary — High EMI Bounce Risk)` crimson.
-   - **3 survival cards** (side-by-side desktop, swipeable mobile): `Planned Month`, `Real-World Month (+15% UPI Spend)`, `Shock Month (₹5,000 Emergency)`. Shock card tinted `#FEF2F2` with warning: *"One medical bill or repair will bounce your EMI and hurt your CIBIL score."* A 10%-pay-drop shock mode is also supported (product spec §5).
-4. **Section C — stress sandbox** inside `#F1F5F9`:
-   - Slider 1 `Income Change`: `-20%` to `+20%`, updating all three cards at 60fps.
-   - Slider 2 `Unexpected Monthly Expense`: `₹0` to `+₹15,000`, with preset chips `Bike Repair ₹3k`, `Medical ₹5k`, `Festival ₹8k`.
-5. **Contextual modules** appear at the bottom only when triggered (see §7).
-
----
-
-## 7. Contextual exit & action modules
-
-- **WhatsApp negotiation card** — shown when negotiable fees, bundled insurance or an active cooling-off window exist. WhatsApp-bubble styling, polite pre-written copy using the user's exact rupee figures, `Copy Message` and `Open in WhatsApp` buttons.
-- **Government credit escape hatch** — shown **only** when True APR `> 15%` or FOIR is Amber/Red. One question: *"This loan costs ₹… extra. What do you need the money for?"* with pills `Business / Shop`, `Street Vending`, `Home Repair`, `Personal`. `Personal` collapses and hides the card. Other choices reveal 2 Yes/No toggles and a side-by-side comparison of exact monthly EMI savings across **PM Mudra, PMEGP, PM SVANidhi and PMAY** (all four; the UI guide's two-scheme example is not exhaustive).
-- **Family verdict card & vernacular audio** — footer with `🔊 Listen in Hindi` / `ಕನ್ನಡ` / `தமிழ்` pills expanding an inline 20-second mini player, and `Share Verdict Image` producing a privacy-safe card for WhatsApp: hide exact salary; show only *Cash in Hand*, *Total Interest*, *Safety Rating*.
+1. **Context header:** pinned pill `Testing New Loan: ₹5,000 / mo EMI` with `[Edit Loan]`; reflects the actual confirmed EMI.
+2. **Quick pocket input:** `Monthly Take-Home Salary`, `Monthly Living Bills`, `Existing Loan EMIs`; Indian formatting and `-₹1,000` / `+₹1,000` steppers. `Include Planned Savings` is off/separate by default with the micro-note about pausing savings but not EMI.
+3. **Verdict dashboard:** FOIR meter with mint/amber/danger status pills (`Safe Zone`, `Tight Buffer`, `Danger Zone — High EMI Bounce Risk`) and three survival cards: `Planned Month`, `Real-World Month (+15% UPI Spend)`, `Shock Month (₹5,000 Emergency)`. Shock card uses `--shock-tint` and the bounce/CIBIL warning. A 10%-pay-drop shock mode is also supported.
+4. **Stress sandbox:** `#F1EFE8` container; Income Change slider `-20%` to `+20%`; Unexpected Monthly Expense `₹0` to `₹15,000` with `Bike Repair ₹3k`, `Medical ₹5k`, `Festival ₹8k` presets. Figures update at 60fps; haptics only at the positive→negative boundary.
+5. **Contextual modules:** WhatsApp negotiation card; government credit escape hatch (question + `Business / Shop`, `Street Vending`, `Home Repair`, `Personal` pills and exact EMI comparison across **PM Mudra, PMEGP, PM SVANidhi, PMAY**); family verdict card with Hindi/Kannada/Tamil audio and a privacy-safe share image that hides exact salary.
 
 ---
 
 ## 8. Motion & micro-interactions
 
-- **Scanning choreography:** replace spinners with a 3-step checklist, ~`0.4s` per step, exact strings:
-  1. `✓ Stripping PAN, Aadhaar & account numbers locally`
-  2. `✓ Extracting fee structure & APR schedule`
-  3. `✓ Auditing against RBI KFS borrower protections`
-- **Spring-interpolated numbers** whenever figures change (screen transition or slider drag) — never snap. Guide default: `stiffness: 400, damping: 30`.
-- **Haptics:** gentle ~`10ms` vibration on supported mobile browsers exactly when a slider pushes cashflow positive → negative.
-- Motion must respect `prefers-reduced-motion`: disable springs/haptics, keep values correct and readable.
+- Figures tween from their previous value over `350ms` with `cubic-bezier(.2,.8,.2,1)` via `requestAnimationFrame`; no first-paint animation. Spring `stiffness: 400, damping: 30` is reserved for physical gestures.
+- Scanning choreography is a 3-step checklist (~`0.4s` per step), but only the local scrub step may show complete until real extraction/audit exists.
+- Tabs and view transitions are short cross-fades/slides; never animate financial verdicts as optimistic states.
+- Motion respects `prefers-reduced-motion`: all tweens/springs/haptics stop, values remain correct.
 
 ---
 
 ## 9. Trust, privacy and accessibility guardrails
 
-- Client-side regex PII scrubber (Name, PAN, Aadhaar, Phone, Account No.) runs **in-browser before any network call**; privacy pill reflects real state.
-- Low-confidence fields stay amber and `verify`-gated; deterministic math executes only after confirmation.
-- **Jargon tooltips:** every `APR`, `FOIR`, `Cooling-Off Period`, `Foreclosure` term has a dotted underline opening a popover that explains it **using the user's own loan numbers**, never a dictionary definition.
-- **WCAG AA+** contrast and minimum `48px × 48px` touch targets for sliders, steppers and pill toggles.
-- Skeleton loaders instead of layout shifts; optimistic state for reversible UI only; never for financial verdicts.
-- All numbers must be traceable to inputs; no claim of approval, eligibility or advice.
+- Regex PII scrubber (Name, PAN, Aadhaar, Phone, Account No.) runs in-browser before any network call. Privacy pill reflects only the check that actually ran; a file upload that checks only the filename never claims the contents were scanned.
+- Calculation is blocked only by unknown/invalid principal, EMI or tenure. Itemisation and advertised rate never gate the headline math.
+- Sample figures are always labelled; clearing removes both values and label. User-entered values are never labelled sample.
+- All displayed numbers trace to stored inputs and deterministic formulas. No approval, eligibility or advice claims.
+- Jargon tooltips use the user's own numbers. WCAG AA+ contrast; 48px touch targets; keyboard access for all tabs, editors and accordions.
+- Skeleton loaders instead of layout shifts; optimistic reversibility only for UI state, never for verdicts.
 
 ---
 
 ## 10. Banned anti-patterns
 
-- Heavy or coloured drop shadows; neon palettes; violet/pink gradients.
-- Generic 3-column feature grids with centred pastel icons; placeholder/lorem text — use realistic Indian loan data.
-- Showing all fees/numbers simultaneously; hiding deductions inside the headline figure.
-- Red used for anything except genuine cashflow danger; amber used decoratively.
-- Non-tabular numerals on money; rupee figures wrapping away from their unit.
-- Pre-checked boxes, affiliate CTAs, urgency timers, pushy notifications.
-- One-shot mega-prompts and unaudited UI: the three-pass workflow and Playwright checks (§11) are mandatory.
+- Blue/indigo accents, dark app canvas, violet/pink gradients, neon palettes, generic dashboard chrome.
+- Heavy or coloured drop shadows; decorative amber; red outside genuine cashflow danger.
+- Monospaced hero headings (hero APR/verdict are Instrument Serif); non-tabular money; rupee figures wrapped from their unit.
+- Showing every fee at once; hiding deductions inside the headline; green ₹0 or a filled bar for unknown data.
+- Fabricated extraction/RBI audit, unlabelled sample figures, pre-checked boxes, affiliate CTAs, urgency timers.
+- One-shot mega-prompts and unaudited UI: the three-pass workflow and Playwright checks are mandatory.
 
 ---
 
 ## 11. Enforcement: stack, three passes, Playwright
 
 - **Stack:** Next.js App Router + TypeScript, Tailwind CSS, `shadcn/ui` primitives, `motion/react`, PDF.js; FastAPI backend, PyMuPDF/pdfplumber, Gemini structured outputs, deterministic Python math, Supabase, Bhashini/Sarvam/Edge TTS.
-- **Three focused passes for every major view** (no exceptions):
-  1. **Structure & hierarchy** — real content, spacing grid, zero animation.
-  2. **Tactile feel** — responsiveness, skeleton loaders, spring transitions, keyboard access, haptics where specified.
-  3. **Subtraction audit** — audit every element against this file and remove ~30% of visual noise until only the primary action stands out.
-- **Visual loop:** after each pass, capture and *inspect* Playwright screenshots at **1440px** and **390px**; fix overflow, spacing, contrast and touch-target failures before proceeding. Record evidence paths in the build log. Also stress-test long labels, zero states, error banners and slow loading.
+- **Three focused passes for every major view:** (1) structure with real data and zero animation; (2) tactile feel — responsive layout, loaders, reversible states, spring transitions, keyboard access; (3) subtraction audit — cut ~30% of noise until the primary action stands out.
+- **Visual loop:** after each pass, capture and inspect Playwright screenshots at **1440px** and **390px**. Check overflow, spacing, contrast, touch targets, long labels, zero/error/loading states and numeral jitter. Fix every finding and record evidence paths in the build log.

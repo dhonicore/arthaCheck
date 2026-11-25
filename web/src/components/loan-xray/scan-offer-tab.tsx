@@ -1,12 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Upload, FileText, AlertCircle, Check, Columns2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { scrubPii } from "@/lib/pii-scrubber";
 
 const CHECKLIST = [
@@ -17,10 +16,11 @@ const CHECKLIST = [
 
 interface ScanOfferTabProps {
   onOpenDiff: () => void;
+  onTrySample: () => void;
   onScrubStateChange?: (active: boolean) => void;
 }
 
-export function ScanOfferTab({ onOpenDiff, onScrubStateChange }: ScanOfferTabProps) {
+export function ScanOfferTab({ onOpenDiff, onTrySample, onScrubStateChange }: ScanOfferTabProps) {
   const [isDragging, setIsDragging] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [file, setFile] = React.useState<File | null>(null);
@@ -28,11 +28,13 @@ export function ScanOfferTab({ onOpenDiff, onScrubStateChange }: ScanOfferTabPro
   const [scrubbed, setScrubbed] = React.useState<ReturnType<typeof scrubPii> | null>(null);
   const [scrubSource, setScrubSource] = React.useState<"file" | "paste" | null>(null);
   const [scanStep, setScanStep] = React.useState(0);
+  const reduceMotion = useReducedMotion();
+  const quickTransition = { duration: reduceMotion ? 0 : 0.25 };
 
   const startLocalScrubCheck = React.useCallback(() => {
     setScanStep(0);
-    // Only mark step 1 (local PII scrubbing) as completed in-browser;
-    // steps 2 & 3 remain pending until verified document extraction runs.
+    // Only mark the local PII check as completed in-browser. Extraction and
+    // audit steps remain pending until a real document pipeline exists.
     const timer = setTimeout(() => {
       setScanStep(1);
     }, 400);
@@ -51,7 +53,7 @@ export function ScanOfferTab({ onOpenDiff, onScrubStateChange }: ScanOfferTabPro
       return;
     }
     setFile(selected);
-    // Only the filename is checked here. File contents are not scanned in M2.
+    // Only the filename is checked here. File contents are not scanned.
     setScrubbed(scrubPii(selected.name));
     setScrubSource("file");
     onScrubStateChange?.(false);
@@ -88,20 +90,20 @@ export function ScanOfferTab({ onOpenDiff, onScrubStateChange }: ScanOfferTabPro
     source: "file" | "paste" | null
   ) => {
     if (source === "file") {
-      return "Only the filename was checked locally. The file contents have not been scanned or uploaded, and no network request has been made.";
+      return "Only the filename was checked on this device. The file contents have not been scanned or uploaded.";
     }
     if (!result.scrubbed) {
-      return "Local regex check found no PAN, Aadhaar, phone or account-number patterns in the pasted text. Your raw text stays on this device; other personal details may still be present.";
+      return "No PAN, Aadhaar, phone or account-number patterns were found in the pasted text. Your text stays on this device; other personal details may still be present.";
     }
-    return `Local regex check masked ${result.redactions.join(", ")} in the pasted text on this device. Raw text stays here; only the masked text is eligible for any future extraction. This check cannot catch every personal detail.`;
+    return `Masked ${result.redactions.join(", ")} in the pasted text on this device. Raw text stays here; only the masked text would be eligible for future extraction. This check cannot catch every personal detail.`;
   };
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
-      className="space-y-5"
+      transition={quickTransition}
+      className="surface-card space-y-6 p-5 sm:p-8"
     >
       <div
         role="button"
@@ -126,22 +128,24 @@ export function ScanOfferTab({ onOpenDiff, onScrubStateChange }: ScanOfferTabPro
             document.getElementById("offer-upload")?.click();
           }
         }}
-        className={`flex min-h-[172px] cursor-pointer flex-col items-start gap-4 rounded-card border-2 border-dashed px-5 py-7 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:flex-row sm:items-center sm:gap-5 sm:px-7 ${
+        className={`flex min-h-[188px] cursor-pointer flex-col items-start gap-4 rounded-[16px] border border-dashed px-5 py-7 text-left transition-colors outline-none focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 sm:flex-row sm:items-center sm:gap-5 sm:px-7 ${
           isDragging
-            ? "border-action bg-action/5"
-            : "border-action/40 bg-surface hover:border-action hover:bg-action/[0.02]"
+            ? "border-ink bg-[#F1EFE8]"
+            : "border-[#D9D6CC] bg-field hover:border-[#BDB9AD] hover:bg-[#F9F7F2]"
         }`}
       >
-        <div className="flex size-12 shrink-0 items-center justify-center rounded-input bg-action/5 text-action">
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-[#F1EFE8] text-ink">
           <Upload className="size-5" aria-hidden="true" />
         </div>
         <div className="min-w-0 flex-1 space-y-1.5">
-          <p className="text-base font-semibold leading-snug text-ink sm:text-lg">
+          <p className="text-[18px] font-medium leading-snug text-ink sm:text-[20px]">
             Drop KFS PDF, WhatsApp screenshot, or paste loan SMS.
           </p>
-          <p id="dropzone-formats" className="text-xs text-muted-ink">PDF, PNG, JPG · up to 10 MB</p>
+          <p id="dropzone-formats" className="text-[12px] leading-relaxed text-muted-ink">
+            PDF, PNG, JPG · up to 10 MB
+          </p>
         </div>
-        <span aria-hidden="true" className="hidden shrink-0 text-sm font-medium text-action sm:block">
+        <span aria-hidden="true" className="hidden shrink-0 text-[13px] font-medium text-ink sm:block">
           Choose file →
         </span>
         <Input
@@ -153,92 +157,100 @@ export function ScanOfferTab({ onOpenDiff, onScrubStateChange }: ScanOfferTabPro
         />
       </div>
 
-      <div className="space-y-2.5 border-t border-hairline pt-5">
-        <label htmlFor="offer-paste" className="block text-[11px] font-semibold tracking-[0.14em] text-muted-ink uppercase">
+      <div className="space-y-3 border-t border-hairline pt-6">
+        <label htmlFor="offer-paste" className="block text-[13px] font-medium text-label">
           Or paste the agent pitch
         </label>
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
           <Textarea
             id="offer-paste"
-            rows={2}
+            rows={3}
             value={pasted}
             onChange={(event) => handlePasteChange(event.target.value)}
             placeholder='e.g. "₹1L pre-approved, ₹5,000 EMI for 24m"'
-            className="min-h-[68px] flex-1 resize-none rounded-input"
+            className="min-h-[92px] flex-1 resize-none rounded-[12px] border-field-border bg-field px-4 py-3 text-[16px] text-ink shadow-[inset_0_1px_2px_rgba(20,19,15,0.04)] placeholder:text-[#9B978C] focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 md:text-[16px]"
           />
           <Button
             type="button"
             onClick={handleAnalyzePitch}
-            className="touch-target h-12 rounded-input px-5 sm:shrink-0"
+            className="h-[52px] rounded-[14px] bg-ink px-6 text-[15px] font-medium text-light hover:bg-[#24221C] focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 sm:shrink-0"
           >
-            Analyze Offer
+            Analyze offer
           </Button>
         </div>
       </div>
 
-      <div className="pt-1">
-        <Button
+      <div className="flex flex-col gap-3 border-t border-hairline pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <button
           type="button"
-          variant="link"
           onClick={onOpenDiff}
-          className="touch-target h-12 w-full justify-start gap-2 px-0 text-sm font-medium text-action underline-offset-4 hover:underline sm:w-auto"
+          className="inline-flex min-h-12 items-center gap-2 self-start text-left text-[13px] font-medium text-ink underline decoration-[#CFCCC2] underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none"
         >
           <Columns2 className="size-4 shrink-0" aria-hidden="true" />
-          <span>+ Compare 2 offers side-by-side (KFS Diff)</span>
-        </Button>
+          <span>Compare two offers side-by-side (KFS Diff)</span>
+        </button>
+        <button
+          type="button"
+          onClick={onTrySample}
+          className="inline-flex min-h-12 items-center self-start rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-[#CFCCC2] underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none sm:self-auto"
+        >
+          Try a sample offer
+        </button>
       </div>
 
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {error && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
+            transition={quickTransition}
             role="alert"
-            className="flex items-start gap-2 rounded-input border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger"
+            className="flex items-start gap-2 rounded-[12px] border border-[#F5C2C0] bg-shock-tint px-4 py-3 text-[13px] leading-relaxed text-danger"
           >
-            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             {error}
           </motion.div>
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {scrubbed && (
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 12 }}
-            className="space-y-4 rounded-input bg-sandbox p-4"
+            exit={{ opacity: 0, y: 10 }}
+            transition={quickTransition}
+            className="space-y-4 rounded-[16px] bg-[#F1EFE8] p-4 sm:p-5"
           >
             {file && (
               <div className="flex flex-wrap items-center gap-2.5">
-                <FileText className="size-4 text-action shrink-0" />
-                <span className="text-sm font-medium text-ink break-all">{file.name}</span>
-                <Badge variant="secondary" className="rounded-pill text-xs">
+                <FileText className="size-4 shrink-0 text-muted-ink" aria-hidden="true" />
+                <span className="break-all text-[13px] font-medium text-ink">{file.name}</span>
+                <span className="rounded-pill border border-hairline bg-surface px-2.5 py-0.5 text-[10.5px] font-medium tracking-[0.08em] text-muted-ink uppercase">
                   {scrubSource === "file" ? "Filename checked" : "Text checked locally"}
-                </Badge>
+                </span>
               </div>
             )}
 
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               {CHECKLIST.map((step, index) => {
                 const completed = scanStep > index;
                 return (
                   <div
                     key={step}
-                    className={`flex items-center gap-2.5 text-sm transition-colors ${
+                    className={`flex items-start gap-2.5 text-[13px] transition-colors ${
                       completed ? "font-medium text-ink" : "text-muted-ink"
                     }`}
                   >
                     <span
-                      className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] ${
+                      className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] ${
                         completed
-                          ? "bg-safe text-white"
-                          : "border border-hairline bg-surface text-muted-ink"
+                          ? "bg-mint text-[#0F1411]"
+                          : "border border-[#D9D6CC] bg-white/60 text-muted-ink"
                       }`}
                     >
-                      {completed ? <Check className="size-3" /> : index + 1}
+                      {completed ? <Check className="size-3" aria-hidden="true" /> : index + 1}
                     </span>
                     <span>{step}</span>
                   </div>
@@ -250,15 +262,12 @@ export function ScanOfferTab({ onOpenDiff, onScrubStateChange }: ScanOfferTabPro
               <motion.p
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="text-xs leading-relaxed text-muted-ink"
+                transition={quickTransition}
+                className="text-[12px] leading-relaxed text-muted-ink"
               >
                 {renderScrubStatus(scrubbed, scrubSource)}
               </motion.p>
             )}
-
-            <p className="text-[11px] leading-relaxed text-muted-ink">
-              M2 runs locally: no upload or extraction request is made.
-            </p>
           </motion.div>
         )}
       </AnimatePresence>

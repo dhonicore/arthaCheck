@@ -1,0 +1,323 @@
+{
+  "pass": "polish3",
+  "base": "http://localhost:3000",
+  "capturedAt": "2026-11-24T14:43:51.431Z",
+  "checks": [
+    {
+      "state": "01-entry",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m3/passpolish3-01-entry-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "barLabel": null,
+      "segments": [],
+      "hasTapToVerify": false,
+      "hasBadge": false,
+      "hasBlockedNotice": false,
+      "hasEntryBar": false,
+      "figures": [
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "state": "01-entry",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m3/passpolish3-01-entry-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "barLabel": null,
+      "segments": [],
+      "hasTapToVerify": false,
+      "hasBadge": false,
+      "hasBlockedNotice": false,
+      "hasEntryBar": false,
+      "figures": [
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "state": "02-receipt",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m3/passpolish3-02-receipt-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "barLabel": "Cash credited 95% versus upfront deductions 5%",
+      "segments": [
+        591,
+        31
+      ],
+      "hasTapToVerify": false,
+      "hasBadge": false,
+      "hasBlockedNotice": false,
+      "hasEntryBar": true,
+      "figures": [
+        "₹94,800",
+        "-₹5,200",
+        "",
+        "₹0",
+        "",
+        ""
+      ]
+    },
+    {
+      "state": "02-receipt",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m3/passpolish3-02-receipt-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "barLabel": "Cash credited 95% versus upfront deductions 5%",
+      "segments": [
+        270,
+        14
+      ],
+      "hasTapToVerify": false,
+      "hasBadge": false,
+      "hasBlockedNotice": false,
+      "hasEntryBar": true,
+      "figures": [
+        "₹94,800",
+        "-₹5,200",
+        "",
+        "₹0",
+        "",
+        ""
+      ]
+    },
+    {
+      "state": "03-itemised",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m3/passpolish3-03-itemised-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "barLabel": "Cash credited 95% versus upfront deductions 5%",
+      "segments": [
+        591,
+        31
+      ],
+      "hasTapToVerify": false,
+      "hasBadge": false,
+      "hasBlockedNotice": false,
+      "hasEntryBar": true,
+      "figures": [
+        "₹94,800",
+        "-₹5,200",
+        "",
+        "₹0",
+        "",
+        ""
+      ]
+    },
+    {
+      "state": "03-itemised",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m3/passpolish3-03-itemised-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "barLabel": "Cash credited 95% versus upfront deductions 5%",
+      "segments": [
+        270,
+        14
+      ],
+      "hasTapToVerify": false,
+      "hasBadge": false,
+      "hasBlockedNotice": false,
+      "hasEntryBar": true,
+      "figures": [
+        "₹94,800",
+        "-₹5,200",
+        "",
+        "₹0",
+        "",
+        ""
+      ]
+    },
+    {
+      "state": "04-verify-blocked",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m3/passpolish3-04-verify-blocked-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "barLabel": "Cash credited 95% versus upfront deductions 5%",
+      "segments": [
+        591,
+        31
+      ],
+      "hasTapToVerify": true,
+      "hasBadge": false,
+      "hasBlockedNotice": true,
+      "hasEntryBar": true,
+      "figures": [
+        "₹0",
+        "-₹5,200",
+        "",
+        "₹0",
+        "",
+        ""
+      ]
+    },
+    {
+      "state": "04-verify-blocked",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m3/passpolish3-04-verify-blocked-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "barLabel": "Cash credited 95% versus upfront deductions 5%",
+      "segments": [
+        270,
+        14
+      ],
+      "hasTapToVerify": true,
+      "hasBadge": false,
+      "hasBlockedNotice": true,
+      "hasEntryBar": true,
+      "figures": [
+        "₹0",
+        "-₹5,200",
+        "",
+        "₹0",
+        "",
+        ""
+      ]
+    },
+    {
+      "state": "05-verified",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m3/passpolish3-05-verified-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "barLabel": "Cash credited 95% versus upfront deductions 5%",
+      "segments": [
+        591,
+        31
+      ],
+      "hasTapToVerify": false,
+      "hasBadge": false,
+      "hasBlockedNotice": false,
+      "hasEntryBar": true,
+      "figures": [
+        "₹94,800",
+        "-₹5,200",
+        "",
+        "₹0",
+        "",
+        ""
+      ]
+    },
+    {
+      "state": "05-verified",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m3/passpolish3-05-verified-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "barLabel": "Cash credited 95% versus upfront deductions 5%",
+      "segments": [
+        270,
+        14
+      ],
+      "hasTapToVerify": false,
+      "hasBadge": false,
+      "hasBlockedNotice": false,
+      "hasEntryBar": true,
+      "figures": [
+        "₹94,800",
+        "-₹5,200",
+        "",
+        "₹0",
+        "",
+        ""
+      ]
+    },
+    {
+      "state": "06-deductions-exceed-principal",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m3/passpolish3-06-deductions-exceed-principal-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "barLabel": "Cash credited 0% versus upfront deductions 100%",
+      "segments": [
+        0,
+        622
+      ],
+      "hasTapToVerify": false,
+      "hasBadge": false,
+      "hasBlockedNotice": false,
+      "hasEntryBar": true,
+      "figures": [
+        "₹0",
+        "-₹1,50,000",
+        "",
+        "₹0",
+        "",
+        ""
+      ]
+    },
+    {
+      "state": "06-deductions-exceed-principal",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m3/passpolish3-06-deductions-exceed-principal-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "barLabel": "Cash credited 0% versus upfront deductions 100%",
+      "segments": [
+        0,
+        284
+      ],
+      "hasTapToVerify": false,
+      "hasBadge": false,
+      "hasBlockedNotice": false,
+      "hasEntryBar": true,
+      "figures": [
+        "₹0",
+        "-₹1,50,000",
+        "",
+        "₹0",
+        "",
+        ""
+      ]
+    },
+    {
+      "state": "07-edit-return",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m3/passpolish3-07-edit-return-desktop-1440.png",
+      "overflow": false,
+      "smallTargets": [],
+      "barLabel": null,
+      "segments": [],
+      "hasTapToVerify": false,
+      "hasBadge": false,
+      "hasBlockedNotice": false,
+      "hasEntryBar": false,
+      "figures": [
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "state": "07-edit-return",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/m3/passpolish3-07-edit-return-mobile-390.png",
+      "overflow": false,
+      "smallTargets": [],
+      "barLabel": null,
+      "segments": [],
+      "hasTapToVerify": false,
+      "hasBadge": false,
+      "hasBlockedNotice": false,
+      "hasEntryBar": false,
+      "figures": [
+        "",
+        "",
+        "",
+        ""
+      ]
+    }
+  ]
+}

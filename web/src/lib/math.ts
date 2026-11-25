@@ -19,7 +19,7 @@ export function parseINRInput(raw: string): number {
 }
 
 export function formatINRInput(value: number): string {
-  if (!value && value !== 0) return "";
+  if (!Number.isFinite(value)) return "";
   return INR.format(value);
 }
 
@@ -31,6 +31,22 @@ export interface LoanInputs {
   foreclosurePenalty?: number; // rupees for display
 }
 
+export type AprErrorCode =
+  | "principal_invalid"
+  | "emi_invalid"
+  | "tenure_invalid"
+  | "deductions_invalid"
+  | "deductions_exceed_principal"
+  | "payback_below_principal"
+  | "solver_non_convergence";
+
+export interface AprError {
+  code: AprErrorCode;
+  message: string;
+}
+
+export type AprResult = { ok: true; apr: number } | { ok: false; error: AprError };
+
 export interface LoanResult {
   principal: number;
   deductions: number;
@@ -38,76 +54,160 @@ export interface LoanResult {
   totalPayback: number;
   totalInterestAndFees: number;
   trueApr: number | null; // annualised percentage, e.g. 21.8
+  aprError: AprError | null;
   tenure: number;
   emi: number;
   foreclosurePenalty: number;
 }
 
+const APR_TOLERANCE = 1e-9;
+const MAX_RATE = 1e6;
+
+function isValidPositive(value: number): boolean {
+  return Number.isFinite(value) && value > 0;
+}
+
+function isValidNonNegative(value: number): boolean {
+  return Number.isFinite(value) && value >= 0;
+}
+
+function presentValueFactor(monthlyRate: number, tenure: number): number {
+  if (monthlyRate === 0) return tenure;
+  const discount = Math.pow(1 + monthlyRate, -tenure);
+  return (1 - discount) / monthlyRate;
+}
+
+function annualise(monthlyRate: number): number {
+  return monthlyRate * 12 * 100;
+}
+
 /**
  * Solve NetDisbursal = Σ EMI/(1+r)^t for the monthly rate r.
- * APR = r * 12.
+ * APR = r × 12 × 100 — nominal annualisation of the monthly rate.
  *
- * Shared deterministic IRR solver used across Rough Numbers and KFS Diff.
+ * This is the single pure APR function. It never returns NaN; invalid or
+ * non-convergent inputs return a typed error instead.
  */
-export function solveTrueApr(inputs: LoanInputs): number | null {
+export function solveTrueApr(
+  inputs: LoanInputs,
+  options: { maxIterations?: number } = {},
+): AprResult {
   const { principal, emi, tenure, deductions = 0 } = inputs;
-  const netCash = principal - deductions;
+  const maxIterations = options.maxIterations ?? 200;
 
-  if (netCash <= 0 || emi <= 0 || tenure <= 0) return null;
-  if (emi * tenure <= netCash) return 0;
-
-  let rate = 0.02; // 2% / month initial guess
-  for (let i = 0; i < 60; i++) {
-    const pow = Math.pow(1 + rate, -tenure);
-    const annuity = (1 - pow) / rate;
-    const f = emi * annuity - netCash;
-
-    if (Math.abs(f) < 1e-6) break;
-
-    const df =
-      (-emi / (rate * rate)) * (1 - pow) +
-      (emi / rate) * tenure * Math.pow(1 + rate, -tenure - 1);
-
-    const next = rate - f / df;
-    if (next <= 0) {
-      rate = rate / 2;
-      continue;
-    }
-    if (Math.abs(next - rate) < 1e-8) {
-      rate = next;
-      break;
-    }
-    rate = next;
+  if (!isValidPositive(principal)) {
+    return { ok: false, error: { code: "principal_invalid", message: "Enter a loan amount greater than zero." } };
+  }
+  if (!isValidPositive(emi)) {
+    return { ok: false, error: { code: "emi_invalid", message: "Enter a monthly EMI greater than zero." } };
+  }
+  if (!isValidPositive(tenure)) {
+    return { ok: false, error: { code: "tenure_invalid", message: "Enter a tenure greater than zero months." } };
+  }
+  if (!isValidNonNegative(deductions)) {
+    return { ok: false, error: { code: "deductions_invalid", message: "Upfront deductions cannot be negative." } };
+  }
+  if (deductions >= principal) {
+    return {
+      ok: false,
+      error: {
+        code: "deductions_exceed_principal",
+        message: "Upfront deductions must be less than the loan amount.",
+      },
+    };
   }
 
-  const apr = rate * 12 * 100;
-  return Number.isFinite(apr) && apr >= 0 ? apr : null;
+  const netCash = principal - deductions;
+  const totalPayback = emi * tenure;
+
+  if (totalPayback < netCash - 0.01) {
+    return {
+      ok: false,
+      error: {
+        code: "payback_below_principal",
+        message: "Total repayments are below the cash you receive. Check the EMI or tenure.",
+      },
+    };
+  }
+  if (Math.abs(totalPayback - netCash) <= 0.01) {
+    return { ok: true, apr: 0 };
+  }
+
+  const objective = (monthlyRate: number) =>
+    emi * presentValueFactor(monthlyRate, tenure) - netCash;
+
+  let low = 0;
+  let high = 1;
+  while (objective(high) > 0 && high < MAX_RATE) {
+    high *= 2;
+  }
+  if (objective(high) > 0) {
+    return {
+      ok: false,
+      error: {
+        code: "solver_non_convergence",
+        message: "Could not compute an APR from these figures.",
+      },
+    };
+  }
+
+  let converged = false;
+  let mid = 0;
+  for (let i = 0; i < maxIterations; i++) {
+    mid = (low + high) / 2;
+    const value = objective(mid);
+    if (Math.abs(value) <= APR_TOLERANCE * Math.max(1, netCash) || high - low <= 1e-14) {
+      converged = true;
+      break;
+    }
+    if (value > 0) low = mid;
+    else high = mid;
+  }
+
+  if (!converged) {
+    return {
+      ok: false,
+      error: {
+        code: "solver_non_convergence",
+        message: "Could not compute an APR from these figures.",
+      },
+    };
+  }
+
+  const apr = annualise(mid);
+  if (!Number.isFinite(apr) || apr < 0) {
+    return {
+      ok: false,
+      error: {
+        code: "solver_non_convergence",
+        message: "Could not compute an APR from these figures.",
+      },
+    };
+  }
+  return { ok: true, apr };
 }
 
 export function calculateLoan(inputs: LoanInputs): LoanResult {
-  const deductions = Math.max(0, inputs.deductions ?? 0);
-  const netCash = Math.max(0, inputs.principal - deductions);
-  const totalPayback = inputs.emi * inputs.tenure;
+  const principal = Number.isFinite(inputs.principal) ? Math.max(0, inputs.principal) : 0;
+  const emi = Number.isFinite(inputs.emi) ? Math.max(0, inputs.emi) : 0;
+  const tenure = Number.isFinite(inputs.tenure) ? Math.max(0, inputs.tenure) : 0;
+  const deductions = Number.isFinite(inputs.deductions ?? 0) ? Math.max(0, inputs.deductions ?? 0) : 0;
+  const netCash = Math.max(0, principal - deductions);
+  const totalPayback = emi * tenure;
   const totalInterestAndFees = Math.max(0, totalPayback - netCash);
-  const trueApr = solveTrueApr({ ...inputs, deductions });
+  const apr = solveTrueApr({ ...inputs, principal, emi, tenure, deductions });
   return {
-    principal: inputs.principal,
+    principal,
     deductions,
     netCash,
     totalPayback,
     totalInterestAndFees,
-    trueApr,
-    tenure: inputs.tenure,
-    emi: inputs.emi,
+    trueApr: apr.ok ? apr.apr : null,
+    aprError: apr.ok ? null : apr.error,
+    tenure,
+    emi,
     foreclosurePenalty: inputs.foreclosurePenalty ?? 0,
   };
-}
-
-export function getAprSemanticColor(apr: number | null): string {
-  if (apr === null) return "text-muted-ink";
-  if (apr < 14) return "text-safe";
-  if (apr <= 22) return "text-caution";
-  return "text-danger";
 }
 
 export function formatTenure(months: number): string {

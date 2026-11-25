@@ -1,0 +1,308 @@
+{
+  "base": "http://localhost:3000",
+  "capturedAt": "2026-11-24T16:00:50.749Z",
+  "checks": [
+    {
+      "state": "01-entry",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/ui-pass/01-entry-desktop.png",
+      "overflow": false,
+      "smallTargets": [],
+      "bannedFound": [],
+      "figures": [],
+      "hasSampleBadge": false,
+      "hasComingNext": false
+    },
+    {
+      "state": "01-entry",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/ui-pass/01-entry-mobile.png",
+      "overflow": false,
+      "smallTargets": [],
+      "bannedFound": [],
+      "figures": [],
+      "hasSampleBadge": false,
+      "hasComingNext": false
+    },
+    {
+      "state": "02-manual-empty",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/ui-pass/02-manual-empty-desktop.png",
+      "overflow": false,
+      "smallTargets": [],
+      "bannedFound": [],
+      "figures": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "—",
+        "—",
+        "—"
+      ],
+      "hasSampleBadge": false,
+      "hasComingNext": true
+    },
+    {
+      "state": "02-manual-empty",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/ui-pass/02-manual-empty-mobile.png",
+      "overflow": false,
+      "smallTargets": [],
+      "bannedFound": [],
+      "figures": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "—",
+        "—",
+        "—"
+      ],
+      "hasSampleBadge": false,
+      "hasComingNext": true
+    },
+    {
+      "state": "03-manual-filled",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/ui-pass/03-manual-filled-desktop.png",
+      "overflow": false,
+      "smallTargets": [],
+      "bannedFound": [],
+      "figures": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "23.7%",
+        "₹94,800",
+        "₹1,20,000"
+      ],
+      "hasSampleBadge": false,
+      "hasComingNext": true
+    },
+    {
+      "state": "03-manual-filled",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/ui-pass/03-manual-filled-mobile.png",
+      "overflow": false,
+      "smallTargets": [],
+      "bannedFound": [],
+      "figures": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "23.7%",
+        "₹94,800",
+        "₹1,20,000"
+      ],
+      "hasSampleBadge": false,
+      "hasComingNext": true
+    },
+    {
+      "state": "04-manual-error",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/ui-pass/04-manual-error-desktop.png",
+      "overflow": false,
+      "smallTargets": [],
+      "bannedFound": [],
+      "figures": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "—",
+        "—",
+        "—"
+      ],
+      "hasSampleBadge": false,
+      "hasComingNext": true
+    },
+    {
+      "state": "04-manual-error",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/ui-pass/04-manual-error-mobile.png",
+      "overflow": false,
+      "smallTargets": [],
+      "bannedFound": [],
+      "figures": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "—",
+        "—",
+        "—"
+      ],
+      "hasSampleBadge": false,
+      "hasComingNext": true
+    },
+    {
+      "state": "05-receipt",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/ui-pass/05-receipt-desktop.png",
+      "overflow": false,
+      "smallTargets": [],
+      "bannedFound": [],
+      "figures": [
+        "₹94,800",
+        "-₹5,200",
+        "",
+        "₹0",
+        "",
+        "",
+        "",
+        "₹5,200"
+      ],
+      "hasSampleBadge": false,
+      "hasComingNext": true
+    },
+    {
+      "state": "05-receipt",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/ui-pass/05-receipt-mobile.png",
+      "overflow": false,
+      "smallTargets": [],
+      "bannedFound": [],
+      "figures": [
+        "₹94,800",
+        "-₹5,200",
+        "",
+        "₹0",
+        "",
+        "",
+        "",
+        "₹5,200"
+      ],
+      "hasSampleBadge": false,
+      "hasComingNext": true
+    },
+    {
+      "state": "06-receipt-breakdown",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/ui-pass/06-receipt-breakdown-desktop.png",
+      "overflow": false,
+      "smallTargets": [],
+      "bannedFound": [],
+      "figures": [
+        "₹94,800",
+        "-₹5,200",
+        "",
+        "₹0",
+        "",
+        "",
+        "",
+        "₹5,200"
+      ],
+      "hasSampleBadge": false,
+      "hasComingNext": true
+    },
+    {
+      "state": "06-receipt-breakdown",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/ui-pass/06-receipt-breakdown-mobile.png",
+      "overflow": false,
+      "smallTargets": [],
+      "bannedFound": [],
+      "figures": [
+        "₹94,800",
+        "-₹5,200",
+        "",
+        "₹0",
+        "",
+        "",
+        "",
+        "₹5,200"
+      ],
+      "hasSampleBadge": false,
+      "hasComingNext": true
+    },
+    {
+      "state": "07-compare",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/ui-pass/07-compare-desktop.png",
+      "overflow": false,
+      "smallTargets": [],
+      "bannedFound": [],
+      "figures": [
+        "23.7%",
+        "27.4%",
+        "₹26.6",
+        "₹39.2",
+        "₹94,800",
+        "₹1,25,000",
+        "₹1,20,000",
+        "₹1,74,000"
+      ],
+      "hasSampleBadge": false,
+      "hasComingNext": false
+    },
+    {
+      "state": "07-compare",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/ui-pass/07-compare-mobile.png",
+      "overflow": false,
+      "smallTargets": [],
+      "bannedFound": [],
+      "figures": [
+        "23.7%",
+        "27.4%",
+        "₹26.6",
+        "₹39.2",
+        "₹94,800",
+        "₹1,25,000",
+        "₹1,20,000",
+        "₹1,74,000"
+      ],
+      "hasSampleBadge": false,
+      "hasComingNext": false
+    },
+    {
+      "state": "08-mobile-result-bar",
+      "viewport": "1440x900",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/ui-pass/08-mobile-result-bar-desktop-viewport.png",
+      "overflow": false,
+      "smallTargets": [],
+      "bannedFound": [],
+      "figures": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "23.7%",
+        "₹94,800",
+        "₹1,20,000"
+      ],
+      "hasSampleBadge": false,
+      "hasComingNext": true
+    },
+    {
+      "state": "08-mobile-result-bar",
+      "viewport": "390x844",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/ui-pass/08-mobile-result-bar-mobile-viewport.png",
+      "overflow": false,
+      "smallTargets": [],
+      "bannedFound": [],
+      "figures": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "23.7%",
+        "₹94,800",
+        "₹1,20,000"
+      ],
+      "hasSampleBadge": false,
+      "hasComingNext": true
+    }
+  ]
+}

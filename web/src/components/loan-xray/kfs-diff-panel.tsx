@@ -1,69 +1,72 @@
 "use client";
 
 import * as React from "react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ChevronDown, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { MoneyInput } from "./money-input";
 import { TenureInput } from "./tenure-input";
 import { KfsDiffSummary } from "./result-summary";
-import { calculateLoan } from "@/lib/math";
+import { calculateLoan, formatINR, formatTenure } from "@/lib/math";
+import { MOTION_TRANSITION } from "@/lib/motion";
+import { SAMPLE_LABEL, SAMPLE_OFFER, SAMPLE_OFFER_B } from "@/lib/sample-offer";
 
-interface OfferFields {
+interface OfferValues {
+  principal: number | null;
+  emi: number | null;
+  tenure: number | null;
+  deductions: number | null;
+  foreclosurePenalty: number | null;
+}
+
+function toInputs(offer: OfferValues) {
+  return {
+    principal: offer.principal ?? 0,
+    emi: offer.emi ?? 0,
+    tenure: offer.tenure ?? 0,
+    deductions: offer.deductions ?? 0,
+    foreclosurePenalty: offer.foreclosurePenalty ?? 0,
+  };
+}
+
+function sampleOffer(fixture: {
   principal: number;
   emi: number;
   tenure: number;
   deductions: number;
-  foreclosurePenalty: number;
+}): OfferValues {
+  return {
+    principal: fixture.principal,
+    emi: fixture.emi,
+    tenure: fixture.tenure,
+    deductions: fixture.deductions,
+    foreclosurePenalty: 0,
+  };
 }
-
-const EMPTY_OFFER: OfferFields = {
-  principal: 1_00_000,
-  emi: 5_000,
-  tenure: 24,
-  deductions: 0,
-  foreclosurePenalty: 0,
-};
 
 interface KfsDiffPanelProps {
   onClose: () => void;
 }
 
 export function KfsDiffPanel({ onClose }: KfsDiffPanelProps) {
-  const [left, setLeft] = React.useState<OfferFields>({ ...EMPTY_OFFER });
-  const [right, setRight] = React.useState<OfferFields>({
-    ...EMPTY_OFFER,
-    principal: 1_25_000,
-    emi: 5_800,
-    tenure: 30,
-  });
+  const [left, setLeft] = React.useState<OfferValues>(() => sampleOffer(SAMPLE_OFFER));
+  const [right, setRight] = React.useState<OfferValues>(() => sampleOffer(SAMPLE_OFFER_B));
   const [expanded, setExpanded] = React.useState({ left: false, right: false });
+  const [edited, setEdited] = React.useState({ left: false, right: false });
 
-  const leftResult = React.useMemo(() => calculateLoan(left), [left]);
-  const rightResult = React.useMemo(() => calculateLoan(right), [right]);
+  const leftResult = React.useMemo(() => calculateLoan(toInputs(left)), [left]);
+  const rightResult = React.useMemo(() => calculateLoan(toInputs(right)), [right]);
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 12 }}
-      transition={{ duration: 0.25 }}
-      className="space-y-6"
-    >
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="text-xl font-semibold tracking-tight text-ink">Compare two offers</h2>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={onClose}
-          aria-label="Close comparison"
-          className="touch-target"
-        >
-          <X className="size-5" />
-        </Button>
-      </div>
+    <div className="relative space-y-8">
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close comparison"
+        className="absolute top-0 right-0 z-10 inline-flex size-12 shrink-0 items-center justify-center rounded-full border border-hairline bg-surface text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
+      >
+        <X className="size-[18px]" aria-hidden="true" />
+      </button>
 
-      {/* Results lead; the input forms follow as subordinate editors. */}
       <KfsDiffSummary
         left={leftResult}
         right={rightResult}
@@ -71,109 +74,177 @@ export function KfsDiffPanel({ onClose }: KfsDiffPanelProps) {
         rightLabel="Offer B"
       />
 
-      <section aria-labelledby="diff-inputs-heading" className="border-t border-hairline pt-6">
-        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-          <h3 id="diff-inputs-heading" className="text-sm font-semibold text-ink">
-            Adjust offer values
-          </h3>
+      <section
+        aria-labelledby="diff-inputs-heading"
+        className="space-y-4 border-t border-hairline pt-7"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+          <div>
+            <h2 id="diff-inputs-heading" className="eyebrow">
+              Adjust the offers
+            </h2>
+            <p className="mt-1.5 text-[13px] text-muted-ink">
+              Changes update the comparison above.
+            </p>
+          </div>
+          <p className="max-w-[280px] text-[12px] leading-relaxed text-muted-ink">
+            Sample figures stay labelled until you edit that offer.
+          </p>
         </div>
-        <div className="grid gap-6 sm:grid-cols-2 sm:gap-8">
-          <OfferFields
+
+        <div className="grid gap-4">
+          <OfferEditor
             id="offer-a"
             label="Offer A"
             offer={left}
-            onChange={setLeft}
+            onChange={(next) => {
+              setLeft(next);
+              setEdited((current) => ({ ...current, left: true }));
+            }}
             open={expanded.left}
             onToggle={() => setExpanded((current) => ({ ...current, left: !current.left }))}
+            sample={!edited.left}
           />
-          <OfferFields
+          <OfferEditor
             id="offer-b"
             label="Offer B"
             offer={right}
-            onChange={setRight}
+            onChange={(next) => {
+              setRight(next);
+              setEdited((current) => ({ ...current, right: true }));
+            }}
             open={expanded.right}
             onToggle={() => setExpanded((current) => ({ ...current, right: !current.right }))}
+            sample={!edited.right}
           />
         </div>
       </section>
-    </motion.div>
+    </div>
   );
 }
 
-function OfferFields({
+function OfferEditor({
   id,
   label,
   offer,
   onChange,
   open,
   onToggle,
+  sample,
 }: {
   id: string;
   label: string;
-  offer: OfferFields;
-  onChange: (offer: OfferFields) => void;
+  offer: OfferValues;
+  onChange: (offer: OfferValues) => void;
   open: boolean;
   onToggle: () => void;
+  sample: boolean;
 }) {
-  const update = <K extends keyof OfferFields>(key: K, value: OfferFields[K]) => {
+  const reduceMotion = useReducedMotion();
+  const transition = reduceMotion ? { duration: 0 } : MOTION_TRANSITION;
+
+  const update = <K extends keyof OfferValues>(key: K, value: OfferValues[K]) => {
     onChange({ ...offer, [key]: value });
   };
 
+  const summary =
+    offer.principal !== null && offer.emi !== null && offer.tenure !== null
+      ? `${formatINR(offer.principal)} · ${formatINR(offer.emi)}/mo · ${formatTenure(offer.tenure)}`
+      : "Enter the offer figures";
+
   return (
-    <section aria-label={label}>
-      <Button
+    <section className="surface-card overflow-hidden">
+      <button
         id={`${id}-trigger`}
         type="button"
-        variant="ghost"
         aria-expanded={open}
         aria-controls={`${id}-panel`}
         onClick={onToggle}
-        className="touch-target flex w-full items-center justify-between gap-3 rounded-input px-3 text-left"
+        className="flex min-h-[76px] w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-sandbox focus-visible:outline-none sm:px-6"
       >
-        <span className="text-sm font-semibold text-ink">{label}</span>
-        <ChevronDown
-          className={`size-4 shrink-0 text-muted-ink transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
-          aria-hidden="true"
-        />
-      </Button>
-      <div
-        id={`${id}-panel`}
-        role="region"
-        aria-labelledby={`${id}-trigger`}
-        hidden={!open}
-        className="space-y-4 border-b border-hairline pb-4 pt-4"
-      >
-        <MoneyInput
-          label="Loan Amount"
-          value={offer.principal}
-          onChange={(v) => update("principal", v)}
-          placeholder="₹1,00,000"
-        />
-        <MoneyInput
-          label="Monthly EMI"
-          value={offer.emi}
-          onChange={(v) => update("emi", v)}
-          placeholder="₹5,000"
-        />
-        <TenureInput
-          label="Tenure in Months"
-          value={offer.tenure}
-          onChange={(v) => update("tenure", v)}
-          placeholder="24"
-        />
-        <MoneyInput
-          label="Upfront Deductions"
-          value={offer.deductions}
-          onChange={(v) => update("deductions", v)}
-          placeholder="₹0"
-        />
-        <MoneyInput
-          label="Foreclosure Penalty"
-          value={offer.foreclosurePenalty}
-          onChange={(v) => update("foreclosurePenalty", v)}
-          placeholder="₹0"
-        />
-      </div>
+        <span className="min-w-0">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-serif text-[26px] leading-none text-ink">{label}</span>
+            {sample && (
+              <span className="rounded-pill border border-hairline bg-surface px-2 py-0.5 text-[10.5px] font-medium tracking-[0.08em] text-muted-ink uppercase">
+                {SAMPLE_LABEL}
+              </span>
+            )}
+          </span>
+          <span className="tabular-figures mt-1.5 block truncate text-[11px] text-muted-ink">
+            {summary}
+          </span>
+        </span>
+        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-hairline bg-surface text-muted-ink">
+          <ChevronDown
+            className={`size-4 transition-transform motion-standard ${open ? "rotate-180" : ""}`}
+            aria-hidden="true"
+          />
+        </span>
+      </button>
+
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            id={`${id}-panel`}
+            role="region"
+            aria-labelledby={`${id}-trigger`}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={transition}
+            className="overflow-hidden"
+          >
+            <div className="border-t border-divider p-5 sm:p-6">
+              <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+                <MoneyInput
+                  id={`${id}-principal`}
+                  label="Loan amount"
+                  value={offer.principal}
+                  onChange={(value) => update("principal", value)}
+                  placeholder="1,00,000"
+                />
+                <MoneyInput
+                  id={`${id}-emi`}
+                  label="Monthly EMI"
+                  value={offer.emi}
+                  onChange={(value) => update("emi", value)}
+                  placeholder="5,000"
+                />
+                <TenureInput
+                  id={`${id}-tenure`}
+                  label="Tenure"
+                  value={offer.tenure}
+                  onChange={(value) => update("tenure", value)}
+                  placeholder="24"
+                />
+                <MoneyInput
+                  id={`${id}-deductions`}
+                  label="Upfront deductions"
+                  value={offer.deductions}
+                  onChange={(value) => update("deductions", value)}
+                  placeholder="0"
+                  optional
+                  allowZero
+                  showWords={false}
+                  helper="Processing fee, GST, insurance or stamp duty."
+                />
+                <MoneyInput
+                  id={`${id}-foreclosure`}
+                  label="Foreclosure penalty"
+                  value={offer.foreclosurePenalty}
+                  onChange={(value) => update("foreclosurePenalty", value)}
+                  placeholder="0"
+                  optional
+                  allowZero
+                  showWords={false}
+                  helper="Optional"
+                />
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

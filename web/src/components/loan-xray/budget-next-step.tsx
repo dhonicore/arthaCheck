@@ -1,0 +1,37 @@
+import { formatINR } from "@/lib/math";
+import { budgetRouteHref } from "@/lib/routes";
+
+interface BudgetNextStepProps {
+  emi: number | null;
+}
+
+export function BudgetNextStep({ emi }: BudgetNextStepProps) {
+  const href = emi !== null ? budgetRouteHref(emi) : null;
+  const label =
+    emi !== null
+      ? `Check if my monthly budget can handle ${formatINR(emi)}/mo`
+      : "Check if my monthly budget can handle this EMI";
+
+  if (href) {
+    return (
+      <a
+        href={href}
+        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-[12px] border border-hairline bg-surface px-4 py-3 text-[13px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
+      >
+        <span>{label} →</span>
+      </a>
+    );
+  }
+
+  return (
+    <div
+      aria-disabled="true"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-hairline pt-4"
+    >
+      <p className="text-[13px] font-medium leading-snug text-ink">{label}</p>
+      <span className="shrink-0 rounded-pill border border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-muted-ink">
+        Coming next
+      </span>
+    </div>
+  );
+}
