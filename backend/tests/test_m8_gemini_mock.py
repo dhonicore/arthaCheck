@@ -13,7 +13,7 @@ import pytest
 
 from app.schemas.ingestion import AuditRequest
 from app.services.audit import run_audit
-from app.services.gemini import GeminiClient, GeminiUnavailable
+from app.services.gemini import GeminiClient, GeminiUnavailable, _gemini_schema
 
 GOOD_OUTPUT = {
     "fields": {
@@ -94,6 +94,30 @@ def test_malformed_ai_output_is_rejected() -> None:
     with pytest.raises(GeminiUnavailable) as failure:
         client.generate_audit("Sanctioned amount: Rs.1,00,000")
     assert failure.value.reason == "invalid_output"
+
+
+def test_falls_back_when_preferred_model_is_overloaded() -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if "gemini-3.5-flash:" in request.url.path:
+            return httpx.Response(503, json={"error": {"message": "high demand"}})
+        return gemini_response(GOOD_OUTPUT)
+
+    client = GeminiClient("test-key", transport=httpx.MockTransport(handler))
+    result = client.generate_audit("Sanctioned amount: Rs.1,00,000")
+    assert result.fields
+    assert client.used_model == "gemini-3.5-flash-lite"
+    assert len(calls) == 2
+
+
+def test_gemini_schema_drops_json_schema_only_keys() -> None:
+    cleaned = _gemini_schema(
+        {"type": "object", "additionalProperties": False, "properties": {"x": {"type": "integer", "nullable": True}}}
+    )
+    assert "additionalProperties" not in cleaned
+    assert cleaned["properties"]["x"]["nullable"] is True
 
 
 def test_missing_credentials_api_failure_and_timeout_are_explicit() -> None:

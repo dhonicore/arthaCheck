@@ -27,7 +27,7 @@ This document audits every acceptance criterion in `BUILD_PLAN_V2.md` against th
 | M3.4 confidence gate | **PASS** | Amber field outlines and `Tap to verify`; math gated until confirmation. |
 | M3.5 collapse + spring figures | **PASS** | `AnimatePresence`, `AnimatedFigure`, reduced-motion guard. |
 | M3.6 evidence | **PASS** | `web/artifacts/m3`. |
-| M4.1 four flag families + LLM semantic analysis | **PARTIAL** | Deterministic four-family matcher and hardcoded checks pass; Gemini semantic audit implemented and mocked (`test_m8_gemini_mock.py`). Live API unverified — no `GEMINI_API_KEY`; `verify_gemini_live.py = SKIPPED`. |
+| M4.1 four flag families + LLM semantic analysis | **PASS** | Deterministic four-family matcher and hardcoded checks pass; Gemini structured-output semantic audit verified live with a synthetic KFS (`docs/GEMINI_LIVE_FIX.md`, `verify_gemini_live.py = PASS` with `gemini-3.5-flash`). Model/schema fix documented; no key value recorded. |
 | M4.2 three hardcoded RBI checks | **PASS** | `backend/app/services/regulatory.py`: quote validity, cooling-off disclosure, unstated charges; verified citations and tests. |
 | M4.3 `See in PDF` citations incl. scans | **PASS** | PDF.js canvas + precise PyMuPDF boxes; scanned images use local OCR word boxes with normalized overlay (M9 pass3 `06-scan-citation`). |
 | M4.4 3-step checklist | **PASS** | Exact strings at 400/800/1200ms in `scan-offer-tab.tsx`. |
@@ -53,7 +53,7 @@ This document audits every acceptance criterion in `BUILD_PLAN_V2.md` against th
 | M7.4 strict Pydantic + confidence | **PASS** | `high`/`verify`, `math_ready`, `gated_fields`, computed signatures; schema endpoint. |
 | M7.5 pytest boundaries | **PASS** | 54 backend tests incl. Hypothesis properties and boundary/convergence cases. |
 | M8.1 in-browser PII scrub | **PASS** | Regex text scrub + OCR word/canvas redaction; 0 raw PII in network bodies across M8/M9 captures. |
-| M8.2 Tier 1 / Tier 2 ingestion | **PARTIAL** | PyMuPDF/pdfplumber coordinates tested; Gemini structured output implemented and mocked; live scan-to-JSON unverified without key. |
+| M8.2 Tier 1 / Tier 2 ingestion | **PASS** | PyMuPDF/pdfplumber coordinates tested; Gemini structured JSON output verified live with a synthetic document after the model/schema fix (`docs/GEMINI_LIVE_FIX.md`). |
 | M8.3 flags + deterministic checks | **PASS** | Quote, rupee impact, confidence and citation on every flag; checks run alongside semantic path. |
 | M8.4 verify gate | **PASS** | Amber card blocks math until one-tap confirmation; confirmed endpoint recomputes through Python. |
 | M8.5 merged response + auto-delete | **PASS** | Single `AuditResponse` used by both screens; memory-only uploads; no raw bytes persisted. |
@@ -64,7 +64,7 @@ This document audits every acceptance criterion in `BUILD_PLAN_V2.md` against th
 | M9.5 edge-case layout | **PASS** | Empty, error, loading, long quote and stress states all hold at 1440px/390px; 0 overflow, 0 small targets. |
 | M9.6 every AC checked with evidence | **PARTIAL** | All ACs audited above; external-dependency ACs remain PARTIAL, so release clearance is not claimed. |
 
-**Totals:** PASS 49 · PARTIAL 6 · FAIL 0. No missing external dependency is marked PASS.
+**Totals:** PASS 51 · PARTIAL 4 · FAIL 0. No missing external dependency is marked PASS. Gemini is no longer a missing dependency; the remaining partials are scheme-quote, TTS, Supabase and release-clearance constraints.
 
 ## 2. End-to-end flow audit
 
@@ -94,6 +94,6 @@ This document audits every acceptance criterion in `BUILD_PLAN_V2.md` against th
 
 ## 4. Blockers and demonstration readiness
 
-**Unresolved blockers:** live Gemini semantic audit (M4.1/M8.2), live Supabase storage (M9.1), hosted vernacular TTS (M6.5). These are environment credentials, not code defects; none is faked.
+**Unresolved blockers:** live Supabase storage (M9.1), hosted vernacular TTS (M6.5), and release clearance (M9.6). The earlier Gemini blocker is resolved: live structured output and semantic extraction passed with an available model (`docs/GEMINI_LIVE_FIX.md`). Remaining items are environment credentials, not code defects; none is faked.
 
-**Ready for faculty demonstration?** **Yes, with explicit caveats.** Every local flow, deterministic calculation, privacy step, visual state and failure mode has been verified at desktop and mobile sizes. The presenter must state that semantic AI, hosted TTS and database persistence are unverified in this environment, and must use the fictional fixtures in `docs/FACULTY_DEMO.md`. This is not a release-ready deployment.
+**Ready for faculty demonstration?** **Yes, with explicit caveats.** Every local flow, deterministic calculation, privacy step, visual state and failure mode has been verified at desktop and mobile sizes; Gemini structured output is now live-verified. The presenter must state that hosted TTS and database persistence are unverified in this environment, and must use the fictional fixtures in `docs/FACULTY_DEMO.md`. This is not a release-ready deployment.

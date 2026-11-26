@@ -20,6 +20,8 @@ SAMPLE = (
     "Fictional KFS. Sanctioned amount: Rs.1,00,000. Monthly EMI: Rs.5,000. "
     "Tenure: 24 months. Processing fee: Rs.5,200. "
     "Insurance: Optional credit-life insurance of Rs.4,800 is added to the loan amount. "
+    "Penal interest of 2% will be added to the rate on an overdue EMI. "
+    "This loan cannot be cancelled during the cooling-off period. "
     "Validity: 2 working days. PAN: ABCDE1234F"
 )
 
@@ -43,12 +45,18 @@ def main() -> None:
     try:
         output = client.generate_audit(sanitized.text)
     except GeminiUnavailable as failure:
-        print(json.dumps({"status": "FAIL", "reason": failure.reason}))
+        report = {"status": "FAIL", "reason": failure.reason}
+        # Detail is sanitised inside GeminiClient (the key is replaced).
+        if failure.detail:
+            report["detail"] = failure.detail
+        if failure.status_code is not None:
+            report["http_status"] = failure.status_code
+        print(json.dumps(report))
         raise SystemExit(1)
 
     result = {
         "status": "PASS",
-        "model": settings.gemini_model,
+        "model": client.used_model or settings.gemini_model,
         "fields_returned": sorted(output.fields),
         "semantic_flags": len(output.flags),
         "pii_sent": "ABCDE1234F" in sanitized.text,

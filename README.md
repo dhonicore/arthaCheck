@@ -79,7 +79,7 @@ No document bytes, raw KFS text or personal identifiers are stored. Gemini recei
 
 ## Limitations
 
-- Live Gemini semantic verification requires an API key; without it AC-M4.1 and AC-M8.2 remain **PARTIAL** (mocked contract tests pass; no result is simulated).
+- Gemini structured output is live-verified with `GEMINI_MODEL=gemini-3.5-flash` (`docs/GEMINI_LIVE_FIX.md`). Without a key the app still reports `semantic_unavailable`; no result is simulated. `gemini-2.5-flash` can return HTTP 404 for newer keys.
 - Hosted Hindi/Kannada/Tamil TTS requires a provider endpoint; device voice is the labelled fallback.
 - Supabase is optional; no live database verification has been performed without credentials.
 - This is decision support, not financial, legal or credit advice. It never claims eligibility or approval.

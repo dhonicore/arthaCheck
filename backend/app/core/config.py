@@ -23,7 +23,9 @@ class Settings(BaseSettings):
 
     # M8 — Gemini is server-side only. No key is ever sent to the browser.
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-2.5-flash"
+    # gemini-2.5-flash is retired for some API keys (HTTP 404). Use an
+    # available structured-output-capable model; override in .env if needed.
+    gemini_model: str = "gemini-3.5-flash"
     gemini_timeout_seconds: float = 12.0
     max_upload_bytes: int = 10 * 1024 * 1024
     snapshot_ttl_minutes: int = 60

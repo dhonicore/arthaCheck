@@ -65,7 +65,7 @@ Added the Supabase schema/service layer, dotted-underline jargon tooltips using 
 
 ## Blockers
 
-1. No `GEMINI_API_KEY`: live semantic audit unverified (M4.1 / M8.2 remain PARTIAL).
+1. ~~No `GEMINI_API_KEY`: live semantic audit unverified (M4.1 / M8.2 remain PARTIAL).~~ **Resolved after M9 commit:** a key was configured, model/schema errors were diagnosed and fixed, and live verification passed (`docs/GEMINI_LIVE_FIX.md`). M4.1 / M8.2 are now PASS.
 2. No Supabase credentials: M9.1 remains PARTIAL.
 3. No hosted TTS endpoint: M6.5 remains PARTIAL (device voice + transcript are honest fallbacks).
 4. M9 is intentionally **not committed**; no merge to `main` and no push.

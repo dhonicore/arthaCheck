@@ -7,7 +7,7 @@ No secret is committed. Copy the examples locally and fill values only in ignore
 | Variable | Default | Purpose | Missing behaviour |
 | :--- | :--- | :--- | :--- |
 | `GEMINI_API_KEY` | unset | Gemini 2.5 Flash structured-output extraction and semantic RBI audit | `ai_status: semantic_unavailable`; deterministic checks still run; **no simulated AI result**. `scripts/verify_gemini_live.py` reports `SKIPPED`. |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Model id for structured outputs | n/a |
+| `GEMINI_MODEL` | `gemini-3.5-flash` | Preferred model; client retries 404/503/timeouts with `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview` | Missing/unavailable models are reported, never simulated |
 | `GEMINI_TIMEOUT_SECONDS` | `12` | Request timeout | Timeout is reported as `semantic_failed`, never retried with fake data |
 | `SUPABASE_URL`, `SUPABASE_KEY` | unset | Optional anonymized benchmarks / scheme rules / expiring snapshots | `/api/data/status` reports `supabase_configured: false`; writes return HTTP 503 |
 | `CORS_ORIGINS` | `http://localhost:3000`, `http://localhost:5173` | Allowed browser origins | n/a |

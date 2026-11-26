@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
 
+from app.core.config import get_settings
 from app.main import create_app
 
-client = TestClient(create_app())
+@pytest.fixture
+def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    # Keep contract tests deterministic: never use a locally configured key.
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    get_settings.cache_clear()
+    return TestClient(create_app())
+
 TEXT = (
     "Sanctioned amount: Rs.1,00,000. Monthly EMI: Rs.5,000. Tenure: 24 months. "
     "Processing fee: Rs.5,200. Insurance: Optional credit-life insurance of Rs.4,800. "
@@ -14,7 +22,7 @@ TEXT = (
 )
 
 
-def test_audit_endpoint_returns_one_merged_response_without_ai_key() -> None:
+def test_audit_endpoint_returns_one_merged_response_without_ai_key(client: TestClient) -> None:
     response = client.post(
         "/api/audit",
         json={
@@ -36,7 +44,7 @@ def test_audit_endpoint_returns_one_merged_response_without_ai_key() -> None:
     assert all(flag["clause_quote"] and flag["rupee_impact_label"] for flag in body["flags"])
 
 
-def test_confirmation_releases_python_computed_finance() -> None:
+def test_confirmation_releases_python_computed_finance(client: TestClient) -> None:
     audit = client.post(
         "/api/audit",
         json={"source_label": "Pasted offer", "source_type": "pasted_text", "text": TEXT},
@@ -71,7 +79,7 @@ def test_confirmation_releases_python_computed_finance() -> None:
     assert body["finance"]["survival"]["new_emi"] == 5_000
 
 
-def test_invalid_payloads_and_bad_base64_are_rejected_calmly() -> None:
+def test_invalid_payloads_and_bad_base64_are_rejected_calmly(client: TestClient) -> None:
     assert client.post("/api/audit", json={"source_label": "x"}).status_code == 422
     assert client.post(
         "/api/audit",
@@ -96,7 +104,7 @@ def test_invalid_payloads_and_bad_base64_are_rejected_calmly() -> None:
     ).status_code == 400
 
 
-def test_health_and_finance_routes_still_work_after_m8() -> None:
+def test_health_and_finance_routes_still_work_after_m8(client: TestClient) -> None:
     assert client.get("/api/health").json()["status"] == "ok"
     response = client.post(
         "/api/finance/compute",

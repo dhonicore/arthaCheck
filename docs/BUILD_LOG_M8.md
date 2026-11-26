@@ -78,3 +78,7 @@ M8 adds hybrid document ingestion, field extraction with confidence/provenance, 
 1. **Live Gemini verification (M4.1 / M8.2):** set `GEMINI_API_KEY` in `backend/.env` and re-run `scripts/verify_gemini_live.py`. All mocked contract tests already pass; no simulated result is shown until then.
 2. **Hosted TTS (M6.5):** unchanged from M6 — no provider credentials; device-voice fallback remains labelled honestly.
 3. M8 was committed only after the verification above; M9 had not been started at that commit.
+
+## Live Gemini follow-up (after M9 commit)
+
+`docs/GEMINI_LIVE_FIX.md` records the later live diagnosis: the key was valid (models list HTTP 200) but `gemini-2.5-flash` returned HTTP 404 for this key and `additionalProperties` in `responseSchema` returned HTTP 400. The model default was changed to `gemini-3.5-flash` and the schema is cleaned recursively. `verify_gemini_live.py` now returns `PASS` against the real API with a synthetic document. AC-M4.1 and AC-M8.2 are upgraded to PASS in `docs/FINAL_AUDIT.md`; no key value is stored.
