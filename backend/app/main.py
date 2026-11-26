@@ -3,10 +3,12 @@ from __future__ import annotations
 import base64
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
+from app.core.rate_limit import RateLimiter, make_guard
 from app.schemas.finance import FinanceComputeRequest, FinanceComputeResponse, ExtractionResponse
 from app.schemas.data import BenchmarkInput, SnapshotInput
 from app.schemas.health import HealthResponse
@@ -33,6 +35,33 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    limiter = RateLimiter()
+    audit_guard = make_guard(
+        limiter, "audit", settings.audit_rate_limit_per_minute, settings.trust_proxy_headers
+    )
+    data_write_guard = make_guard(
+        limiter, "data_write", settings.data_write_rate_limit_per_minute, settings.trust_proxy_headers
+    )
+
+    @app.middleware("http")
+    async def bound_request_size(request: Request, call_next):
+        """Reject oversized bodies before FastAPI buffers them."""
+        if request.method in {"POST", "PUT", "PATCH"}:
+            raw_length = request.headers.get("content-length")
+            if raw_length:
+                try:
+                    length = int(raw_length)
+                except ValueError:
+                    return JSONResponse(status_code=400, content={"detail": "Invalid Content-Length header."})
+                if length > settings.max_request_body_bytes:
+                    return JSONResponse(status_code=413, content={"detail": "The request is too large."})
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        return response
+
     gemini = GeminiClient(
         api_key=settings.gemini_api_key,
         model=settings.gemini_model,
@@ -58,7 +87,12 @@ def create_app() -> FastAPI:
         """Publish the strict schema with high/verify confidence flags for M8."""
         return ExtractionResponse.model_json_schema(mode="serialization")
 
-    @app.post(f"{settings.api_prefix}/audit", response_model=AuditResponse, tags=["audit"])
+    @app.post(
+        f"{settings.api_prefix}/audit",
+        response_model=AuditResponse,
+        tags=["audit"],
+        dependencies=[Depends(audit_guard)],
+    )
     def audit(payload: AuditRequest) -> AuditResponse:
         """One merged audit JSON response for Screens 1 and 2."""
         pdf_bytes: bytes | None = None
@@ -88,14 +122,22 @@ def create_app() -> FastAPI:
     def data_schemes() -> list[dict]:
         return [rule.model_dump(mode="json") for rule in data_store.scheme_rules()]
 
-    @app.post(f"{settings.api_prefix}/data/benchmarks", tags=["data"])
+    @app.post(
+        f"{settings.api_prefix}/data/benchmarks",
+        tags=["data"],
+        dependencies=[Depends(data_write_guard)],
+    )
     def add_benchmark(payload: BenchmarkInput) -> dict:
         try:
             return data_store.insert_benchmark(payload).model_dump(mode="json")
         except DataStoreUnavailable as failure:
             raise HTTPException(status_code=503, detail=str(failure)) from failure
 
-    @app.post(f"{settings.api_prefix}/data/snapshots", tags=["data"])
+    @app.post(
+        f"{settings.api_prefix}/data/snapshots",
+        tags=["data"],
+        dependencies=[Depends(data_write_guard)],
+    )
     def add_snapshot(payload: SnapshotInput) -> dict:
         try:
             return data_store.create_snapshot(payload).model_dump(mode="json")
@@ -103,14 +145,23 @@ def create_app() -> FastAPI:
             status = 503 if isinstance(failure, DataStoreUnavailable) else 400
             raise HTTPException(status_code=status, detail=str(failure)) from failure
 
-    @app.delete(f"{settings.api_prefix}/data/snapshots/expired", tags=["data"])
+    @app.delete(
+        f"{settings.api_prefix}/data/snapshots/expired",
+        tags=["data"],
+        dependencies=[Depends(data_write_guard)],
+    )
     def remove_expired_snapshots() -> dict:
         try:
             return {"removed": data_store.delete_expired_snapshots()}
         except DataStoreUnavailable as failure:
             raise HTTPException(status_code=503, detail=str(failure)) from failure
 
-    @app.post(f"{settings.api_prefix}/audit/confirm", response_model=AuditResponse, tags=["audit"])
+    @app.post(
+        f"{settings.api_prefix}/audit/confirm",
+        response_model=AuditResponse,
+        tags=["audit"],
+        dependencies=[Depends(audit_guard)],
+    )
     def confirm_audit(payload: ConfirmRequest) -> AuditResponse:
         """One-tap confirmation releases math; figures come from Python services."""
         finance = finance_from_fields(payload.fields, payload.survival, payload.scheme)

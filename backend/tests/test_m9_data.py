@@ -32,7 +32,10 @@ def test_four_hardcoded_scheme_rules_are_sourced() -> None:
     assert all(rule["source_checked_on"] == "2026-11-25" for rule in rules)
 
 
-def test_unconfigured_writes_fail_honestly() -> None:
+def test_unconfigured_writes_fail_honestly(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A developer may have Supabase credentials in .env; this test must still
+    # exercise the unconfigured path without touching the live project.
+    monkeypatch.setattr(data_store, "supabase_configured", lambda: False)
     benchmark = BenchmarkInput(
         principal_bucket="1l_5l", emi_bucket="5k_10k", tenure_bucket="12_24",
         apr_band="18_25", foir_band="safe", surplus_band="positive",
