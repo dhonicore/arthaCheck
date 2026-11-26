@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     gemini_timeout_seconds: float = 12.0
     max_upload_bytes: int = 10 * 1024 * 1024
+    snapshot_ttl_minutes: int = 60
 
     @property
     def gemini_configured(self) -> bool:

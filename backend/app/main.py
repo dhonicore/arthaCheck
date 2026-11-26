@@ -8,9 +8,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.schemas.finance import FinanceComputeRequest, FinanceComputeResponse, ExtractionResponse
+from app.schemas.data import BenchmarkInput, SnapshotInput
 from app.schemas.health import HealthResponse
 from app.schemas.ingestion import AuditRequest, AuditResponse, ConfirmRequest
 from app.services.audit import finance_from_fields, run_audit
+from app.services import data_store
+from app.services.data_store import DataStoreUnavailable
 from app.services.finance_service import compute_finance
 from app.services.gemini import GeminiClient
 
@@ -76,6 +79,36 @@ def create_app() -> FastAPI:
                 raise HTTPException(status_code=413, detail="The image exceeds the 10 MB limit.")
 
         return run_audit(payload, client=gemini, pdf_bytes=pdf_bytes).response
+
+    @app.get(f"{settings.api_prefix}/data/status", tags=["data"])
+    def data_status() -> dict:
+        return data_store.data_status().model_dump(mode="json")
+
+    @app.get(f"{settings.api_prefix}/data/schemes", tags=["data"])
+    def data_schemes() -> list[dict]:
+        return [rule.model_dump(mode="json") for rule in data_store.scheme_rules()]
+
+    @app.post(f"{settings.api_prefix}/data/benchmarks", tags=["data"])
+    def add_benchmark(payload: BenchmarkInput) -> dict:
+        try:
+            return data_store.insert_benchmark(payload).model_dump(mode="json")
+        except DataStoreUnavailable as failure:
+            raise HTTPException(status_code=503, detail=str(failure)) from failure
+
+    @app.post(f"{settings.api_prefix}/data/snapshots", tags=["data"])
+    def add_snapshot(payload: SnapshotInput) -> dict:
+        try:
+            return data_store.create_snapshot(payload).model_dump(mode="json")
+        except (DataStoreUnavailable, ValueError) as failure:
+            status = 503 if isinstance(failure, DataStoreUnavailable) else 400
+            raise HTTPException(status_code=status, detail=str(failure)) from failure
+
+    @app.delete(f"{settings.api_prefix}/data/snapshots/expired", tags=["data"])
+    def remove_expired_snapshots() -> dict:
+        try:
+            return {"removed": data_store.delete_expired_snapshots()}
+        except DataStoreUnavailable as failure:
+            raise HTTPException(status_code=503, detail=str(failure)) from failure
 
     @app.post(f"{settings.api_prefix}/audit/confirm", response_model=AuditResponse, tags=["audit"])
     def confirm_audit(payload: ConfirmRequest) -> AuditResponse:

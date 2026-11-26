@@ -3,6 +3,8 @@
 import * as React from "react";
 import { buildShareData } from "@/lib/actions";
 import { calculateLoan } from "@/lib/math";
+import { toLoanResult } from "@/lib/m8-adapters";
+import type { BackendLoanResult } from "@/lib/m8-types";
 import type { AuditFinding } from "@/lib/routes";
 import type { SurvivalResult } from "@/lib/survival";
 import { FamilyVerdictCard } from "./family-verdict-card";
@@ -23,11 +25,14 @@ export interface ActionLoanContext {
 export function ContextualActions({
   context,
   result,
+  loanResult,
 }: {
   context: ActionLoanContext;
   result: SurvivalResult;
+  loanResult: BackendLoanResult | null;
 }) {
   const loan = React.useMemo(() => {
+    if (loanResult) return toLoanResult(loanResult);
     if (
       context.principal === null ||
       context.tenure === null ||
@@ -44,7 +49,7 @@ export function ContextualActions({
       tenure: context.tenure,
       deductions: context.deductions,
     });
-  }, [context.principal, context.tenure, context.deductions, context.emi]);
+  }, [loanResult, context.principal, context.tenure, context.deductions, context.emi]);
 
   const shareData = React.useMemo(
     () =>

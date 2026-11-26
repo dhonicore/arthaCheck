@@ -7,6 +7,7 @@ import { ScanOfferTab } from "./scan-offer-tab";
 import { ManualForm, EMPTY_MANUAL_VALUES, SAMPLE_MANUAL_VALUES, type ManualValues } from "./manual-form";
 import { KfsDiffPanel } from "./kfs-diff-panel";
 import { SegmentedTabs, SegmentedPanel } from "./segmented-tabs";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Logomark } from "./logomark";
 import { AprPanel } from "./apr-panel";
 import { MobileResultBar, useOutOfView } from "./mobile-result-bar";
@@ -45,6 +46,7 @@ export function LoanXRayScreen() {
   const [scrubbedOnce, setScrubbedOnce] = React.useState(false);
   const [auditResponse, setAuditResponse] = React.useState<AuditResponse | null>(null);
   const [auditError, setAuditError] = React.useState<string | null>(null);
+  const [auditing, setAuditing] = React.useState(false);
   const [remoteLoan, setRemoteLoan] = React.useState<ReturnType<typeof toLoanResult> | null>(null);
   const [financeSource, setFinanceSource] = React.useState<"backend" | "fallback" | "unavailable">("fallback");
   const [auditFile, setAuditFile] = React.useState<File | null>(null);
@@ -189,6 +191,7 @@ export function LoanXRayScreen() {
       setSampleLoaded(true);
     }
     setAuditError(null);
+    setAuditing(true);
     setAuditFile(file);
     setAuditEmi(emi);
     setAuditPrincipal(principal);
@@ -227,6 +230,8 @@ export function LoanXRayScreen() {
           : "The audit service could not be reached. No result was simulated.",
       );
       setView("entry");
+    } finally {
+      setAuditing(false);
     }
   };
 
@@ -280,6 +285,20 @@ export function LoanXRayScreen() {
                 ? "Local calculation — backend unavailable (golden-vector parity verified)."
                 : "Calculation unavailable — the backend could not be reached."}
           </p>
+          {auditing && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mb-4 rounded-[16px] border border-hairline bg-surface p-5"
+            >
+              <p className="text-[13px] font-medium text-ink">Auditing the sanitized copy…</p>
+              <div className="mt-3 space-y-2">
+                <Skeleton className="h-3 w-2/3" />
+                <Skeleton className="h-3 w-1/2" />
+                <Skeleton className="h-3 w-3/4" />
+              </div>
+            </div>
+          )}
           {auditError && (
             <div
               role="alert"

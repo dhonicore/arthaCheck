@@ -9,7 +9,7 @@ import { formatINR } from "@/lib/math";
 import { computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
 import { loadAuditSession } from "@/lib/audit-session";
 import { toSurvivalResult } from "@/lib/m8-adapters";
-import type { AuditResponse } from "@/lib/m8-types";
+import type { AuditResponse, BackendLoanResult } from "@/lib/m8-types";
 import { editLoanHref, type AuditFinding } from "@/lib/routes";
 import {
   calculateSurvival,
@@ -58,6 +58,9 @@ export function PocketRealityScreen({
   const [hapticCount, setHapticCount] = React.useState(0);
   const initialAudit = React.useState(() => loadAuditSession())[0];
   const [sessionAudit] = React.useState<AuditResponse | null>(initialAudit);
+  const [remoteLoan, setRemoteLoan] = React.useState<BackendLoanResult | null>(
+    () => initialAudit?.finance?.loan ?? null,
+  );
   const [remoteSurvival, setRemoteSurvival] = React.useState<ReturnType<typeof toSurvivalResult> | null>(
     () => (initialAudit?.finance ? toSurvivalResult(initialAudit.finance.survival) : null),
   );
@@ -120,6 +123,7 @@ export function PocketRealityScreen({
         .then((finance) => {
           if (!active) return;
           setRemoteSurvival(toSurvivalResult(finance.survival));
+          setRemoteLoan(finance.loan);
           setFinanceSource("backend");
         })
         .catch(() => {
@@ -362,6 +366,7 @@ export function PocketRealityScreen({
             findings: initialContext.findings ?? [],
           }}
           result={result}
+          loanResult={remoteLoan}
         />
       </main>
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatedFigure } from "@/components/loan-xray/spring-figure";
+import { JargonTooltip } from "@/components/ui/jargon-tooltip";
 import { formatINR } from "@/lib/math";
 import { formatFoirPercent, type SurvivalResult } from "@/lib/survival";
 
@@ -31,7 +32,11 @@ export function FoirMeterCard({ result, instant = false }: FoirMeterCardProps) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p id="foir-meter-heading" className="eyebrow">
-            FOIR Debt-Load Meter
+            <JargonTooltip
+              term="FOIR"
+              explanation={`Your ${formatINR(result.existingEmis)} existing EMI plus ${formatINR(result.newEmi)} new EMI is ${result.incomeMissing ? "undefined" : `${result.foir.toFixed(1)}%`} of your ${result.incomeMissing ? "—" : formatINR(result.effectiveSalary)} take-home pay.`}
+            />{" "}
+            Debt-Load Meter
           </p>
           <p className="mt-1 text-[13px] text-muted-ink">
             Fixed Obligation to Income Ratio — total EMIs as a share of net monthly salary.

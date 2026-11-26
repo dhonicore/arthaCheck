@@ -2,6 +2,7 @@
 
 import { ArrowLeft, ArrowRight, Check, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { JargonTooltip } from "@/components/ui/jargon-tooltip";
 import { RbiFlagCard } from "./rbi-flag-card";
 import { RBI_CITATIONS } from "@/lib/rbi-citations";
 import { formatINR } from "@/lib/math";
@@ -67,6 +68,20 @@ export function RbiAuditPanel({
               ? "Semantic clause review failed. Only deterministic checks are shown — nothing was simulated."
               : "Semantic clause review unavailable (no API key). Only deterministic checks are shown."}
           {notes.length > 0 ? ` ${notes.join(" ")}` : ""}
+        </p>
+        <p className="mt-1 text-[12px] leading-relaxed text-muted-ink">
+          <JargonTooltip
+            term="Cooling-Off Period"
+            explanation={`One EMI in this offer is ${emi === null ? "—" : formatINR(emi)}. Check the KFS for the exact penalty-free exit window before signing.`}
+          />{" "}
+          ·{" "}
+          <JargonTooltip
+            term="Foreclosure"
+            explanation={
+              flags.find((flag) => flag.family === "foreclosure_lockin")?.rupeeImpactLabel ??
+              "No foreclosure figure was found in the cited text — verify the KFS."
+            }
+          />
         </p>
       </header>
 

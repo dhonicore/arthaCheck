@@ -2,6 +2,7 @@
 
 import { ArrowRight } from "lucide-react";
 import { AnimatedFigure } from "./spring-figure";
+import { JargonTooltip } from "@/components/ui/jargon-tooltip";
 import { formatINR, type LoanResult } from "@/lib/math";
 import { advertisedRateGap, haircutRatios, type ReceiptInputs } from "@/lib/receipt";
 
@@ -76,7 +77,10 @@ export function AprPanel({
         id="true-apr-heading"
         className="text-[12px] font-medium leading-4 uppercase tracking-[0.12em] text-[#9BA39B]"
       >
-        True APR
+        <JargonTooltip
+          term="True APR"
+          explanation={`On ${fieldsReady ? formatINR(inputs.principal) : "—"} sanctioned, ${fieldsReady && result ? formatINR(result.netCash) : "—"} reaches your bank. ${fieldsReady ? formatINR(inputs.emi) : "—"} a month for ${fieldsReady ? inputs.tenure : "—"} months makes the annual cost ${aprKnown ? `${result?.trueApr?.toFixed(1)}%` : "—"} on that cash.`}
+        />
       </p>
 
       <div className="mt-2.5 mb-3.5 flex items-baseline gap-1.5 sm:mt-3.5 sm:mb-[18px]">

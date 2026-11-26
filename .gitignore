@@ -32,3 +32,11 @@ credentials*.json
 # Logs and OS files
 *.log
 .DS_Store
+
+# Local agent/harness state — never part of the application
+.agents/
+.codex/
+.playwright-mcp/
+/artifacts/
+client/.impeccable/
+skills-lock.json

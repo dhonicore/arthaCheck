@@ -1,67 +1,91 @@
-# ArthaCheck
+# ArthaCheck V2 — Adversarial Loan Auditor & Cashflow Survival Simulator
 
-Local-first household cash-flow and KFS-review prototype for a college MVP demo. React/Vite/TypeScript
-client, Express/TypeScript API, and a local SQLite database. No cloud account, login, or external
-service is required.
+Borrower-first loan decision support. Two screens: a zero-friction **Loan X-Ray** (true cost, RBI red flags, KFS Diff) and **Pocket Reality** (FOIR, three-state survival, stress sandbox and contextual actions). All financial arithmetic is deterministic Python; AI only reads, extracts, explains and audits clauses.
 
-Repository: https://github.com/dhonicore/ArthaCheck
+**Branch:** `rebuild/arthacheck-v2`. This README documents V2. The V1 React/Vite + Express + SQLite prototype remains under `client/`, `server/` and root `scripts/` for reference only; see “Legacy V1” below.
 
-## Setup and run (exact commands)
+---
+
+## Quick start (V2)
+
+Requirements: Node 22+, Python 3.11+, `uv`.
 
 ```bash
-git clone https://github.com/dhonicore/ArthaCheck.git
-cd ArthaCheck
-npm install
-npm run dev
+# Frontend dependencies
+cd web && npm install && cd ..
+
+# Backend dependencies (creates backend/.venv)
+cd backend && uv sync && cd ..
+
+# Terminal 1 — FastAPI on http://localhost:8000
+cd backend && .venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
+# Terminal 2 — Next.js on http://localhost:3000
+cd web && npm run dev
 ```
 
-- Client: http://localhost:5173
-- Health: http://localhost:3001/health (also `/api/health`)
-- Checks: `npm run typecheck && npm test && npm run build`
-- Optional fictional seed profile: `npm run seed`
+Open http://localhost:3000. The Next.js rewrite `/api/backend/* → http://localhost:8000/api/*` is configured from `BACKEND_API_URL` (see `web/.env.example`).
 
-`npm run dev` starts both workspaces via `scripts/dev.mjs`. Environment overrides: `DATABASE_PATH`
-(SQLite file), `UPLOAD_DIR` (temporary PDFs), and `PORT` (API port, default 3001).
+If the backend is not running, the UI uses its explicitly labelled local TypeScript fallback (golden-vector parity verified). Set `NEXT_PUBLIC_FINANCE_FALLBACK=false` to disable that fallback.
+
+### Optional services
+
+- **Gemini 2.5 Flash semantic clause auditing:** copy `backend/.env.example` to `backend/.env` and set `GEMINI_API_KEY`. Never commit `.env`. Without a key the app reports `Semantic clause review unavailable`; it does **not** simulate an AI result.
+- **Supabase:** set `SUPABASE_URL` and `SUPABASE_KEY`, then apply `backend/supabase/migrations/0001_v2_schema.sql`. Without credentials the data API reports `supabase_configured: false` and stores nothing.
+- **Hosted vernacular TTS:** set `NEXT_PUBLIC_TTS_ENDPOINT` in `web/.env`; otherwise the browser device voice is used and labelled honestly.
+
+See `docs/ENVIRONMENT.md` for every variable, default and failure mode.
+
+---
+
+## Verification
+
+```bash
+cd web
+npm run typecheck
+npm run lint
+npm test                 # 83 tests
+npm run build
+node scripts/verify-m7-consistency.mjs --base=http://localhost:3000
+node scripts/verify-m6-privacy.mjs --base=http://localhost:3000
+
+cd ../backend
+.venv/bin/python -m pytest -q          # 54 tests
+.venv/bin/python scripts/export_golden_results.py
+.venv/bin/python scripts/verify_gemini_live.py   # SKIPPED without a key
+```
+
+Visual/end-to-end evidence is in `web/artifacts/m1` … `web/artifacts/m9`. Audit logs are `docs/BUILD_LOG_M1.md` … `docs/BUILD_LOG_M9.md`; the consolidated result is `docs/FINAL_AUDIT.md`.
+
+For a guided walkthrough use `docs/FACULTY_DEMO.md`.
+
+---
 
 ## Architecture
 
 | Layer | Location | Responsibility |
-|---|---|---|
-| Client | `client/src/pages/` | Budget, KFS review, EMI impact, scheme questionnaire/results, privacy; all numbers come from the API |
-| API | `server/src/routes/` | `/api/budget`, `/api/expenses`, `/api/documents`, `/api/impact`, `/api/schemes`, `/api/privacy` |
-| Pure logic | `server/src/services/` | `calculations.ts`, `kfsParser.ts`, `matcher.ts`, `loanImpact.ts`; no React/Next/AI dependencies |
-| Storage | `server/src/db/` | SQLite schema and repository; uploads live in gitignored `server/uploads/` |
-| Catalogue | `server/src/data/schemes.v1.json` | 15 versioned scheme records with source links and unverified rules |
+| :--- | :--- | :--- |
+| UI | `web/src/app`, `web/src/components` | Next.js App Router, Tailwind, shadcn/ui, `motion/react`; warm editorial design from `DESIGN.md` |
+| Deterministic client fallback | `web/src/lib/{math,comparison,receipt,survival,schemes,actions}.ts` | Audited pure mirrors; golden-vector parity with Python; never an LLM |
+| Ingestion & privacy | `web/src/lib/{pii-scrubber,image-pii,pdf-text}.ts` | Local regex scrub, local OCR + redaction, PDF.js text and citations |
+| API & orchestration | `backend/app/main.py`, `backend/app/services/audit.py` | Merged audit JSON, no arithmetic in routes |
+| Pure Python finance | `backend/app/services/{loan_math,survival_math,scheme_math,finance_service}.py` | Net disbursal, IRR/APR, FOIR, survival, scheme EMI delta |
+| Ingestion | `backend/app/services/{ingestion,regulatory,gemini,pii}.py` | PyMuPDF/pdfplumber coordinates, RBI checks, strict Gemini structured output, defence-in-depth PII scrub |
+| Data | `backend/supabase/migrations/0001_v2_schema.sql`, `backend/app/services/data_store.py` | Anonymized benchmarks, four sourced scheme rules, expiring sanitized snapshots only |
 
-API base URL is configurable with `VITE_API_BASE_URL` (see `client/.env.example`).
+No document bytes, raw KFS text or personal identifiers are stored. Gemini receives only locally sanitized text and a redacted image, with the document explicitly delimited as untrusted data.
 
-## Key innovation
-
-One screen per decision, with the evidence attached: integer-rupee budget calculations show their
-inputs and formulas; a KFS PDF yields editable candidates with source snippets, confidence, and
-`extracted`/`user_edited` provenance; loan impact is computed only from a user-confirmed EMI; and
-scheme results show rule-level reasons and official-only checks. Extraction never auto-confirms,
-and existing EMIs are counted exactly once. See `docs/M2_REPORT.md` and `docs/M3_AUDIT.md`.
+---
 
 ## Limitations
 
-- **Only 5 of 15 scheme rulesets are verified** (PMJDY, PMSBY, PMJJBY, e-Shram, PM SVANidhi). The other 10 remain unverified and always return `information_only`. Five official links are still broken. See `docs/source-log.md`. Even verified rules are simplified preliminary prompts, not validated screening.
-- No OCR: only text-based PDFs up to 5 MB are supported.
-- No Kannada UI, no authentication, no bank integration, no loan application or complaint submission.
-- No genuine survey responses (0 of 12–20) and no 5-person usability results yet; `docs/evaluation-template.csv` is empty by design.
-- The app is a decision-support prototype, not financial, legal, or credit advice.
+- Live Gemini semantic verification requires an API key; without it AC-M4.1 and AC-M8.2 remain **PARTIAL** (mocked contract tests pass; no result is simulated).
+- Hosted Hindi/Kannada/Tamil TTS requires a provider endpoint; device voice is the labelled fallback.
+- Supabase is optional; no live database verification has been performed without credentials.
+- This is decision support, not financial, legal or credit advice. It never claims eligibility or approval.
 
-## Demo and reset
+---
 
-Follow `docs/demo-script.md` for the frozen fictional dataset (income ₹40,000 → current surplus
-₹9,000 → confirmed EMI ₹5,000 → surplus after loan ₹4,000 → 20% burden).
+## Legacy V1 (reference only)
 
-Reset local data before and after a demo — Privacy tab → **Delete my local data** (with confirmation),
-or:
-
-```bash
-curl -X DELETE http://localhost:3001/api/privacy/data
-```
-
-This removes budget, expenses, KFS files/records, extracted fields, and saved scheme answers. The
-empty SQLite file remains but is gitignored; repeat deletion is safe.
+`client/`, `server/`, root `package.json` scripts (`npm run dev`, `npm run seed`) and `docs/demo-script.md` describe the superseded V1 prototype (Vite/Express/SQLite, 15-scheme catalogue). The V2 specifications take precedence wherever they conflict. Do not use the legacy stack for V2 demonstration.
