@@ -48,7 +48,12 @@ export function LoanXRayScreen() {
   const [auditError, setAuditError] = React.useState<string | null>(null);
   const [auditing, setAuditing] = React.useState(false);
   const [remoteLoan, setRemoteLoan] = React.useState<ReturnType<typeof toLoanResult> | null>(null);
-  const [financeSource, setFinanceSource] = React.useState<"backend" | "fallback" | "unavailable">("fallback");
+  // SSR-safe initial state: identical on server and client. The authoritative
+  // source is only set once the Python computation resolves (or fails) in the
+  // effect below, so the first render never claims a source it has not verified.
+  const [financeSource, setFinanceSource] = React.useState<
+    "pending" | "backend" | "fallback" | "unavailable"
+  >("pending");
   const [auditFile, setAuditFile] = React.useState<File | null>(null);
   const [auditEmi, setAuditEmi] = React.useState<number | null>(null);
   const [auditPrincipal, setAuditPrincipal] = React.useState<number | null>(null);
@@ -281,7 +286,9 @@ export function LoanXRayScreen() {
           <p data-testid="finance-engine-note" className="mb-3 text-[11px] text-muted-ink">
             {financeSource === "backend"
               ? "Figures calculated by the Python engine."
-              : financeSource === "fallback"
+              : financeSource === "pending"
+                ? "Preparing calculation…"
+                : financeSource === "fallback"
                 ? "Local calculation — backend unavailable (golden-vector parity verified)."
                 : "Calculation unavailable — the backend could not be reached."}
           </p>

@@ -23,6 +23,8 @@ import { PocketInputsCard } from "./pocket-inputs-card";
 import { StressSandbox } from "./stress-sandbox";
 import { SurvivalCards } from "./survival-cards";
 
+export type FinanceSource = "pending" | "backend" | "fallback" | "unavailable";
+
 export interface PocketRealityInitialContext {
   emi: number;
   principal: number | null;
@@ -56,17 +58,32 @@ export function PocketRealityScreen({
   const [shockMode, setShockMode] = React.useState<ShockMode>(DEFAULT_SURVIVAL_INPUTS.shockMode);
   const [draggingSlider, setDraggingSlider] = React.useState(false);
   const [hapticCount, setHapticCount] = React.useState(0);
-  const initialAudit = React.useState(() => loadAuditSession())[0];
-  const [sessionAudit] = React.useState<AuditResponse | null>(initialAudit);
-  const [remoteLoan, setRemoteLoan] = React.useState<BackendLoanResult | null>(
-    () => initialAudit?.finance?.loan ?? null,
-  );
+  // SSR-safe initial state: identical on server and during hydration.
+  // Browser-only session data is hydrated after mounting (see effect below),
+  // so the first render never diverges between server HTML and client.
+  const [sessionAudit, setSessionAudit] = React.useState<AuditResponse | null>(null);
+  const [remoteLoan, setRemoteLoan] = React.useState<BackendLoanResult | null>(null);
   const [remoteSurvival, setRemoteSurvival] = React.useState<ReturnType<typeof toSurvivalResult> | null>(
-    () => (initialAudit?.finance ? toSurvivalResult(initialAudit.finance.survival) : null),
+    null,
   );
-  const [financeSource, setFinanceSource] = React.useState<"backend" | "fallback" | "unavailable">(
-    initialAudit?.finance ? "backend" : "fallback",
-  );
+  const [financeSource, setFinanceSource] = React.useState<FinanceSource>("pending");
+
+  // Hydrate the session-only audit hand-off after mounting. This keeps SSR and
+  // the initial client render identical ("pending") and only then reveals the
+  // cached backend figures while the fresh Python computation is in flight.
+  // Intentional one-time post-mount hydration, not derived state.
+  React.useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- SSR/hydration parity requires null-first render + mount hydration */
+    const audit = loadAuditSession();
+    if (!audit) return;
+    setSessionAudit(audit);
+    if (audit.finance?.loan) setRemoteLoan(audit.finance.loan);
+    if (audit.finance) {
+      setRemoteSurvival(toSurvivalResult(audit.finance.survival));
+      setFinanceSource("backend");
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
 
   const newEmi =
     Number.isFinite(initialContext.emi) && initialContext.emi > 0
@@ -297,7 +314,9 @@ export function PocketRealityScreen({
         <p data-testid="finance-engine-note" className="mt-2 text-[11px] text-muted-ink">
           {financeSource === "backend"
             ? `Figures calculated by the Python engine.${sessionAudit ? ` Audit source: ${sessionAudit.source_label}.` : ""}`
-            : financeSource === "fallback"
+            : financeSource === "pending"
+              ? "Preparing calculation…"
+              : financeSource === "fallback"
               ? "Local calculation — backend unavailable (golden-vector parity verified)."
               : "Calculation unavailable — the backend could not be reached."}
         </p>
