@@ -18,7 +18,7 @@ function normalize(value: string): string {
   return value.replace(/[’]/g, "'").replace(/\s+/g, " ").trim();
 }
 
-function findClauseBox(
+export function findClauseBox(
   pdf: PdfModule,
   items: Array<{ str: string; transform: number[]; width: number; height: number }>,
   viewport: { transform: number[]; scale: number; width: number; height: number },
