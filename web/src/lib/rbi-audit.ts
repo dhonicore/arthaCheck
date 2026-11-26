@@ -30,8 +30,11 @@ export interface AuditFlag {
   rupeeImpactLabel: string;
   clauseQuote: string;
   citationId: RbiCitationId;
-  detection: "clause_text_match";
+  detection: "clause_text_match" | "gemini_semantic";
   clauseBox?: ClauseBox;
+  /** Normalised image boxes are approximate; PDF-point boxes are precise. */
+  boxSpace?: "pdf_points" | "normalized";
+  sourceType?: "digital_pdf_text" | "pasted_text" | "redacted_image";
 }
 
 export interface HardcodedCheck {

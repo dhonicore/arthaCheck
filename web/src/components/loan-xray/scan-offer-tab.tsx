@@ -8,7 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { scrubPii } from "@/lib/pii-scrubber";
 import { extractPdfText } from "@/lib/pdf-text";
+import { fileToBase64, redactImagePii } from "@/lib/image-pii";
 import { SAMPLE_KFS_TEXT } from "@/lib/sample-kfs";
+import type { OcrSpan, SourceType } from "@/lib/m8-types";
 
 const CHECKLIST = [
   "Stripping PAN, Aadhaar & account numbers locally",
@@ -20,7 +22,14 @@ interface ScanOfferTabProps {
   onOpenDiff: () => void;
   onTrySample: () => void;
   onScrubStateChange?: (active: boolean) => void;
-  onAudit: (text: string, sourceLabel: string, file: File | null) => void;
+  onAudit: (
+    text: string,
+    sourceLabel: string,
+    file: File | null,
+    sourceType: SourceType,
+    redactedImageBase64?: string,
+    ocrSpans?: OcrSpan[],
+  ) => void;
 }
 
 export function ScanOfferTab({
@@ -38,6 +47,7 @@ export function ScanOfferTab({
   const [fileTextExtracted, setFileTextExtracted] = React.useState(false);
   const [extracting, setExtracting] = React.useState(false);
   const [scanStep, setScanStep] = React.useState(0);
+  const [uploadStatus, setUploadStatus] = React.useState<string | null>(null);
   const timersRef = React.useRef<number[]>([]);
   const reduceMotion = useReducedMotion();
   const quickTransition = { duration: reduceMotion ? 0 : 0.25 };
@@ -50,14 +60,24 @@ export function ScanOfferTab({
   );
 
   const startScan = React.useCallback(
-    (text: string, sourceLabel: string, auditFile: File | null) => {
+    (
+      text: string,
+      sourceLabel: string,
+      auditFile: File | null,
+      sourceType: SourceType,
+      redactedImageBase64?: string,
+      ocrSpans?: OcrSpan[],
+    ) => {
       timersRef.current.forEach((timer) => window.clearTimeout(timer));
       setScanStep(0);
       timersRef.current = [
         window.setTimeout(() => setScanStep(1), 400),
         window.setTimeout(() => setScanStep(2), 800),
         window.setTimeout(() => setScanStep(3), 1200),
-        window.setTimeout(() => onAudit(text, sourceLabel, auditFile), 1200),
+        window.setTimeout(
+          () => onAudit(text, sourceLabel, auditFile, sourceType, redactedImageBase64, ocrSpans),
+          1200,
+        ),
       ];
     },
     [onAudit],
@@ -75,32 +95,47 @@ export function ScanOfferTab({
       return;
     }
 
-    setFile(selected);
     setPasted("");
-    if (!/pdf/i.test(selected.type) && !/\.pdf$/i.test(selected.name)) {
-      const checked = scrubPii(selected.name);
-      setScrubbed(checked);
-      setScrubSource("file");
-      setFileTextExtracted(false);
-      onScrubStateChange?.(false);
-      setScanStep(0);
-      return;
-    }
-
+    setUploadStatus(null);
     setExtracting(true);
     try {
-      const text = await extractPdfText(selected);
-      if (!text.trim()) {
-        throw new Error("This PDF has no selectable text. Use a digital KFS for clause citations.");
+      const isPdf = /pdf/i.test(selected.type) || /\.pdf$/i.test(selected.name);
+      if (isPdf) {
+        const text = await extractPdfText(selected);
+        if (!text.trim()) {
+          throw new Error("This PDF has no selectable text. Use a digital KFS for clause citations.");
+        }
+        const checked = scrubPii(text);
+        setFile(selected);
+        setScrubbed(checked);
+        setScrubSource("file");
+        setFileTextExtracted(true);
+        onScrubStateChange?.(true);
+        setUploadStatus(
+          "Text was extracted and PII-scrubbed on this device. Only the sanitized text is sent; the original PDF stays here.",
+        );
+        startScan(checked.text, selected.name, selected, "digital_pdf_text");
+        return;
       }
-      const checked = scrubPii(text);
-      setScrubbed(checked);
+
+      // Images are OCR'd and redacted locally. No raw image leaves this device.
+      const redacted = await redactImagePii(selected);
+      const encoded = await fileToBase64(redacted.file);
+      setFile(redacted.file);
+      setScrubbed({ text: redacted.text, scrubbed: true, redactions: redacted.redactions });
       setScrubSource("file");
       setFileTextExtracted(true);
       onScrubStateChange?.(true);
-      startScan(checked.text, selected.name, selected);
+      setUploadStatus(
+        "OCR and PII redaction ran on this device. Only the redacted image and scrubbed text are sent.",
+      );
+      startScan(redacted.text, selected.name, redacted.file, "redacted_image", encoded, redacted.spans);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "This PDF could not be read on this device.");
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "This document could not be read safely on this device.",
+      );
       setFile(null);
       setScrubbed(null);
       setScrubSource(null);
@@ -135,7 +170,7 @@ export function ScanOfferTab({
     setFile(null);
     setFileTextExtracted(false);
     onScrubStateChange?.(true);
-    startScan(checked.text, "Pasted offer", null);
+    startScan(checked.text, "Pasted offer", null, "pasted_text");
   };
 
   const handleAuditSample = () => {
@@ -146,10 +181,11 @@ export function ScanOfferTab({
     setFile(null);
     setFileTextExtracted(false);
     onScrubStateChange?.(true);
-    startScan(checked.text, "Sample KFS (fictional)", null);
+    startScan(checked.text, "Sample KFS (fictional)", null, "pasted_text");
   };
 
   const renderScrubStatus = (result: ReturnType<typeof scrubPii>, source: "file" | "paste" | null) => {
+    if (uploadStatus) return uploadStatus;
     if (source === "file" && !fileTextExtracted) {
       return "Only the filename was checked on this device. The file contents have not been scanned or uploaded.";
     }

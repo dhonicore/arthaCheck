@@ -6,6 +6,10 @@ import { useReducedMotion } from "motion/react";
 import { Logomark } from "@/components/loan-xray/logomark";
 import { PrivacyPill } from "@/components/loan-xray/privacy-pill";
 import { formatINR } from "@/lib/math";
+import { computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
+import { loadAuditSession } from "@/lib/audit-session";
+import { toSurvivalResult } from "@/lib/m8-adapters";
+import type { AuditResponse } from "@/lib/m8-types";
 import { editLoanHref, type AuditFinding } from "@/lib/routes";
 import {
   calculateSurvival,
@@ -52,13 +56,21 @@ export function PocketRealityScreen({
   const [shockMode, setShockMode] = React.useState<ShockMode>(DEFAULT_SURVIVAL_INPUTS.shockMode);
   const [draggingSlider, setDraggingSlider] = React.useState(false);
   const [hapticCount, setHapticCount] = React.useState(0);
+  const initialAudit = React.useState(() => loadAuditSession())[0];
+  const [sessionAudit] = React.useState<AuditResponse | null>(initialAudit);
+  const [remoteSurvival, setRemoteSurvival] = React.useState<ReturnType<typeof toSurvivalResult> | null>(
+    () => (initialAudit?.finance ? toSurvivalResult(initialAudit.finance.survival) : null),
+  );
+  const [financeSource, setFinanceSource] = React.useState<"backend" | "fallback" | "unavailable">(
+    initialAudit?.finance ? "backend" : "fallback",
+  );
 
   const newEmi =
     Number.isFinite(initialContext.emi) && initialContext.emi > 0
       ? Math.round(initialContext.emi)
       : DEFAULT_SURVIVAL_INPUTS.newEmi;
 
-  const result = React.useMemo(
+  const localResult = React.useMemo(
     () =>
       calculateSurvival({
         salary,
@@ -82,6 +94,61 @@ export function PocketRealityScreen({
       shockMode,
     ],
   );
+
+  React.useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      computeFinanceApi({
+        loan: {
+          principal: initialContext.principal ?? 100_000,
+          emi: newEmi,
+          tenure: initialContext.tenure ?? 24,
+          deductions: initialContext.deductions ?? 0,
+        },
+        survival: {
+          salary,
+          expenses,
+          existing_emis: existingEmis,
+          new_emi: newEmi,
+          planned_savings: DEFAULT_SURVIVAL_INPUTS.plannedSavings,
+          include_planned_savings: includePlannedSavings,
+          income_change_percent: incomeChangePercent,
+          unexpected_expense: unexpectedExpense,
+          shock_mode: shockMode,
+        },
+      })
+        .then((finance) => {
+          if (!active) return;
+          setRemoteSurvival(toSurvivalResult(finance.survival));
+          setFinanceSource("backend");
+        })
+        .catch(() => {
+          if (!active) return;
+          setRemoteSurvival(null);
+          setFinanceSource(localFallbackEnabled() ? "fallback" : "unavailable");
+        });
+    }, 120);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [
+    salary,
+    expenses,
+    existingEmis,
+    newEmi,
+    includePlannedSavings,
+    incomeChangePercent,
+    unexpectedExpense,
+    shockMode,
+    initialContext.principal,
+    initialContext.tenure,
+    initialContext.deductions,
+  ]);
+
+  // During a drag the local mirror keeps the 60fps feel; the Python result is
+  // authoritative once it arrives and is numerically identical (golden vectors).
+  const result = draggingSlider ? localResult : remoteSurvival ?? localResult;
 
   const previousSurplusRef = React.useRef({
     plannedSurplus: result.plannedSurplus,
@@ -222,6 +289,14 @@ export function PocketRealityScreen({
             Edit Loan
           </Link>
         </div>
+
+        <p data-testid="finance-engine-note" className="mt-2 text-[11px] text-muted-ink">
+          {financeSource === "backend"
+            ? `Figures calculated by the Python engine.${sessionAudit ? ` Audit source: ${sessionAudit.source_label}.` : ""}`
+            : financeSource === "fallback"
+              ? "Local calculation — backend unavailable (golden-vector parity verified)."
+              : "Calculation unavailable — the backend could not be reached."}
+        </p>
 
         {/* Screen 2 Editorial Header */}
         <header className="mt-6 max-w-[780px]">

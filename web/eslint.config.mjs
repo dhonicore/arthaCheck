@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored browser worker/core assets are generated minified files.
+    "public/tesseract/**",
+    "public/tesseract-core/**",
   ]),
 ]);
 

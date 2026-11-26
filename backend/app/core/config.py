@@ -16,10 +16,20 @@ class Settings(BaseSettings):
         default_factory=lambda: ["http://localhost:3000", "http://localhost:5173"]
     )
 
-    # Optional in M1: reserved for anonymized benchmarks, scheme rules and
+    # Optional: reserved for anonymized benchmarks, scheme rules and
     # auto-deleting session snapshots (product spec §4).
     supabase_url: str | None = None
     supabase_key: str | None = None
+
+    # M8 — Gemini is server-side only. No key is ever sent to the browser.
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-2.5-flash"
+    gemini_timeout_seconds: float = 12.0
+    max_upload_bytes: int = 10 * 1024 * 1024
+
+    @property
+    def gemini_configured(self) -> bool:
+        return bool(self.gemini_api_key and self.gemini_api_key.strip())
 
 
 @lru_cache

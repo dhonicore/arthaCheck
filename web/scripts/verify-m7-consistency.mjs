@@ -35,7 +35,8 @@ await page.goto(
   { waitUntil: "networkidle" },
 );
 await page.getByRole("switch").click();
-await page.waitForTimeout(400);
+// Wait for the backend figure to arrive and the 350ms figure tween to finish.
+await page.waitForTimeout(1200);
 const foirLabel = (await page.getByTestId("foir-status-pill").innerText()).trim();
 const planned = (await page.getByTestId("survival-card-planned").innerText()).replace(/\s+/g, " ");
 const real = (await page.getByTestId("survival-card-real").innerText()).replace(/\s+/g, " ");

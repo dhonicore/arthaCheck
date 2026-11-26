@@ -18,8 +18,8 @@ const PATTERNS = [
   },
   {
     name: "Phone",
-    // Indian mobile: optional +91, optional 0, then 10 digits.
-    regex: /(?:\+91[-\s]?|0)?\b[6-9]\d{9}\b/g,
+    // Indian mobile: optional +91/0, 10 digits with optional 5+5 grouping.
+    regex: /(?:\+91[-\s]?)?(?:\b0)?\b[6-9]\d{4}[-\s]?\d{5}\b/g,
     mask: "PHONE-XXXXXX",
   },
   {

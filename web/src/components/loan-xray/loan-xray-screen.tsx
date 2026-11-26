@@ -15,9 +15,14 @@ import { RbiAuditPanel } from "./rbi-audit-panel";
 import { ClauseViewer } from "./clause-viewer";
 import { calculateReceipt, type ReceiptInputs } from "@/lib/receipt";
 import { canCalculateLoan, enteredField } from "@/lib/values";
-import { auditKfsText, type AuditFlag, type KfsAudit } from "@/lib/rbi-audit";
+import type { AuditFlag } from "@/lib/rbi-audit";
 import { SAMPLE_KFS_EMI, SAMPLE_KFS_PRINCIPAL } from "@/lib/sample-kfs";
 import { auditBudgetHref } from "@/lib/routes";
+import { auditDocumentApi, computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
+import { auditResponseFlags, toLoanResult } from "@/lib/m8-adapters";
+import type { AuditResponse, OcrSpan, SourceType } from "@/lib/m8-types";
+import { saveAuditSession } from "@/lib/audit-session";
+import { VerificationCard } from "./verification-card";
 
 type View = "entry" | "receipt" | "diff" | "audit";
 type EntryTab = "scan" | "manual";
@@ -38,7 +43,10 @@ export function LoanXRayScreen() {
   const [values, setValues] = React.useState<ManualValues>(EMPTY_MANUAL_VALUES);
   const [sampleLoaded, setSampleLoaded] = React.useState(false);
   const [scrubbedOnce, setScrubbedOnce] = React.useState(false);
-  const [audit, setAudit] = React.useState<KfsAudit | null>(null);
+  const [auditResponse, setAuditResponse] = React.useState<AuditResponse | null>(null);
+  const [auditError, setAuditError] = React.useState<string | null>(null);
+  const [remoteLoan, setRemoteLoan] = React.useState<ReturnType<typeof toLoanResult> | null>(null);
+  const [financeSource, setFinanceSource] = React.useState<"backend" | "fallback" | "unavailable">("fallback");
   const [auditFile, setAuditFile] = React.useState<File | null>(null);
   const [auditEmi, setAuditEmi] = React.useState<number | null>(null);
   const [auditPrincipal, setAuditPrincipal] = React.useState<number | null>(null);
@@ -65,11 +73,50 @@ export function LoanXRayScreen() {
     [values.amount, values.emi, values.tenure, values.deductions],
   );
 
-  const result = React.useMemo(
-    () => (fieldsReady ? calculateReceipt(inputs) : null),
-    [fieldsReady, inputs],
+  const verified = Boolean(fieldsReady && (!auditResponse || auditResponse.math_ready));
+  const localResult = React.useMemo(
+    () => (verified ? calculateReceipt(inputs) : null),
+    [verified, inputs],
   );
-  const resultValid = Boolean(fieldsReady && result && result.trueApr !== null);
+  const result = verified ? remoteLoan ?? localResult : null;
+  const resultValid = Boolean(verified && result && result.trueApr !== null);
+
+  // Authoritative figures come from the Python service. The TS engine remains
+  // an explicitly labelled offline fallback with proven golden-vector parity.
+  React.useEffect(() => {
+    if (!verified) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      computeFinanceApi({
+        loan: {
+          principal: inputs.principal,
+          emi: inputs.emi,
+          tenure: inputs.tenure,
+          deductions: inputs.deductions,
+        },
+        survival: {
+          salary: 40_000,
+          expenses: 24_000,
+          existing_emis: 3_000,
+          new_emi: inputs.emi,
+        },
+      })
+        .then((finance) => {
+          if (!active) return;
+          setRemoteLoan(toLoanResult(finance.loan));
+          setFinanceSource("backend");
+        })
+        .catch(() => {
+          if (!active) return;
+          setRemoteLoan(null);
+          setFinanceSource(localFallbackEnabled() ? "fallback" : "unavailable");
+        });
+    }, 120);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [verified, inputs.principal, inputs.emi, inputs.tenure, inputs.deductions]);
   const mobileBarOutOfView = useOutOfView(
     aprRef,
     view === "entry" && tab === "manual" && resultValid,
@@ -126,7 +173,14 @@ export function LoanXRayScreen() {
     setView("entry");
   };
 
-  const handleAudit = (text: string, sourceLabel: string, file: File | null) => {
+  const handleAudit = async (
+    text: string,
+    sourceLabel: string,
+    file: File | null,
+    sourceType: SourceType,
+    redactedImageBase64?: string,
+    ocrSpans?: OcrSpan[],
+  ) => {
     const emi = values.emi ?? extractFigure(text, EMI_PATTERN) ?? SAMPLE_KFS_EMI;
     const principal =
       values.amount ?? extractFigure(text, PRINCIPAL_PATTERN) ?? SAMPLE_KFS_PRINCIPAL;
@@ -134,31 +188,71 @@ export function LoanXRayScreen() {
       setValues(SAMPLE_MANUAL_VALUES);
       setSampleLoaded(true);
     }
-    setAudit(
-      auditKfsText(text, {
-        principal,
-        emi,
-        sourceLabel,
-      }),
-    );
+    setAuditError(null);
     setAuditFile(file);
     setAuditEmi(emi);
     setAuditPrincipal(principal);
     setSelectedFlag(null);
-    setView("audit");
+    try {
+      const response = await auditDocumentApi({
+        source_label: sourceLabel,
+        source_type: sourceType,
+        text,
+        redacted_image_base64: redactedImageBase64,
+        image_mime_type: redactedImageBase64 ? "image/png" : undefined,
+        ocr_spans: ocrSpans,
+      });
+      setAuditResponse(response);
+      const fieldsByName = response.fields as unknown as Record<string, {
+        confidence: string;
+        value: number | null;
+      }>;
+      const high = (name: string, fallback: number | null) =>
+        fieldsByName[name]?.confidence === "high" && fieldsByName[name]?.value !== null
+          ? fieldsByName[name].value
+          : fallback;
+      setValues((current) => ({
+        ...current,
+        amount: high("principal", current.amount),
+        emi: high("emi", current.emi),
+        tenure: high("tenure", current.tenure),
+        deductions: high("deductions", current.deductions),
+      }));
+      setView("audit");
+    } catch (cause) {
+      setAuditResponse(null);
+      setAuditError(
+        cause instanceof Error
+          ? cause.message
+          : "The audit service could not be reached. No result was simulated.",
+      );
+      setView("entry");
+    }
+  };
+
+  const applyConfirmedAudit = (next: AuditResponse) => {
+    setAuditResponse(next);
+    setValues((current) => ({
+      ...current,
+      amount: next.fields.principal.value ?? current.amount,
+      emi: next.fields.emi.value ?? current.emi,
+      tenure: next.fields.tenure.value ?? current.tenure,
+      deductions: next.fields.deductions.value ?? current.deductions,
+    }));
   };
 
   const goBudget = () => {
+    if (auditResponse) saveAuditSession(auditResponse);
     window.location.assign(
       auditBudgetHref(auditEmi ?? 0, auditPrincipal ?? 0, result?.trueApr ?? null, {
         tenure: values.tenure,
         deductions: values.deductions,
-        findings: audit?.flags.map((flag) => ({
-          family: flag.family,
-          status: flag.status,
-        })),
+        findings: auditResponse
+          ? auditResponse.flags.map((flag) => ({ family: flag.family, status: flag.status }))
+          : [],
         insurancePremium:
-          audit?.flags.find((flag) => flag.family === "bundled_insurance")?.rupeeImpact ?? null,
+          auditResponse?.fields.bundled_insurance.value ??
+          null,
       }),
     );
   };
@@ -179,6 +273,21 @@ export function LoanXRayScreen() {
 
       {view === "entry" && (
         <main className="px-4 pt-5 pb-28 sm:px-12 sm:pt-6 xl:pb-12">
+          <p data-testid="finance-engine-note" className="mb-3 text-[11px] text-muted-ink">
+            {financeSource === "backend"
+              ? "Figures calculated by the Python engine."
+              : financeSource === "fallback"
+                ? "Local calculation — backend unavailable (golden-vector parity verified)."
+                : "Calculation unavailable — the backend could not be reached."}
+          </p>
+          {auditError && (
+            <div
+              role="alert"
+              className="mb-4 rounded-[12px] border border-[#F5C2C0] bg-shock-tint px-4 py-3 text-[13px] leading-relaxed text-danger"
+            >
+              {auditError}
+            </div>
+          )}
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px] xl:items-start xl:gap-10">
             <div className="min-w-0 sm:pt-2">
               <header className="max-w-[760px]">
@@ -220,13 +329,17 @@ export function LoanXRayScreen() {
             <div ref={aprRef} className="min-w-0 xl:mt-2">
               <AprPanel
                 result={result}
-                fieldsReady={fieldsReady}
+                fieldsReady={verified}
                 inputs={inputs}
                 advertisedRate={values.advertisedRate}
                 onOpenReceipt={openReceipt}
               />
             </div>
           </div>
+
+          {auditResponse && !auditResponse.math_ready && (
+            <VerificationCard audit={auditResponse} onConfirmed={applyConfirmedAudit} />
+          )}
 
           <section aria-labelledby="how-it-works" className="mt-12 border-t border-hairline pt-6">
             <h2 id="how-it-works" className="eyebrow">
@@ -261,14 +374,14 @@ export function LoanXRayScreen() {
               <ReceiptCard
                 inputs={inputs}
                 result={result}
-                fieldsReady={fieldsReady}
+                fieldsReady={verified}
                 onEdit={editLoan}
               />
             </div>
             <div className="order-1 min-w-0 xl:order-2">
               <AprPanel
                 result={result}
-                fieldsReady={fieldsReady}
+                fieldsReady={verified}
                 inputs={inputs}
                 advertisedRate={values.advertisedRate}
                 variant="receipt"
@@ -278,10 +391,12 @@ export function LoanXRayScreen() {
 
           <button
             type="button"
-            onClick={() => (audit ? setView("audit") : (setTab("scan"), setView("entry")))}
+            onClick={() =>
+              auditResponse ? setView("audit") : ((setTab("scan"), setView("entry")))
+            }
             className="mt-6 inline-flex min-h-12 items-center rounded-[12px] border border-hairline bg-surface px-4 text-[13px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
           >
-            {audit ? "See RBI red flags" : "Run the RBI red-flag audit"}
+            {auditResponse ? "See RBI red flags" : "Run the RBI red-flag audit"}
           </button>
 
           <div
@@ -305,15 +420,25 @@ export function LoanXRayScreen() {
         </main>
       )}
 
-      {view === "audit" && audit && (
-        <main className="px-4 pt-5 sm:px-12 sm:pt-6">
+      {view === "audit" && auditResponse && (
+        <main className="px-4 pt-5 pb-28 sm:px-12 sm:pt-6 xl:pb-12">
           <RbiAuditPanel
-            audit={audit}
+            flags={auditResponseFlags(auditResponse)}
+            checks={auditResponse.deterministic_checks.map((check) => ({
+              ...check,
+              citationId: check.citation_id as never,
+            }))}
+            sourceLabel={auditResponse.source_label}
+            aiStatus={auditResponse.ai_status}
+            notes={auditResponse.notes}
             emi={auditEmi}
             onBack={() => setView(fieldsReady ? "receipt" : "entry")}
             onOpenCitation={setSelectedFlag}
             onBudget={goBudget}
           />
+          {!auditResponse.math_ready && (
+            <VerificationCard audit={auditResponse} onConfirmed={applyConfirmedAudit} />
+          )}
           <AnimatePresence>
             {selectedFlag && (
               <ClauseViewer

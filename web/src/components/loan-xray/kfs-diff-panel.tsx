@@ -7,6 +7,8 @@ import { MoneyInput } from "./money-input";
 import { TenureInput } from "./tenure-input";
 import { KfsDiffSummary } from "./result-summary";
 import { calculateLoan, formatINR, formatTenure } from "@/lib/math";
+import { computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
+import { toLoanResult } from "@/lib/m8-adapters";
 import { MOTION_TRANSITION } from "@/lib/motion";
 import { SAMPLE_LABEL, SAMPLE_OFFER, SAMPLE_OFFER_B } from "@/lib/sample-offer";
 
@@ -52,9 +54,45 @@ export function KfsDiffPanel({ onClose }: KfsDiffPanelProps) {
   const [right, setRight] = React.useState<OfferValues>(() => sampleOffer(SAMPLE_OFFER_B));
   const [expanded, setExpanded] = React.useState({ left: false, right: false });
   const [edited, setEdited] = React.useState({ left: false, right: false });
+  const [remote, setRemote] = React.useState<{
+    left: ReturnType<typeof toLoanResult> | null;
+    right: ReturnType<typeof toLoanResult> | null;
+  }>({ left: null, right: null });
 
-  const leftResult = React.useMemo(() => calculateLoan(toInputs(left)), [left]);
-  const rightResult = React.useMemo(() => calculateLoan(toInputs(right)), [right]);
+  const localLeft = React.useMemo(() => calculateLoan(toInputs(left)), [left]);
+  const localRight = React.useMemo(() => calculateLoan(toInputs(right)), [right]);
+
+  React.useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      Promise.all([
+        computeFinanceApi({
+          loan: toInputs(left),
+          survival: { salary: 40_000, expenses: 24_000, existing_emis: 0, new_emi: left.emi ?? 0 },
+        }),
+        computeFinanceApi({
+          loan: toInputs(right),
+          survival: { salary: 40_000, expenses: 24_000, existing_emis: 0, new_emi: right.emi ?? 0 },
+        }),
+      ])
+        .then(([a, b]) => {
+          if (active) setRemote({ left: toLoanResult(a.loan), right: toLoanResult(b.loan) });
+        })
+        .catch(() => {
+          if (active) setRemote({ left: null, right: null });
+          if (!localFallbackEnabled()) {
+            if (active) setRemote({ left: null, right: null });
+          }
+        });
+    }, 120);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [left, right]);
+
+  const leftResult = remote.left ?? localLeft;
+  const rightResult = remote.right ?? localRight;
 
   return (
     <div className="relative space-y-8">

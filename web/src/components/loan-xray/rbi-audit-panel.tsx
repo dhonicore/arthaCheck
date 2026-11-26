@@ -5,7 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { RbiFlagCard } from "./rbi-flag-card";
 import { RBI_CITATIONS } from "@/lib/rbi-citations";
 import { formatINR } from "@/lib/math";
-import type { AuditFlag, KfsAudit } from "@/lib/rbi-audit";
+import type { AuditFlag } from "@/lib/rbi-audit";
+import type { RbiCitationId } from "@/lib/rbi-citations";
 
 const CHECKLIST = [
   "Stripping PAN, Aadhaar & account numbers locally",
@@ -13,15 +14,37 @@ const CHECKLIST = [
   "Auditing against RBI KFS borrower protections",
 ] as const;
 
+interface PanelCheck {
+  id: string;
+  label: string;
+  status: "pass" | "potential" | "confirmed";
+  detail: string;
+  citationId: RbiCitationId;
+}
+
 interface RbiAuditPanelProps {
-  audit: KfsAudit;
+  flags: AuditFlag[];
+  checks: PanelCheck[];
+  sourceLabel: string;
+  aiStatus: "semantic_complete" | "semantic_unavailable" | "semantic_failed";
+  notes: string[];
   emi: number | null;
   onBack: () => void;
   onOpenCitation: (flag: AuditFlag) => void;
   onBudget: () => void;
 }
 
-export function RbiAuditPanel({ audit, emi, onBack, onOpenCitation, onBudget }: RbiAuditPanelProps) {
+export function RbiAuditPanel({
+  flags,
+  checks,
+  sourceLabel,
+  aiStatus,
+  notes,
+  emi,
+  onBack,
+  onOpenCitation,
+  onBudget,
+}: RbiAuditPanelProps) {
   const ctaLabel = `Check If My Monthly Budget Can Handle ${emi === null ? "this EMI" : `${formatINR(emi)}/mo`} →`;
 
   return (
@@ -37,6 +60,14 @@ export function RbiAuditPanel({ audit, emi, onBack, onOpenCitation, onBudget }: 
           purpose, borrower type, lender layer and contract context before treating any flag as a
           regulatory non-compliance.
         </p>
+        <p data-testid="ai-status" className="mt-2 text-[12px] font-medium text-amber-ink">
+          {aiStatus === "semantic_complete"
+            ? "Semantic clause review: complete."
+            : aiStatus === "semantic_failed"
+              ? "Semantic clause review failed. Only deterministic checks are shown — nothing was simulated."
+              : "Semantic clause review unavailable (no API key). Only deterministic checks are shown."}
+          {notes.length > 0 ? ` ${notes.join(" ")}` : ""}
+        </p>
       </header>
 
       <section aria-labelledby="scan-checklist" className="surface-card mt-7 p-5 sm:p-7">
@@ -45,7 +76,7 @@ export function RbiAuditPanel({ audit, emi, onBack, onOpenCitation, onBudget }: 
             Scan complete
           </h2>
           <span className="tabular-figures rounded-pill bg-sandbox px-2.5 py-1 text-[11px] text-muted-ink">
-            {audit.sourceLabel}
+            {sourceLabel}
           </span>
         </div>
         <ol className="mt-4 space-y-3">
@@ -65,7 +96,7 @@ export function RbiAuditPanel({ audit, emi, onBack, onOpenCitation, onBudget }: 
           RBI rule checks
         </h2>
         <div className="mt-3 space-y-2">
-          {audit.checks.map((check) => {
+          {checks.map((check) => {
             const citation = RBI_CITATIONS[check.citationId];
             const tone =
               check.status === "confirmed"
@@ -113,20 +144,20 @@ export function RbiAuditPanel({ audit, emi, onBack, onOpenCitation, onBudget }: 
               Severity-sorted flags
             </h2>
             <p className="mt-1.5 text-[13px] text-muted-ink">
-              {audit.flags.length} item{audit.flags.length === 1 ? "" : "s"} from the cited clause text.
+              {flags.length} item{flags.length === 1 ? "" : "s"} from the cited clause text.
             </p>
           </div>
           <ShieldAlert className="size-5 text-muted-ink" aria-hidden="true" />
         </div>
 
-        {audit.flags.length === 0 ? (
+        {flags.length === 0 ? (
           <div className="surface-card mt-3 p-6 text-[14px] leading-relaxed text-label">
             No red-flag wording was found in the text provided. This is not a clearance: check the
             full KFS and fee schedule before signing.
           </div>
         ) : (
           <div className="mt-3 space-y-3">
-            {audit.flags.map((flag) => (
+            {flags.map((flag) => (
               <RbiFlagCard key={flag.id} flag={flag} onOpenCitation={onOpenCitation} />
             ))}
           </div>

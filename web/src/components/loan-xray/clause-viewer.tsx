@@ -70,8 +70,39 @@ export function ClauseViewer({ flag, file, onClose }: ClauseViewerProps) {
   const startedRef = React.useRef(false);
   const [box, setBox] = React.useState<ClauseBox | null>(null);
   const [pageSize, setPageSize] = React.useState({ width: 595, height: 842 });
+  const [imageUrl, setImageUrl] = React.useState<string | null>(null);
+  const [imageSize, setImageSize] = React.useState({ width: 0, height: 0 });
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    if (!flag || flag.sourceType !== "redacted_image") return;
+    const url = file ? URL.createObjectURL(file) : null;
+    let cancelled = false;
+    const prepare = async () => {
+      if (!url) return;
+      const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const element = new Image();
+        element.onload = () => resolve(element);
+        element.onerror = () => reject(new Error("The redacted image could not be opened."));
+        element.src = url;
+      });
+      if (cancelled) return;
+      setImageSize({ width: image.naturalWidth, height: image.naturalHeight });
+      setImageUrl(url);
+      setBox(flag.clauseBox ?? null);
+      setLoading(false);
+    };
+    void prepare().catch(() => {
+      if (cancelled) return;
+      setError("The redacted image could not be opened.");
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [flag, file]);
 
   React.useEffect(() => {
     if (!flag) return;
@@ -83,8 +114,8 @@ export function ClauseViewer({ flag, file, onClose }: ClauseViewerProps) {
   }, [flag, onClose]);
 
   React.useEffect(() => {
-    if (!flag || startedRef.current) return;
-    startedRef.current = true;
+    if (!flag || flag.sourceType === "redacted_image") return;
+    startedRef.current = false;
     let objectUrl: string | null = null;
 
     const render = async () => {
@@ -192,21 +223,51 @@ export function ClauseViewer({ flag, file, onClose }: ClauseViewerProps) {
             Cited clause: “{flag.clauseQuote}”
           </p>
           <p className="mb-3 text-[11px] text-muted-ink">
-            {file ? "Uploaded PDF" : "Sample KFS (fictional)"} · page {flag.clauseBox?.page ?? 1}
+            {flag.sourceType === "redacted_image"
+              ? "Locally redacted scan"
+              : file
+                ? "Uploaded PDF"
+                : "Sample KFS (fictional)"}{" "}
+            · page {flag.clauseBox?.page ?? 1}
           </p>
           <div ref={stageRef} className="relative flex justify-center">
             <div className="relative w-fit max-w-full">
-              <canvas ref={canvasRef} className="block max-w-full bg-white" />
+              {imageUrl ? (
+                <div
+                  role="img"
+                  aria-label="Locally redacted KFS scan"
+                  className="block max-w-full bg-white"
+                  style={{
+                    width: "100%",
+                    maxWidth: imageSize.width || undefined,
+                    aspectRatio: imageSize.width && imageSize.height ? `${imageSize.width} / ${imageSize.height}` : undefined,
+                    backgroundImage: `url(${imageUrl})`,
+                    backgroundSize: "100% 100%",
+                    backgroundRepeat: "no-repeat",
+                  }}
+                />
+              ) : (
+                <canvas ref={canvasRef} className="block max-w-full bg-white" />
+              )}
               {box && (
                 <div
                   aria-hidden="true"
                   className="absolute border border-ink/40 bg-ink/[0.14]"
-                  style={{
-                    left: `${(box.x / pageSize.width) * 100}%`,
-                    top: `${(box.y / pageSize.height) * 100}%`,
-                    width: `${(box.width / pageSize.width) * 100}%`,
-                    height: `${(box.height / pageSize.height) * 100}%`,
-                  }}
+                  style={
+                    flag.boxSpace === "normalized"
+                      ? {
+                          left: `${box.x * 100}%`,
+                          top: `${box.y * 100}%`,
+                          width: `${box.width * 100}%`,
+                          height: `${box.height * 100}%`,
+                        }
+                      : {
+                          left: `${(box.x / pageSize.width) * 100}%`,
+                          top: `${(box.y / pageSize.height) * 100}%`,
+                          width: `${(box.width / pageSize.width) * 100}%`,
+                          height: `${(box.height / pageSize.height) * 100}%`,
+                        }
+                  }
                 />
               )}
               {loading && <div className="absolute inset-0 bg-white/70" aria-hidden="true" />}
