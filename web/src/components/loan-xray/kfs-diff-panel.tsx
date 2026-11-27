@@ -8,6 +8,7 @@ import { TenureInput } from "./tenure-input";
 import { KfsDiffSummary } from "./result-summary";
 import { calculateLoan, formatINR, formatTenure } from "@/lib/math";
 import { computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
+import { toApiLoanInputs } from "@/lib/loan-api";
 import { toLoanResult } from "@/lib/m8-adapters";
 import { MOTION_TRANSITION } from "@/lib/motion";
 import { SAMPLE_LABEL, SAMPLE_OFFER, SAMPLE_OFFER_B } from "@/lib/sample-offer";
@@ -67,11 +68,11 @@ export function KfsDiffPanel({ onClose }: KfsDiffPanelProps) {
     const timer = window.setTimeout(() => {
       Promise.all([
         computeFinanceApi({
-          loan: toInputs(left),
+          loan: toApiLoanInputs(toInputs(left)),
           survival: { salary: 40_000, expenses: 24_000, existing_emis: 0, new_emi: left.emi ?? 0 },
         }),
         computeFinanceApi({
-          loan: toInputs(right),
+          loan: toApiLoanInputs(toInputs(right)),
           survival: { salary: 40_000, expenses: 24_000, existing_emis: 0, new_emi: right.emi ?? 0 },
         }),
       ])

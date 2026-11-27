@@ -29,7 +29,7 @@ interface Metric {
 function LowerAprBadge({ className }: { className?: string }) {
   return (
     <span
-      className={`inline-flex items-center rounded-pill bg-[#E6F5EC] px-2.5 py-[3px] text-[12px] font-medium text-[#1F7A55] ${className ?? ""}`}
+      className={`inline-flex items-center rounded-pill bg-mint-tint px-2.5 py-[3px] text-[12px] font-medium text-mint-ink ${className ?? ""}`}
     >
       Lower APR
     </span>

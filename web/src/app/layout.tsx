@@ -18,7 +18,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Set the preference before first paint: no flash, no hydration mismatch. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem('arthacheck-theme');document.documentElement.dataset.theme=t==='dark'?'dark':'light'}catch(e){document.documentElement.dataset.theme='light'}`,
+          }}
+        />
+      </head>
       <body className="min-h-dvh bg-canvas font-sans text-ink antialiased">
         <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
       </body>

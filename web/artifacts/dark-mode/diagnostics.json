@@ -1,0 +1,1135 @@
+{
+  "base": "http://localhost:3000",
+  "capturedAt": "2026-11-27T13:04:17.426Z",
+  "checks": [
+    {
+      "state": "01-entry",
+      "theme": "light",
+      "viewport": "desktop",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/01-entry-light-desktop.png",
+      "persisted": "light",
+      "stored": "light",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "—",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "—",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to dark mode",
+        "pressed": "false",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "01-entry",
+      "theme": "light",
+      "viewport": "mobile",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/01-entry-light-mobile.png",
+      "persisted": "light",
+      "stored": "light",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "—",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "—",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to dark mode",
+        "pressed": "false",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "01-entry",
+      "theme": "dark",
+      "viewport": "desktop",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/01-entry-dark-desktop.png",
+      "persisted": "dark",
+      "stored": "dark",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "—",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "—",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to light mode",
+        "pressed": "true",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "01-entry",
+      "theme": "dark",
+      "viewport": "mobile",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/01-entry-dark-mobile.png",
+      "persisted": "dark",
+      "stored": "dark",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "—",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "—",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to light mode",
+        "pressed": "true",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "02-manual",
+      "theme": "light",
+      "viewport": "desktop",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/02-manual-light-desktop.png",
+      "persisted": "light",
+      "stored": "light",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "—",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to dark mode",
+        "pressed": "false",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "02-manual",
+      "theme": "light",
+      "viewport": "mobile",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/02-manual-light-mobile.png",
+      "persisted": "light",
+      "stored": "light",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "—",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to dark mode",
+        "pressed": "false",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "02-manual",
+      "theme": "dark",
+      "viewport": "desktop",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/02-manual-dark-desktop.png",
+      "persisted": "dark",
+      "stored": "dark",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "—",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to light mode",
+        "pressed": "true",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "02-manual",
+      "theme": "dark",
+      "viewport": "mobile",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/02-manual-dark-mobile.png",
+      "persisted": "dark",
+      "stored": "dark",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "—",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to light mode",
+        "pressed": "true",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "03-receipt",
+      "theme": "light",
+      "viewport": "desktop",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/03-receipt-light-desktop.png",
+      "persisted": "light",
+      "stored": "light",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "₹1,00,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹94,800",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹94,800",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "−₹5,200",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹1,20,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹1,20,000",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to dark mode",
+        "pressed": "false",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "03-receipt",
+      "theme": "light",
+      "viewport": "mobile",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/03-receipt-light-mobile.png",
+      "persisted": "light",
+      "stored": "light",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "₹1,00,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹94,800",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹94,800",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "−₹5,200",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹1,20,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹1,20,000",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to dark mode",
+        "pressed": "false",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "03-receipt",
+      "theme": "dark",
+      "viewport": "desktop",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/03-receipt-dark-desktop.png",
+      "persisted": "dark",
+      "stored": "dark",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "₹1,00,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹94,800",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹94,800",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "−₹5,200",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹1,20,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹1,20,000",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to light mode",
+        "pressed": "true",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "03-receipt",
+      "theme": "dark",
+      "viewport": "mobile",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/03-receipt-dark-mobile.png",
+      "persisted": "dark",
+      "stored": "dark",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "₹1,00,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹94,800",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹94,800",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "−₹5,200",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹1,20,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹1,20,000",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to light mode",
+        "pressed": "true",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "04-diff",
+      "theme": "light",
+      "viewport": "desktop",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/04-diff-light-desktop.png",
+      "persisted": "light",
+      "stored": "light",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "₹26.6",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹39.2",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹26.6",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹39.2",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹94,800",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹1,25,000",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to dark mode",
+        "pressed": "false",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "04-diff",
+      "theme": "light",
+      "viewport": "mobile",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/04-diff-light-mobile.png",
+      "persisted": "light",
+      "stored": "light",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "₹26.6",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹39.2",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹26.6",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹39.2",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹94,800",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹1,25,000",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to dark mode",
+        "pressed": "false",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "04-diff",
+      "theme": "dark",
+      "viewport": "desktop",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/04-diff-dark-desktop.png",
+      "persisted": "dark",
+      "stored": "dark",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "₹26.6",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹39.2",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹26.6",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹39.2",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹94,800",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹1,25,000",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to light mode",
+        "pressed": "true",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "04-diff",
+      "theme": "dark",
+      "viewport": "mobile",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/04-diff-dark-mobile.png",
+      "persisted": "dark",
+      "stored": "dark",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "₹26.6",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹39.2",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹26.6",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹39.2",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹94,800",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹1,25,000",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to light mode",
+        "pressed": "true",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "05-audit",
+      "theme": "light",
+      "viewport": "desktop",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/05-audit-light-desktop.png",
+      "persisted": "light",
+      "stored": "light",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "₹94,800",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹1,20,000",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to dark mode",
+        "pressed": "false",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "05-audit",
+      "theme": "light",
+      "viewport": "mobile",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/05-audit-light-mobile.png",
+      "persisted": "light",
+      "stored": "light",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "₹94,800",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹1,20,000",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to dark mode",
+        "pressed": "false",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "05-audit",
+      "theme": "dark",
+      "viewport": "desktop",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/05-audit-dark-desktop.png",
+      "persisted": "dark",
+      "stored": "dark",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "₹94,800",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹1,20,000",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to light mode",
+        "pressed": "true",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "05-audit",
+      "theme": "dark",
+      "viewport": "mobile",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/05-audit-dark-mobile.png",
+      "persisted": "dark",
+      "stored": "dark",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "₹94,800",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "₹1,20,000",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to light mode",
+        "pressed": "true",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "06-budget",
+      "theme": "light",
+      "viewport": "desktop",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/06-budget-light-desktop.png",
+      "persisted": "light",
+      "stored": "light",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "Testing New Loan: ₹5,000 / mo EMI",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "· Sanctioned ₹1,00,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "-₹1,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "+₹1,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to dark mode",
+        "pressed": "false",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "06-budget",
+      "theme": "light",
+      "viewport": "mobile",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/06-budget-light-mobile.png",
+      "persisted": "light",
+      "stored": "light",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "Testing New Loan: ₹5,000 / mo EMI",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "· Sanctioned ₹1,00,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "-₹1,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "+₹1,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to dark mode",
+        "pressed": "false",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "06-budget",
+      "theme": "dark",
+      "viewport": "desktop",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/06-budget-dark-desktop.png",
+      "persisted": "dark",
+      "stored": "dark",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "Testing New Loan: ₹5,000 / mo EMI",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "· Sanctioned ₹1,00,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "-₹1,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "+₹1,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to light mode",
+        "pressed": "true",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "06-budget",
+      "theme": "dark",
+      "viewport": "mobile",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/06-budget-dark-mobile.png",
+      "persisted": "dark",
+      "stored": "dark",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "Testing New Loan: ₹5,000 / mo EMI",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "· Sanctioned ₹1,00,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "-₹1,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "+₹1,000",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": {
+        "label": "Switch to light mode",
+        "pressed": "true",
+        "w": 48,
+        "h": 48
+      }
+    },
+    {
+      "state": "07-tokens",
+      "theme": "light",
+      "viewport": "desktop",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/07-tokens-light-desktop.png",
+      "persisted": "light",
+      "stored": "light",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "#F5F4F0",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#FFFFFF",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#E8E6DF",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#14130F",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#4A4840",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#6B685F",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": null
+    },
+    {
+      "state": "07-tokens",
+      "theme": "light",
+      "viewport": "mobile",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/07-tokens-light-mobile.png",
+      "persisted": "light",
+      "stored": "light",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "#F5F4F0",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#FFFFFF",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#E8E6DF",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#14130F",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#4A4840",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#6B685F",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": null
+    },
+    {
+      "state": "07-tokens",
+      "theme": "dark",
+      "viewport": "desktop",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/07-tokens-dark-desktop.png",
+      "persisted": "dark",
+      "stored": "dark",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "#F5F4F0",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#FFFFFF",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#E8E6DF",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#14130F",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#4A4840",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#6B685F",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": null
+    },
+    {
+      "state": "07-tokens",
+      "theme": "dark",
+      "viewport": "mobile",
+      "screenshot": "/home/dhon1/ArthaCheck/web/artifacts/dark-mode/07-tokens-dark-mobile.png",
+      "persisted": "dark",
+      "stored": "dark",
+      "overflow": false,
+      "smallTargets": [],
+      "contrastFailures": [],
+      "contrastFailureCount": 0,
+      "figures": [
+        {
+          "text": "#F5F4F0",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#FFFFFF",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#E8E6DF",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#14130F",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#4A4840",
+          "numeric": "tabular-nums slashed-zero"
+        },
+        {
+          "text": "#6B685F",
+          "numeric": "tabular-nums slashed-zero"
+        }
+      ],
+      "toggle": null
+    },
+    {
+      "state": "08-toggle-interaction",
+      "theme": "light",
+      "viewport": "desktop",
+      "motion": "no-preference",
+      "before": "light",
+      "after": {
+        "theme": "dark",
+        "stored": "dark"
+      }
+    },
+    {
+      "state": "08-toggle-interaction",
+      "theme": "light",
+      "viewport": "desktop",
+      "motion": "reduce",
+      "before": "light",
+      "after": {
+        "theme": "dark",
+        "stored": "dark"
+      }
+    },
+    {
+      "state": "08-toggle-interaction",
+      "theme": "dark",
+      "viewport": "desktop",
+      "motion": "no-preference",
+      "before": "dark",
+      "after": {
+        "theme": "light",
+        "stored": "light"
+      }
+    },
+    {
+      "state": "08-toggle-interaction",
+      "theme": "dark",
+      "viewport": "desktop",
+      "motion": "reduce",
+      "before": "dark",
+      "after": {
+        "theme": "light",
+        "stored": "light"
+      }
+    }
+  ],
+  "consoleErrors": []
+}

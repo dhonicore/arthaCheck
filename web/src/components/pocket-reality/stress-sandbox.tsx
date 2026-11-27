@@ -96,7 +96,7 @@ export function StressSandbox({
               step={1}
               value={[incomeChangePercent]}
               onValueChange={(vals) => onIncomeChange(vals[0] ?? 0)}
-              className="min-h-12 [&_[data-slot=slider-range]]:bg-ink [&_[data-slot=slider-thumb]]:size-6 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb]]:border-ink [&_[data-slot=slider-thumb]]:bg-surface [&_[data-slot=slider-thumb]]:after:-inset-3 [&_[data-slot=slider-track]]:h-2 [&_[data-slot=slider-track]]:bg-[#E1DFD7]"
+              className="min-h-12 [&_[data-slot=slider-range]]:bg-ink [&_[data-slot=slider-thumb]]:size-6 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb]]:border-ink [&_[data-slot=slider-thumb]]:bg-surface [&_[data-slot=slider-thumb]]:after:-inset-3 [&_[data-slot=slider-track]]:h-2 [&_[data-slot=slider-track]]:bg-field-border"
             />
           </div>
 
@@ -138,7 +138,7 @@ export function StressSandbox({
               step={500}
               value={[unexpectedExpense]}
               onValueChange={(vals) => onUnexpectedExpenseChange(vals[0] ?? 0)}
-              className="min-h-12 [&_[data-slot=slider-range]]:bg-ink [&_[data-slot=slider-thumb]]:size-6 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb]]:border-ink [&_[data-slot=slider-thumb]]:bg-surface [&_[data-slot=slider-thumb]]:after:-inset-3 [&_[data-slot=slider-track]]:h-2 [&_[data-slot=slider-track]]:bg-[#E1DFD7]"
+              className="min-h-12 [&_[data-slot=slider-range]]:bg-ink [&_[data-slot=slider-thumb]]:size-6 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb]]:border-ink [&_[data-slot=slider-thumb]]:bg-surface [&_[data-slot=slider-thumb]]:after:-inset-3 [&_[data-slot=slider-track]]:h-2 [&_[data-slot=slider-track]]:bg-field-border"
             />
           </div>
 
@@ -159,7 +159,7 @@ export function StressSandbox({
                   aria-pressed={active}
                   className={`inline-flex min-h-12 items-center rounded-pill border px-3.5 text-[12px] font-medium transition-colors focus-visible:outline-none ${
                     active
-                      ? "border-ink bg-ink text-light"
+                      ? "border-ink bg-ink text-on-ink"
                       : "border-hairline bg-sandbox/70 text-ink hover:bg-sandbox"
                   }`}
                 >

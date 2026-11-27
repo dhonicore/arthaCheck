@@ -78,6 +78,30 @@
   --color-tab-track: var(--tab-track);
   --color-apr-muted: var(--apr-muted);
   --color-pill-ink: var(--pill-ink);
+
+  /* Dark-mode semantic extensions. Light values are identical to the
+   * original literals, so the default theme is byte-for-byte unchanged. */
+  --color-action-ink: var(--action-ink);
+  --color-on-ink: var(--on-ink);
+  --color-light-ink: var(--light-ink);
+  --color-light-hover: var(--light-hover);
+  --color-ink-hover: var(--ink-hover);
+  --color-placeholder: var(--placeholder);
+  --color-underline: var(--underline);
+  --color-border-strong: var(--border-strong);
+  --color-border-hover: var(--border-hover);
+  --color-field-hover: var(--field-hover);
+  --color-mint-border: var(--mint-border);
+  --color-mint-tint: var(--mint-tint);
+  --color-danger-border: var(--danger-border);
+  --color-amber-border: var(--amber-border);
+  --color-amber-tint: var(--amber-tint);
+  --color-danger-bright: var(--danger-bright);
+  --color-dark-secondary: var(--dark-secondary);
+  --color-dark-arrow: var(--dark-arrow);
+  --color-canvas-tint: var(--canvas-tint);
+  --color-logo-mark: var(--logo-mark);
+  --color-selection: var(--selection);
 }
 
 :root {
@@ -118,6 +142,30 @@
   --danger-ink: #8f1d15;
   --pill-dot: #2fa876;
 
+  /* Semantic extensions — light values match the previous literals exactly. */
+  --action-ink: var(--light);
+  --on-ink: var(--light);
+  --light-ink: #0f1411;
+  --light-hover: #eae6dc;
+  --ink-hover: #24221c;
+  --placeholder: #9b978c;
+  --underline: #cfccc2;
+  --border-strong: #d9d6cc;
+  --border-hover: #bdb9ad;
+  --field-hover: #f9f7f2;
+  --mint-border: #bde5cc;
+  --mint-tint: #e6f5ec;
+  --amber-border: #f6d28b;
+  --amber-tint: #fef3c7;
+  --danger-bright: #d62a20; /* AA on --shock-tint (#FEF2F2): 4.56:1 */
+  --dark-secondary: #d9ded8;
+  --dark-arrow: #4b554d;
+  --canvas-tint: rgba(245, 244, 240, 0.92);
+  --logo-mark: #0f1411;
+  --selection: #ddf2e6;
+  --focus-ring: rgba(20, 19, 15, 0.12);
+  --shadow-subtle: 0 1px 2px rgba(20, 19, 15, 0.06);
+
   /* Type stacks */
   --font-ui: "Geist", "Geist 24pt", system-ui, -apple-system, sans-serif;
   --font-editorial: "Instrument Serif", "Iowan Old Style", Georgia, serif;
@@ -151,7 +199,7 @@
   --popover: var(--surface);
   --popover-foreground: var(--ink);
   --primary: var(--action);
-  --primary-foreground: var(--light);
+  --primary-foreground: var(--action-ink);
   --secondary: var(--sandbox);
   --secondary-foreground: var(--ink);
   --muted: var(--sandbox);
@@ -166,7 +214,7 @@
   --sidebar: var(--surface);
   --sidebar-foreground: var(--ink);
   --sidebar-primary: var(--action);
-  --sidebar-primary-foreground: var(--light);
+  --sidebar-primary-foreground: var(--action-ink);
   --sidebar-accent: var(--sandbox);
   --sidebar-accent-foreground: var(--ink);
   --sidebar-border: var(--hairline);
@@ -176,6 +224,73 @@
   --chart-3: var(--ink);
   --chart-4: var(--danger);
   --chart-5: var(--muted-ink);
+}
+
+/* Warm charcoal night theme. Only semantic tokens change; every component,
+ * primitive, chart and interaction keeps its light-theme structure. */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --canvas: #111310;
+  --surface: #1c211d;
+  --field: #171b18;
+  --dark: #0b0d0b;
+  --light: #edece5;
+  --sandbox: #1a1f1b;
+
+  --hairline: #2c332d;
+  --divider: #262c27;
+  --field-border: #343c35;
+  --tab-track: #232923;
+  --danger-border: #5a2a27;
+  --shock-tint: #2a1614;
+
+  --ink: #edece5;
+  --label: #c7c8c0;
+  --muted-ink: #a3a79e;
+  --apr-muted: #9ba39b;
+  --pill-ink: #c9d2cb;
+
+  --action: #edece5;
+  --action-ink: #111310;
+  --on-ink: #111310;
+  --light-ink: #111310;
+  --light-hover: #dcdcd4;
+  --ink-hover: #dcdcd4;
+  --placeholder: #8a9188;
+  --underline: #6f776f;
+  --border-strong: #3a423b;
+  --border-hover: #4d574f;
+  --field-hover: #1f2520;
+  --logo-mark: #edece5;
+  --dark-secondary: #c7c8c0;
+  --dark-arrow: #9ba39b;
+  --canvas-tint: rgba(17, 19, 16, 0.92);
+  --selection: #264a3a;
+  --focus-ring: rgba(237, 236, 229, 0.24);
+
+  --mint: #7dd3a8;
+  --mint-ink: #8fe3bd;
+  --mint-border: #2f5c46;
+  --mint-tint: #173024;
+  --amber: #f2b26b;
+  --amber-ink: #f7c98a;
+  --amber-border: #6b4a24;
+  --amber-tint: #322615;
+  --danger: #f87171;
+  --danger-ink: #fca5a5;
+  --danger-bright: #f87171;
+  --pill-dot: #7dd3a8;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3),
+    0 12px 32px -12px rgba(0, 0, 0, 0.55);
+  --shadow-dark: 0 2px 4px rgba(0, 0, 0, 0.5),
+    0 32px 64px -24px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-pop: 0 1px 2px rgba(0, 0, 0, 0.3),
+    0 8px 24px -8px rgba(0, 0, 0, 0.5);
+  --shadow-input: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 @layer base {
@@ -210,7 +325,7 @@
   }
 
   ::selection {
-    background: #ddf2e6;
+    background: var(--selection);
     color: var(--ink);
   }
 
@@ -219,7 +334,7 @@
     outline: 2px solid transparent;
     outline-offset: 2px;
     border-color: var(--ink);
-    box-shadow: 0 0 0 3px rgba(20, 19, 15, 0.12);
+    box-shadow: 0 0 0 3px var(--focus-ring);
   }
 }
 

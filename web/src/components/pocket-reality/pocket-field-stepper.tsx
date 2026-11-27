@@ -104,7 +104,7 @@ export function PocketFieldStepper({
             onBlur={handleBlur}
             aria-invalid={Boolean(message)}
             aria-describedby={`${words ? wordsId : ""} ${message ? errorId : ""}`.trim() || undefined}
-            className="h-[52px] rounded-[12px] border-field-border bg-field py-0 pr-3 pl-9 text-[17px] font-medium tabular-figures shadow-[inset_0_1px_2px_rgba(20,19,15,0.04)] focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 md:text-[17px]"
+            className="h-[52px] rounded-[12px] border-field-border bg-field py-0 pr-3 pl-9 text-[17px] font-medium tabular-figures shadow-[var(--shadow-input)] focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 md:text-[17px]"
           />
         </div>
 

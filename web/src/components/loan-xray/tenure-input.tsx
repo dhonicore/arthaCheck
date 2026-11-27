@@ -105,7 +105,7 @@ export function TenureInput({
           onBlur={handleBlur}
           aria-invalid={Boolean(message)}
           aria-describedby={message ? errorId : undefined}
-          className="h-[52px] rounded-[12px] border-field-border bg-field py-0 pl-4 pr-20 text-[17px] font-medium tabular-figures shadow-[inset_0_1px_2px_rgba(20,19,15,0.04)] placeholder:text-[#9B978C] focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 md:text-[17px]"
+          className="h-[52px] rounded-[12px] border-field-border bg-field py-0 pl-4 pr-20 text-[17px] font-medium tabular-figures shadow-[var(--shadow-input)] placeholder:text-placeholder focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 md:text-[17px]"
         />
         <span
           aria-hidden="true"

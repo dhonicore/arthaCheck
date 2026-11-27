@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useReducedMotion } from "motion/react";
 import { Logomark } from "@/components/loan-xray/logomark";
 import { PrivacyPill } from "@/components/loan-xray/privacy-pill";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { formatINR } from "@/lib/math";
 import { computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
 import { loadAuditSession } from "@/lib/audit-session";
@@ -275,7 +276,10 @@ export function PocketRealityScreen({
               ArthaCheck
             </span>
           </Link>
-          <PrivacyPill active={false} />
+          <div className="flex items-center gap-1 sm:gap-2">
+            <PrivacyPill active={false} />
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 

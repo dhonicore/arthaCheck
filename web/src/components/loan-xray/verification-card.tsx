@@ -68,7 +68,7 @@ export function VerificationCard({
     <section
       aria-labelledby="verification-heading"
       data-testid="verification-card"
-      className="mt-6 rounded-[16px] border border-[#F6D28B] bg-[#FEF3C7]/60 p-5"
+      className="mt-6 rounded-[16px] border border-amber-border bg-amber-tint/60 p-5"
     >
       <div className="flex flex-wrap items-start gap-3">
         <AlertCircle className="mt-0.5 size-5 shrink-0 text-amber-ink" aria-hidden="true" />
@@ -87,7 +87,7 @@ export function VerificationCard({
         {names.map((name) => {
           const field = fieldsByName[name];
           return (
-            <div key={name} className="rounded-[12px] border border-[#F6D28B] bg-surface p-3">
+            <div key={name} className="rounded-[12px] border border-amber-border bg-surface p-3">
               <label htmlFor={`verify-${name}`} className="text-[12px] font-medium text-label">
                 {LABELS[name] ?? name}
               </label>
@@ -96,7 +96,7 @@ export function VerificationCard({
                 inputMode="decimal"
                 value={values[name] ?? ""}
                 onChange={(event) => setValues((current) => ({ ...current, [name]: event.target.value }))}
-                className="mt-2 h-[52px] rounded-[12px] border-[#F6D28B] bg-field px-3 text-[16px] tabular-figures focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15"
+                className="mt-2 h-[52px] rounded-[12px] border-amber-border bg-field px-3 text-[16px] tabular-figures focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15"
               />
               <p className="mt-1.5 text-[11px] leading-relaxed text-muted-ink">
                 {field?.source?.quote ? `“${field.source.quote}”` : "No source quote was found."}
@@ -112,7 +112,7 @@ export function VerificationCard({
         onClick={confirm}
         disabled={busy}
         data-testid="confirm-extracted-fields"
-        className="mt-4 min-h-12 rounded-[14px] bg-ink px-5 text-[13px] text-light hover:bg-[#24221C]"
+        className="mt-4 min-h-12 rounded-[14px] bg-ink px-5 text-[13px] text-on-ink hover:bg-ink-hover"
       >
         {busy ? "Confirming…" : "Confirm figures & calculate"}
       </Button>

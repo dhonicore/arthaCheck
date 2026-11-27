@@ -255,7 +255,7 @@ export function FamilyVerdictCard({ data }: { data: ShareData }) {
           type="button"
           data-testid="share-verdict"
           onClick={shareVerdict}
-          className="min-h-12 rounded-[14px] bg-ink px-5 text-[13px] text-light hover:bg-[#24221C]"
+          className="min-h-12 rounded-[14px] bg-ink px-5 text-[13px] text-on-ink hover:bg-ink-hover"
         >
           <Share2 className="size-4" aria-hidden="true" />
           Share Verdict Image

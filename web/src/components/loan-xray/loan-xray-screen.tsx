@@ -24,6 +24,7 @@ import { auditResponseFlags, toLoanResult } from "@/lib/m8-adapters";
 import type { AuditResponse, OcrSpan, SourceType } from "@/lib/m8-types";
 import { saveAuditSession } from "@/lib/audit-session";
 import { VerificationCard } from "./verification-card";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 type View = "entry" | "receipt" | "diff" | "audit";
 type EntryTab = "scan" | "manual";
@@ -277,7 +278,10 @@ export function LoanXRayScreen() {
               ArthaCheck
             </span>
           </div>
-          <PrivacyPill active={scrubbedOnce} />
+          <div className="flex items-center gap-1 sm:gap-2">
+            <PrivacyPill active={scrubbedOnce} />
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
@@ -309,7 +313,7 @@ export function LoanXRayScreen() {
           {auditError && (
             <div
               role="alert"
-              className="mb-4 rounded-[12px] border border-[#F5C2C0] bg-shock-tint px-4 py-3 text-[13px] leading-relaxed text-danger"
+              className="mb-4 rounded-[12px] border border-danger-border bg-shock-tint px-4 py-3 text-[13px] leading-relaxed text-danger"
             >
               {auditError}
             </div>
@@ -426,13 +430,13 @@ export function LoanXRayScreen() {
           </button>
 
           <div
-            className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-[rgba(245,244,240,0.92)] px-4 pt-4 backdrop-blur-sm xl:hidden"
+            className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas-tint px-4 pt-4 backdrop-blur-sm xl:hidden"
             style={{ paddingBottom: "max(28px, env(safe-area-inset-bottom))" }}
           >
             <button
               type="button"
               onClick={editLoan}
-              className="flex h-[52px] w-full items-center justify-center rounded-[14px] bg-ink text-[15px] font-medium text-light transition-colors hover:bg-[#24221C] focus-visible:outline-none"
+              className="flex h-[52px] w-full items-center justify-center rounded-[14px] bg-ink text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
             >
               Edit loan
             </button>

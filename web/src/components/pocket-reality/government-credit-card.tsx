@@ -100,7 +100,7 @@ export function GovernmentCreditCard({
             onClick={() => setPurpose(option.id)}
             className={`min-h-12 rounded-pill px-4 text-[12px] font-medium ${
               purpose === option.id
-                ? "border-ink bg-ink text-light hover:bg-[#24221C]"
+                ? "border-ink bg-ink text-on-ink hover:bg-ink-hover"
                 : "border-hairline bg-surface text-ink hover:bg-sandbox"
             }`}
           >
@@ -139,9 +139,9 @@ export function GovernmentCreditCard({
                   <span
                     className={`rounded-pill border px-2.5 py-1 text-[11px] font-medium ${
                       row.status === "worth_checking"
-                        ? "border-[#BDE5CC] bg-[#E6F5EC] text-mint-ink"
+                        ? "border-mint-border bg-mint-tint text-mint-ink"
                         : row.status === "check_conditions"
-                          ? "border-[#F6D28B] bg-[#FEF3C7] text-amber-ink"
+                          ? "border-amber-border bg-amber-tint text-amber-ink"
                           : "border-hairline bg-surface text-muted-ink"
                     }`}
                   >
@@ -228,7 +228,7 @@ function YesNoToggle({
             onClick={() => onChange(answer)}
             className={`min-h-12 min-w-[72px] rounded-[10px] px-4 text-[12px] ${
               value === answer
-                ? "border-ink bg-ink text-light hover:bg-[#24221C]"
+                ? "border-ink bg-ink text-on-ink hover:bg-ink-hover"
                 : "border-hairline bg-surface text-ink hover:bg-field"
             }`}
           >

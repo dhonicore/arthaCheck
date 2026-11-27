@@ -49,7 +49,7 @@ export function SurvivalCards({
             aria-pressed={result.shockMode === "emergency_5000"}
             className={`inline-flex min-h-12 items-center rounded-[9px] px-3 text-[12px] transition-colors ${
               result.shockMode === "emergency_5000"
-                ? "bg-surface font-medium text-ink shadow-[0_1px_2px_rgba(20,19,15,0.06)]"
+                ? "bg-surface font-medium text-ink shadow-[var(--shadow-subtle)]"
                 : "text-muted-ink hover:text-ink"
             }`}
           >
@@ -61,7 +61,7 @@ export function SurvivalCards({
             aria-pressed={result.shockMode === "pay_drop_10"}
             className={`inline-flex min-h-12 items-center rounded-[9px] px-3 text-[12px] transition-colors ${
               result.shockMode === "pay_drop_10"
-                ? "bg-surface font-medium text-ink shadow-[0_1px_2px_rgba(20,19,15,0.06)]"
+                ? "bg-surface font-medium text-ink shadow-[var(--shadow-subtle)]"
                 : "text-muted-ink hover:text-ink"
             }`}
           >
@@ -86,12 +86,12 @@ export function SurvivalCards({
                 formatter={formatSignedINR}
                 instant={instant}
                 className={`text-[28px] font-semibold tracking-[-0.02em] ${
-                  plannedCopy.isNegative ? "text-[#DC2626]" : "text-ink"
+                  plannedCopy.isNegative ? "text-danger-bright" : "text-ink"
                 }`}
               />
               <span
                 className={`text-[13px] font-medium ${
-                  plannedCopy.isNegative ? "text-[#DC2626]" : "text-mint-ink"
+                  plannedCopy.isNegative ? "text-danger-bright" : "text-mint-ink"
                 }`}
               >
                 {plannedCopy.suffix}
@@ -129,12 +129,12 @@ export function SurvivalCards({
                 formatter={formatSignedINR}
                 instant={instant}
                 className={`text-[28px] font-semibold tracking-[-0.02em] ${
-                  realCopy.isNegative ? "text-[#DC2626]" : "text-ink"
+                  realCopy.isNegative ? "text-danger-bright" : "text-ink"
                 }`}
               />
               <span
                 className={`text-[13px] font-medium ${
-                  realCopy.isNegative ? "text-[#DC2626]" : "text-amber-ink"
+                  realCopy.isNegative ? "text-danger-bright" : "text-amber-ink"
                 }`}
               >
                 {realCopy.suffix}
@@ -151,8 +151,8 @@ export function SurvivalCards({
         {/* Card 3 — Shock Month (₹5,000 Emergency / 10% Pay Drop) */}
         <article
           data-testid="survival-card-shock"
-          style={{ backgroundColor: "#FEF2F2" }}
-          className="flex flex-col justify-between rounded-card border border-[#F5C2C0] bg-[#FEF2F2] p-5 shadow-card"
+          style={{ backgroundColor: "var(--shock-tint)" }}
+          className="flex flex-col justify-between rounded-card border border-danger-border bg-shock-tint p-5 shadow-card"
         >
           <div>
             <h3 className="text-[14px] font-semibold text-ink">
@@ -172,13 +172,13 @@ export function SurvivalCards({
                 formatter={formatSignedINR}
                 instant={instant}
                 className={`text-[28px] font-semibold tracking-[-0.02em] ${
-                  shockCopy.isNegative ? "text-[#DC2626]" : "text-ink"
+                  shockCopy.isNegative ? "text-danger-bright" : "text-ink"
                 }`}
               />
               <span
-                style={{ color: shockCopy.isNegative ? "#DC2626" : undefined }}
+                style={{ color: shockCopy.isNegative ? "var(--danger-bright)" : undefined }}
                 className={`text-[13px] font-medium ${
-                  shockCopy.isNegative ? "text-[#DC2626]" : "text-mint-ink"
+                  shockCopy.isNegative ? "text-danger-bright" : "text-mint-ink"
                 }`}
               >
                 {shockCopy.suffix}
@@ -189,7 +189,7 @@ export function SurvivalCards({
           <div
             className={`mt-4 flex items-start gap-2 border-t pt-3 text-[12px] leading-relaxed ${
               result.shockBounceRisk
-                ? "border-[#F5C2C0] text-[#DC2626]"
+                ? "border-danger-border text-danger-bright"
                 : "border-hairline text-label"
             }`}
           >

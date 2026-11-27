@@ -51,7 +51,13 @@ async function post<T>(path: string, body: unknown, timeout = DEFAULT_TIMEOUT): 
 }
 
 export interface FinanceRequestPayload {
-  loan: { principal: number; emi: number; tenure: number; deductions?: number };
+  loan: {
+    principal: number;
+    emi: number;
+    tenure: number;
+    deductions?: number;
+    foreclosure_penalty?: number;
+  };
   survival: {
     salary: number;
     expenses: number;

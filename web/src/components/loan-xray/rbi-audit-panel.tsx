@@ -97,7 +97,7 @@ export function RbiAuditPanel({
         <ol className="mt-4 space-y-3">
           {CHECKLIST.map((step) => (
             <li key={step} className="flex items-start gap-2.5 text-[13px] text-ink">
-              <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full bg-mint text-[#0F1411]">
+              <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full bg-mint text-light-ink">
                 <Check className="size-3" aria-hidden="true" />
               </span>
               <span>{step}</span>
@@ -192,21 +192,21 @@ export function RbiAuditPanel({
           type="button"
           onClick={onBudget}
           disabled={emi === null}
-          className="hidden min-h-12 items-center gap-2 rounded-[12px] bg-ink px-5 text-[13px] font-medium text-light transition-colors hover:bg-[#24221C] focus-visible:outline-none disabled:opacity-45 xl:inline-flex"
+          className="hidden min-h-12 items-center gap-2 rounded-[12px] bg-ink px-5 text-[13px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:opacity-45 xl:inline-flex"
         >
           {ctaLabel}
         </button>
       </div>
 
       <div
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-[rgba(245,244,240,0.92)] px-4 pt-4 backdrop-blur-sm xl:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas-tint px-4 pt-4 backdrop-blur-sm xl:hidden"
         style={{ paddingBottom: "max(28px, env(safe-area-inset-bottom))" }}
       >
         <button
           type="button"
           onClick={onBudget}
           disabled={emi === null}
-          className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-ink text-[14px] font-medium text-light transition-colors hover:bg-[#24221C] focus-visible:outline-none disabled:opacity-45"
+          className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-ink text-[14px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:opacity-45"
         >
           {ctaLabel}
           <ArrowRight className="size-4" aria-hidden="true" />

@@ -80,7 +80,7 @@ export function AprPanel({
           <motion.div style={figureStyle} className="will-change-transform">
             <p
               id="true-apr-heading"
-              className="text-[12px] font-medium leading-4 uppercase tracking-[0.12em] text-[#9BA39B]"
+              className="text-[12px] font-medium leading-4 uppercase tracking-[0.12em] text-apr-muted"
             >
               <JargonTooltip
                 term="True APR"
@@ -98,10 +98,10 @@ export function AprPanel({
                     variant="serif"
                     className="text-[96px] leading-none tracking-[-0.04em] text-light sm:text-[112px]"
                   />
-                  <span className="font-serif text-[48px] leading-none text-[#9BA39B] sm:text-[56px]">%</span>
+                  <span className="font-serif text-[48px] leading-none text-apr-muted sm:text-[56px]">%</span>
                 </>
               ) : (
-                <span className="font-serif text-[96px] leading-none tracking-[-0.04em] text-[#9BA39B] sm:text-[112px]">
+                <span className="font-serif text-[96px] leading-none tracking-[-0.04em] text-apr-muted sm:text-[112px]">
                   —
                 </span>
               )}
@@ -111,7 +111,7 @@ export function AprPanel({
           <motion.div style={infoStyle} className="will-change-transform">
             <p
               className={`min-h-[41px] max-w-[310px] text-[14px] leading-[1.5] sm:min-h-[44px] sm:text-[15px] ${
-                gapIsCaution ? "text-amber" : "text-[#D9DED8]"
+                gapIsCaution ? "text-amber" : "text-dark-secondary"
               }`}
             >
               {gapSentence}
@@ -125,7 +125,7 @@ export function AprPanel({
                     ? `Cash credited ${barRatios.creditedPercent} percent, upfront deductions ${barRatios.deductionsPercent} percent`
                     : "Haircut bar unavailable until valid loan figures are entered"
                 }
-                className="flex h-2 w-full gap-[3px] overflow-hidden rounded-full bg-white/[0.08]"
+                className="flex h-2 w-full gap-[3px] overflow-hidden rounded-full bg-light/[0.08]"
               >
                 {barVisible && (
                   <>
@@ -144,7 +144,7 @@ export function AprPanel({
                   </>
                 )}
               </div>
-              <div className="mt-2.5 flex items-center justify-between text-[13px] text-[#9BA39B] sm:mt-3">
+              <div className="mt-2.5 flex items-center justify-between text-[13px] text-apr-muted sm:mt-3">
                 <span>Reaches your bank</span>
                 <span>Deducted</span>
               </div>
@@ -154,7 +154,7 @@ export function AprPanel({
               <>
                 <dl className="mt-7 grid grid-cols-2 gap-4 border-t border-white/10 pt-6">
                   <div className="min-w-0">
-                    <dt className="text-[12px] text-[#9BA39B]">Cash in hand</dt>
+                    <dt className="text-[12px] text-apr-muted">Cash in hand</dt>
                     <dd className="mt-1.5 truncate text-[20px] font-medium text-light">
                       {fieldsReady && result ? (
                         <AnimatedFigure value={result.netCash} formatter={formatINR} />
@@ -164,7 +164,7 @@ export function AprPanel({
                     </dd>
                   </div>
                   <div className="min-w-0">
-                    <dt className="text-[12px] text-[#9BA39B]">You pay back</dt>
+                    <dt className="text-[12px] text-apr-muted">You pay back</dt>
                     <dd className="mt-1.5 truncate text-[20px] font-medium text-light">
                       {fieldsReady && result ? (
                         <AnimatedFigure value={result.totalPayback} formatter={formatINR} />
@@ -179,7 +179,7 @@ export function AprPanel({
                   type="button"
                   onClick={onOpenReceipt}
                   disabled={!fieldsReady}
-                  className="mt-7 flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-light text-[15px] font-medium text-[#0F1411] transition-colors hover:bg-[#EAE6DC] focus-visible:border-light focus-visible:ring-2 focus-visible:ring-white/30 disabled:cursor-not-allowed disabled:opacity-45"
+                  className="mt-7 flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-light text-[15px] font-medium text-light-ink transition-colors hover:bg-light-hover focus-visible:border-light focus-visible:ring-2 focus-visible:ring-light/30 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   See full receipt
                   <ArrowRight className="size-4" aria-hidden="true" />

@@ -100,7 +100,7 @@ export function ManualForm({ values, onChange, onClearSample, sampleLoaded }: Ma
           <button
             type="button"
             onClick={onClearSample}
-            className="inline-flex min-h-12 items-center rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-[#CFCCC2] underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none"
+            className="inline-flex min-h-12 items-center rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none"
           >
             Clear sample
           </button>

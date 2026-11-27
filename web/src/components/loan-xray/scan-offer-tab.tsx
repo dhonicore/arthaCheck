@@ -229,11 +229,11 @@ export function ScanOfferTab({
         }}
         className={`flex min-h-[188px] cursor-pointer flex-col items-start gap-4 rounded-[16px] border border-dashed px-5 py-7 text-left transition-colors outline-none focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 sm:flex-row sm:items-center sm:gap-5 sm:px-7 ${
           isDragging
-            ? "border-ink bg-[#F1EFE8]"
-            : "border-[#D9D6CC] bg-field hover:border-[#BDB9AD] hover:bg-[#F9F7F2]"
+            ? "border-ink bg-sandbox"
+            : "border-border-strong bg-field hover:border-border-hover hover:bg-field-hover"
         }`}
       >
-        <div className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-[#F1EFE8] text-ink">
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-sandbox text-ink">
           <Upload className="size-5" aria-hidden="true" />
         </div>
         <div className="min-w-0 flex-1 space-y-1.5">
@@ -267,13 +267,13 @@ export function ScanOfferTab({
             value={pasted}
             onChange={(event) => handlePasteChange(event.target.value)}
             placeholder='e.g. "₹1L pre-approved, ₹5,000 EMI for 24m"'
-            className="min-h-[92px] flex-1 resize-none rounded-[12px] border-field-border bg-field px-4 py-3 text-[16px] text-ink shadow-[inset_0_1px_2px_rgba(20,19,15,0.04)] placeholder:text-[#9B978C] focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 md:text-[16px]"
+            className="min-h-[92px] flex-1 resize-none rounded-[12px] border-field-border bg-field px-4 py-3 text-[16px] text-ink shadow-[var(--shadow-input)] placeholder:text-placeholder focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 md:text-[16px]"
           />
           <Button
             type="button"
             onClick={handleAnalyzePitch}
             disabled={extracting}
-            className="h-[52px] rounded-[14px] bg-ink px-6 text-[15px] font-medium text-light hover:bg-[#24221C] focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 sm:shrink-0"
+            className="h-[52px] rounded-[14px] bg-ink px-6 text-[15px] font-medium text-on-ink hover:bg-ink-hover focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 sm:shrink-0"
           >
             Analyze offer
           </Button>
@@ -284,7 +284,7 @@ export function ScanOfferTab({
         <button
           type="button"
           onClick={onOpenDiff}
-          className="inline-flex min-h-12 items-center gap-2 self-start text-left text-[13px] font-medium text-ink underline decoration-[#CFCCC2] underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none"
+          className="inline-flex min-h-12 items-center gap-2 self-start text-left text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none"
         >
           <Columns2 className="size-4 shrink-0" aria-hidden="true" />
           <span>Compare two offers side-by-side (KFS Diff)</span>
@@ -293,14 +293,14 @@ export function ScanOfferTab({
           <button
             type="button"
             onClick={onTrySample}
-            className="inline-flex min-h-12 items-center self-start rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-[#CFCCC2] underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none sm:self-auto"
+            className="inline-flex min-h-12 items-center self-start rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none sm:self-auto"
           >
             Try a sample offer
           </button>
           <button
             type="button"
             onClick={handleAuditSample}
-            className="inline-flex min-h-12 items-center gap-2 self-start rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-[#CFCCC2] underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none sm:self-auto"
+            className="inline-flex min-h-12 items-center gap-2 self-start rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none sm:self-auto"
           >
             <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
             Audit a sample KFS
@@ -316,7 +316,7 @@ export function ScanOfferTab({
             exit={{ opacity: 0, height: 0 }}
             transition={quickTransition}
             role="alert"
-            className="flex items-start gap-2 rounded-[12px] border border-[#F5C2C0] bg-shock-tint px-4 py-3 text-[13px] leading-relaxed text-danger"
+            className="flex items-start gap-2 rounded-[12px] border border-danger-border bg-shock-tint px-4 py-3 text-[13px] leading-relaxed text-danger"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             {error}
@@ -331,7 +331,7 @@ export function ScanOfferTab({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
             transition={quickTransition}
-            className="space-y-4 rounded-[16px] bg-[#F1EFE8] p-4 sm:p-5"
+            className="space-y-4 rounded-[16px] bg-sandbox p-4 sm:p-5"
           >
             {file && (
               <div className="flex flex-wrap items-center gap-2.5">
@@ -357,10 +357,10 @@ export function ScanOfferTab({
                     <span
                       className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] ${
                         completed
-                          ? "bg-mint text-[#0F1411]"
+                          ? "bg-mint text-light-ink"
                           : active
-                            ? "bg-amber text-[#0F1411]"
-                            : "border border-[#D9D6CC] bg-white/60 text-muted-ink"
+                            ? "bg-amber text-light-ink"
+                            : "border border-border-strong bg-surface/60 text-muted-ink"
                       }`}
                     >
                       {completed ? <Check className="size-3" aria-hidden="true" /> : index + 1}

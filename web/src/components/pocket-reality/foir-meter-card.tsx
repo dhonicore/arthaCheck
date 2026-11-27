@@ -15,10 +15,10 @@ export function FoirMeterCard({ result, instant = false }: FoirMeterCardProps) {
 
   const pillClasses =
     result.foirZone === "safe"
-      ? "border-[#BDE5CC] bg-[#E6F5EC] text-mint-ink"
+      ? "border-mint-border bg-mint-tint text-mint-ink"
       : result.foirZone === "caution"
-        ? "border-[#F6D28B] bg-[#FEF3C7] text-amber-ink"
-        : "border-[#F5C2C0] bg-shock-tint text-danger";
+        ? "border-amber-border bg-amber-tint text-amber-ink"
+        : "border-danger-border bg-shock-tint text-danger";
 
   const barColor =
     result.foirZone === "safe"

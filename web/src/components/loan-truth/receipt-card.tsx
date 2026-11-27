@@ -174,7 +174,7 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit }: ReceiptCard
                 </div>
 
                 {gstRow && gstRow.amount === 0 && (
-                  <p className="text-[12px] leading-relaxed text-[#9B978C]">
+                  <p className="text-[12px] leading-relaxed text-placeholder">
                     GST is 18% of the processing fee you enter.
                   </p>
                 )}
@@ -206,7 +206,7 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit }: ReceiptCard
       <button
         type="button"
         onClick={onEdit}
-        className="hidden h-[52px] w-full items-center justify-center rounded-[14px] bg-ink text-[15px] font-medium text-light transition-colors hover:bg-[#24221C] focus-visible:outline-none xl:flex"
+        className="hidden h-[52px] w-full items-center justify-center rounded-[14px] bg-ink text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none xl:flex"
       >
         Edit loan
       </button>

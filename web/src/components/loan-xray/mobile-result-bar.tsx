@@ -47,7 +47,7 @@ export function MobileResultBar({ result, onTap }: MobileResultBarProps) {
         aria-label={`View full receipt. True APR ${formatPercent(result.trueApr)}. Cash in hand ${formatINR(result.netCash)}.`}
       >
         <span className="flex min-w-0 items-baseline gap-2.5">
-          <span className="text-[10px] font-medium tracking-[0.1em] text-[#9BA39B] uppercase">
+          <span className="text-[10px] font-medium tracking-[0.1em] text-apr-muted uppercase">
             APR
           </span>
           <AnimatedFigure
@@ -56,10 +56,10 @@ export function MobileResultBar({ result, onTap }: MobileResultBarProps) {
             formatter={formatPercent}
             className="text-[15px] font-medium text-light"
           />
-          <span className="text-[#4B554D]" aria-hidden="true">
+          <span className="text-dark-arrow" aria-hidden="true">
             ·
           </span>
-          <span className="truncate text-[12px] text-[#D9DED8]">
+          <span className="truncate text-[12px] text-dark-secondary">
             <AnimatedFigure value={result.netCash} formatter={formatINR} /> in hand
           </span>
         </span>

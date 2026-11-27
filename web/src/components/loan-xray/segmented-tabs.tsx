@@ -63,7 +63,7 @@ function TabButton({
       className={cn(
         "inline-flex min-h-12 items-center justify-center rounded-[9px] px-[18px] text-[14px] whitespace-nowrap transition-colors outline-none",
         active
-          ? "bg-surface font-medium text-ink shadow-[0_1px_2px_rgba(20,19,15,0.06)]"
+          ? "bg-surface font-medium text-ink shadow-[var(--shadow-subtle)]"
           : "font-normal text-muted-ink hover:text-ink"
       )}
     >
