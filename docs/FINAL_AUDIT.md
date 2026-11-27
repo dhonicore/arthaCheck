@@ -108,3 +108,14 @@ This document audits every acceptance criterion in `BUILD_PLAN_V2.md` against th
 | Vercel | Committed `web/` directory, `web/vercel.json` (`outputDirectory: .next`) | `<your permanent production domain>` (placeholder; no domain supplied) | `GET /api/backend/health` reported PASS |
 
 Exact CLI, environment and rollback steps are in `docs/DEPLOYMENT.md`. No secret value appears in Git.
+
+## 6. Post-audit regression verification — `enhancement/apr-card-motion` (2026-11-27)
+
+Verified against `822fcb4` (`feat: add premium dark mode and fix KFS Diff API payload`). Both suites were run with the project's existing runners; no source changes were required.
+
+| Suite | Command | Result |
+| :--- | :--- | :--- |
+| Frontend KFS Diff boundary | `npm --prefix web test -- src/lib/loan-api.test.ts` | **PASS** — Vitest 3.2.7, 1 test file / 4 tests passed (6 ms tests; 776 ms total). Confirms camelCase → snake_case mapping, no extra keys, zero defaults and local/backend view-model parity. |
+| Backend finance API strict schema | `cd backend && uv run pytest tests/test_kfs_diff_api.py -v` | **PASS** — pytest 9.2.0 on Python 3.14.10, 2 tests passed in 1.12 s. Confirms the snake_case payload returns HTTP 200 with `foreclosure_penalty: 1500` and `net_cash: 94800`, while camelCase input still returns HTTP 422. |
+
+Strict Pydantic validation and deterministic Python math are unchanged; the adapter only renames keys at the HTTP boundary. This section extends §1–§5, whose 2026-11-26 audit date predates `bf588c8` and `822fcb4`.

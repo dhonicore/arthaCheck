@@ -8,7 +8,7 @@ They implement `docs/PRODUCT_SPEC.md`, `docs/UI_UX_SPEC.md` and `docs/PREMIUM_UI
 - Before **any** planning, design or UI work, read `DESIGN.md`, `docs/PRODUCT_SPEC.md`, `docs/UI_UX_SPEC.md`, and `docs/BUILD_PLAN_V2.md` (this file's companion).
 - The **product and UI/UX specifications override generic examples** in `docs/PREMIUM_UI_GUIDE.md` (dark palette, Geist font, Linear/Vercel look, blue accent, 3-column grids, two-scheme comparison example).
 - `docs/PRODUCT_DESIGN.md`, the old `BUILD_PLAN.md` and `README.md` describe the superseded V1 app. Where they conflict with the V2 specs, **the V2 specs win**. Never reintroduce V1 limitations (local SQLite/Express as the target stack, regex-only KFS parsing, 15-scheme general catalogue, "no Tailwind" rule).
-- Work only on `rebuild/arthacheck-v2` unless explicitly instructed otherwise. Do not commit automatically; do not implement application features until directed.
+- The V2 application lives in `web/` (Next.js frontend) and `backend/` (FastAPI backend); there is no `rebuild/` directory in this checkout. Work on the current enhancement branch (currently `enhancement/apr-card-motion`, tracking `origin/enhancement/apr-card-motion`) unless explicitly instructed otherwise. Do not merge into `main` or `rebuild/arthacheck-v2` without explicit instruction. Do not commit automatically; do not implement application features until directed.
 
 ## 1. Scope integrity — no feature removal or substitution
 
