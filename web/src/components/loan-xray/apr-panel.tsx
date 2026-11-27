@@ -1,12 +1,13 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { AnimatedFigure } from "./spring-figure";
 import { AprTiltCard } from "./apr-tilt-card";
 import { JargonTooltip } from "@/components/ui/jargon-tooltip";
 import { formatINR, type LoanResult } from "@/lib/math";
 import { advertisedRateGap, haircutRatios, type ReceiptInputs } from "@/lib/receipt";
+import { SHARED_APR_SPRING } from "@/lib/motion";
 
 const QUOTED_RATE = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
@@ -18,6 +19,11 @@ interface AprPanelProps {
   onOpenReceipt?: () => void;
   variant?: "live" | "receipt";
   className?: string;
+  /** Shared identity between the entry hero and the receipt APR card. */
+  layoutId?: string;
+  /** Freezes the hero's 3D layers while layout projection drives the move. */
+  transitionLocked?: boolean;
+  onSharedLayoutComplete?: () => void;
 }
 
 export function AprPanel({
@@ -28,7 +34,11 @@ export function AprPanel({
   onOpenReceipt,
   variant = "live",
   className,
+  layoutId,
+  transitionLocked = false,
+  onSharedLayoutComplete,
 }: AprPanelProps) {
+  const reduceMotion = useReducedMotion();
   const aprKnown = Boolean(fieldsReady && result && result.trueApr !== null);
   const gap = advertisedRateGap(result?.trueApr ?? null, advertisedRate);
   const barRatios = haircutRatios(inputs.principal, inputs.deductions);
@@ -70,8 +80,12 @@ export function AprPanel({
 
   const hasDeductions = barRatios.deductionsPercent > 0;
 
-  return (
-    <AprTiltCard className={className} active={variant === "live"}>
+  const card = (
+    <AprTiltCard
+      className={layoutId ? undefined : className}
+      active={variant === "live"}
+      paused={transitionLocked}
+    >
       {({ figureStyle, infoStyle, glareBackground, glareOpacity }) => (
         <section
           aria-labelledby="true-apr-heading"
@@ -177,6 +191,7 @@ export function AprPanel({
 
                 <button
                   type="button"
+                  data-testid="see-full-receipt"
                   onClick={onOpenReceipt}
                   disabled={!fieldsReady}
                   className="mt-7 flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-light text-[15px] font-medium text-light-ink transition-colors hover:bg-light-hover focus-visible:border-light focus-visible:ring-2 focus-visible:ring-light/30 disabled:cursor-not-allowed disabled:opacity-45"
@@ -196,5 +211,20 @@ export function AprPanel({
         </section>
       )}
     </AprTiltCard>
+  );
+
+  if (!layoutId) return card;
+
+  return (
+    <motion.div
+      layoutId={layoutId}
+      data-testid="apr-shared-card"
+      className={className}
+      style={{ borderRadius: "var(--radius-hero)" }}
+      transition={reduceMotion ? { duration: 0 } : SHARED_APR_SPRING}
+      onLayoutAnimationComplete={onSharedLayoutComplete}
+    >
+      {card}
+    </motion.div>
   );
 }

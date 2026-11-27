@@ -42,6 +42,7 @@ export function MobileResultBar({ result, onTap }: MobileResultBarProps) {
     >
       <button
         type="button"
+        data-testid="mobile-view-receipt"
         onClick={onTap}
         className="flex min-h-[58px] w-full items-center justify-between gap-3 rounded-[16px] bg-dark px-4 py-2.5 text-left text-light shadow-[0_2px_4px_rgba(15,20,17,0.2),0_18px_40px_-12px_rgba(15,20,17,0.5)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light/40"
         aria-label={`View full receipt. True APR ${formatPercent(result.trueApr)}. Cash in hand ${formatINR(result.netCash)}.`}

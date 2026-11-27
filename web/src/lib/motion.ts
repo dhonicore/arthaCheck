@@ -7,6 +7,20 @@ export const MOTION_TRANSITION = {
   ease: MOTION_EASE,
 } as const;
 
+/** Shared APR card: one identity, two host views (hero ↔ receipt). */
+export const SHARED_APR_LAYOUT_ID = "loan-truth-apr-card";
+export const SHARED_APR_LAYOUT_GROUP = "loan-truth";
+/** Firm arrival with no rebound; layoutId owns position/size/radius. */
+export const SHARED_APR_SPRING = {
+  type: "spring",
+  stiffness: 400,
+  damping: 38,
+  mass: 0.9,
+  restDelta: 0.5,
+} as const;
+/** Upper bound for locking the hero's 3D layers during a transition. */
+export const SHARED_APR_SETTLE_MS = 520;
+
 function bezierCoordinate(t: number, p1: number, p2: number): number {
   const inverse = 1 - t;
   return 3 * inverse * inverse * t * p1 + 3 * inverse * t * t * p2 + t * t * t;

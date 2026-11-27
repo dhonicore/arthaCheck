@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, LayoutGroup, useReducedMotion } from "motion/react";
 import { PrivacyPill } from "./privacy-pill";
 import { ScanOfferTab } from "./scan-offer-tab";
 import { ManualForm, EMPTY_MANUAL_VALUES, SAMPLE_MANUAL_VALUES, type ManualValues } from "./manual-form";
@@ -25,6 +25,11 @@ import type { AuditResponse, OcrSpan, SourceType } from "@/lib/m8-types";
 import { saveAuditSession } from "@/lib/audit-session";
 import { VerificationCard } from "./verification-card";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import {
+  SHARED_APR_LAYOUT_GROUP,
+  SHARED_APR_LAYOUT_ID,
+  SHARED_APR_SETTLE_MS,
+} from "@/lib/motion";
 
 type View = "entry" | "receipt" | "diff" | "audit";
 type EntryTab = "scan" | "manual";
@@ -60,6 +65,39 @@ export function LoanXRayScreen() {
   const [auditPrincipal, setAuditPrincipal] = React.useState<number | null>(null);
   const [selectedFlag, setSelectedFlag] = React.useState<AuditFlag | null>(null);
   const aprRef = React.useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
+  // The hero's float/tilt/reflection stay frozen until the shared card lands.
+  const [aprTransitionLocked, setAprTransitionLocked] = React.useState(false);
+  const aprUnlockTimer = React.useRef<number | null>(null);
+
+  const unlockAprTransition = React.useCallback(() => {
+    if (aprUnlockTimer.current !== null) {
+      window.clearTimeout(aprUnlockTimer.current);
+      aprUnlockTimer.current = null;
+    }
+    setAprTransitionLocked(false);
+  }, []);
+
+  const beginAprTransition = React.useCallback(() => {
+    if (aprUnlockTimer.current !== null) window.clearTimeout(aprUnlockTimer.current);
+    if (reduceMotion) {
+      aprUnlockTimer.current = null;
+      setAprTransitionLocked(false);
+      return;
+    }
+    setAprTransitionLocked(true);
+    aprUnlockTimer.current = window.setTimeout(() => {
+      aprUnlockTimer.current = null;
+      setAprTransitionLocked(false);
+    }, SHARED_APR_SETTLE_MS);
+  }, [reduceMotion]);
+
+  React.useEffect(
+    () => () => {
+      if (aprUnlockTimer.current !== null) window.clearTimeout(aprUnlockTimer.current);
+    },
+    [],
+  );
 
   const fields = React.useMemo(
     () => ({
@@ -173,10 +211,14 @@ export function LoanXRayScreen() {
     setSampleLoaded(false);
   };
 
-  const openReceipt = () => setView("receipt");
+  const openReceipt = () => {
+    beginAprTransition();
+    setView("receipt");
+  };
   const openDiff = () => setView("diff");
   const closeDiff = () => setView("entry");
   const editLoan = () => {
+    beginAprTransition();
     setTab("manual");
     setView("entry");
   };
@@ -285,7 +327,8 @@ export function LoanXRayScreen() {
         </div>
       </header>
 
-      {view === "entry" && (
+      <LayoutGroup id={SHARED_APR_LAYOUT_GROUP}>
+        {view === "entry" && (
         <main className="px-4 pt-5 pb-28 sm:px-12 sm:pt-6 xl:pb-12">
           <p data-testid="finance-engine-note" className="mb-3 text-[11px] text-muted-ink">
             {financeSource === "backend"
@@ -363,6 +406,9 @@ export function LoanXRayScreen() {
                 inputs={inputs}
                 advertisedRate={values.advertisedRate}
                 onOpenReceipt={openReceipt}
+                layoutId={SHARED_APR_LAYOUT_ID}
+                transitionLocked={aprTransitionLocked}
+                onSharedLayoutComplete={unlockAprTransition}
               />
             </div>
           </div>
@@ -415,6 +461,9 @@ export function LoanXRayScreen() {
                 inputs={inputs}
                 advertisedRate={values.advertisedRate}
                 variant="receipt"
+                layoutId={SHARED_APR_LAYOUT_ID}
+                transitionLocked={aprTransitionLocked}
+                onSharedLayoutComplete={unlockAprTransition}
               />
             </div>
           </div>
@@ -435,6 +484,7 @@ export function LoanXRayScreen() {
           >
             <button
               type="button"
+              data-testid="edit-loan-bar"
               onClick={editLoan}
               className="flex h-[52px] w-full items-center justify-center rounded-[14px] bg-ink text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
             >
@@ -480,6 +530,7 @@ export function LoanXRayScreen() {
           </AnimatePresence>
         </main>
       )}
+      </LayoutGroup>
     </div>
   );
 }

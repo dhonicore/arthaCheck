@@ -49,6 +49,11 @@ interface AprTiltCardProps {
    * Touch and reduced-motion safeguards apply on top of this.
    */
   active?: boolean;
+  /**
+   * Freezes float, tilt and reflection while a shared-layout transition runs.
+   * The static branch is used so no transform competes with layout projection.
+   */
+  paused?: boolean;
 }
 
 /**
@@ -58,10 +63,10 @@ interface AprTiltCardProps {
  * - Motion values + springs only; no React state per pointer move.
  * - Disabled on touch devices and prefers-reduced-motion (SSR-safe).
  */
-export function AprTiltCard({ children, className, active = true }: AprTiltCardProps) {
+export function AprTiltCard({ children, className, active = true, paused = false }: AprTiltCardProps) {
   const reduceMotion = useReducedMotion();
   const finePointer = useFinePointer();
-  const enabled = active && finePointer && !reduceMotion;
+  const enabled = active && finePointer && !reduceMotion && !paused;
   const [hovering, setHovering] = React.useState(false);
   const trackRef = React.useRef<HTMLDivElement>(null);
 
@@ -122,6 +127,21 @@ export function AprTiltCard({ children, className, active = true }: AprTiltCardP
   // Gentle idle float, independent axis so tilt springs stay clean.
   const floatY = useMotionValue(0);
 
+  // Neutral layers for the static branch. During a shared-layout move the
+  // active springs may still hold a tilt/float offset, so they must not be
+  // applied to the card while layout projection owns the transform.
+  const stillX = useMotionValue(0);
+  const stillY = useMotionValue(0);
+  const stillOpacity = useMotionValue(0);
+  const stillLayers: AprTiltLayers = {
+    figureStyle: { x: stillX, y: stillY },
+    infoStyle: { x: stillX, y: stillY },
+    glareBackground,
+    glareOpacity: stillOpacity,
+    shadowX: stillX,
+    shadowOpacity: stillOpacity,
+  };
+
   // Idle float loop; paused while the user interacts with the card.
   React.useEffect(() => {
     if (!enabled || hovering) {
@@ -141,8 +161,20 @@ export function AprTiltCard({ children, className, active = true }: AprTiltCardP
   }, [enabled, hovering, floatY]);
 
   React.useEffect(() => {
-    glareOpacity.set(hovering ? 1 : 0);
-  }, [hovering, glareOpacity]);
+    glareOpacity.set(enabled && hovering ? 1 : 0);
+  }, [enabled, hovering, glareOpacity]);
+
+  React.useEffect(() => {
+    if (!paused) return;
+    px.set(0.5);
+    py.set(0.5);
+    glareOpacity.set(0);
+    floatY.set(0);
+    // Clear the stale hover flag after the commit so the effect body stays
+    // side-effect-safe; the static branch already ignores it while paused.
+    const frame = window.requestAnimationFrame(() => setHovering(false));
+    return () => window.cancelAnimationFrame(frame);
+  }, [paused, px, py, glareOpacity, floatY]);
 
   const handlePointerMove = React.useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
@@ -172,18 +204,7 @@ export function AprTiltCard({ children, className, active = true }: AprTiltCardP
   }, [px, py]);
 
   if (!enabled) {
-    return (
-      <div className={className}>
-        {children({
-          figureStyle: { x: figureX, y: figureY },
-          infoStyle: { x: infoX, y: infoY },
-          glareBackground,
-          glareOpacity,
-          shadowX,
-          shadowOpacity,
-        })}
-      </div>
-    );
+    return <div className={className}>{children(stillLayers)}</div>;
   }
 
   return (

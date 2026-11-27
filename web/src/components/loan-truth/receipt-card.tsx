@@ -205,6 +205,7 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit }: ReceiptCard
 
       <button
         type="button"
+        data-testid="edit-loan"
         onClick={onEdit}
         className="hidden h-[52px] w-full items-center justify-center rounded-[14px] bg-ink text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none xl:flex"
       >

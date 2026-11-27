@@ -69,3 +69,14 @@ Added the Supabase schema/service layer, dotted-underline jargon tooltips using 
 2. No Supabase credentials: M9.1 remains PARTIAL.
 3. No hosted TTS endpoint: M6.5 remains PARTIAL (device voice + transcript are honest fallbacks).
 4. M9 is intentionally **not committed**; no merge to `main` and no push.
+
+## Enhancement C — shared-element APR hero → receipt (verification, 2026-11-27)
+
+Scope: one authored shared-element moment on `enhancement/apr-card-motion`; no new visual direction and no dependency changes. Committed on this branch only; not merged or deployed.
+
+- Implementation: `LayoutGroup` + `layoutId="loan-truth-apr-card"` on one card identity rendered in the entry hero and receipt slots; spring `{ stiffness: 400, damping: 38, mass: 0.9, restDelta: 0.5 }`, reduced motion `{ duration: 0 }`. Hero float/tilt/reflection freeze to neutral layers until the shared layout completes (`SHARED_APR_SETTLE_MS = 520`).
+- Commands: `npm --prefix web test` → **16 files / 93 tests PASS**; `npm --prefix web run typecheck` → PASS; `npm --prefix web run lint` → PASS; `npm --prefix web run build` → PASS (Next 16.4.6 Turbopack).
+- Playwright: `node scripts/capture-shared-element.mjs` → 8 contexts (desktop 1440 / mobile 390 × light/dark × normal/reduced), 24 settled checks, 24 repeated forward/reverse cycles, **0 console errors**, **0 horizontal overflow**, exactly **1 shared card** at every settled sample, APR `23.7` unchanged across all cycles; video `transition-desktop-light-normal.webm`.
+- Evidence: `web/artifacts/shared-element/diagnostics.json`, `01-entry-*`, `02-forward-*-f1..f4`, `03-receipt-*`, `04-reverse-*-f1..f4`, `05-back-*`, `impeccable-motion/normal/` and `impeccable-motion/reverse-settled/` (filmstrips + reports), `transition-desktop-light-normal.webm`.
+- Motion review: fresh Impeccable-style reviewer assessed continuity, craft and reduced motion; its recapture request was answered with `reverse-settled/` (9 frames, 0 findings, settled "Figures calculated by the Python engine." state). Final disposition: **ship** (no product defect; recapture partial only because Impeccable's fixed 1000×760 viewport keeps the hero below the fold at the reverse destination). The authored spring is sampled by the project Playwright frames/diagnostics instead.
+- Known limitation: Impeccable's fixed-viewport `motion-capture` cannot produce a reduced-motion capture for this route; reduced motion is verified by the project Playwright reduced frames (`transform: none`, instant geometry change). `web/scripts/capture-shared-element.mjs` reproduces all captures.
