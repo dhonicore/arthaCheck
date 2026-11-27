@@ -1,0 +1,224 @@
+"use client";
+
+import * as React from "react";
+import {
+  animate,
+  motion,
+  useMotionTemplate,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+  useTransform,
+} from "motion/react";
+
+import type { MotionValue } from "motion/react";
+
+function subscribeFinePointer(notify: () => void): () => void {
+  const query = window.matchMedia("(hover: hover) and (pointer: fine)");
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+}
+
+function readFinePointer(): boolean {
+  return window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+}
+
+/**
+ * True only on devices with a fine hover-capable pointer.
+ * Server snapshot is false so SSR and the first client paint match (static card).
+ */
+function useFinePointer(): boolean {
+  return React.useSyncExternalStore(subscribeFinePointer, readFinePointer, () => false);
+}
+
+interface AprTiltLayers {
+  figureStyle: { x: MotionValue<number>; y: MotionValue<number> };
+  infoStyle: { x: MotionValue<number>; y: MotionValue<number> };
+  glareBackground: MotionValue<string>;
+  glareOpacity: MotionValue<number>;
+  shadowX: MotionValue<number>;
+  shadowOpacity: MotionValue<number>;
+}
+
+interface AprTiltCardProps {
+  children: (layers: AprTiltLayers) => React.ReactNode;
+  className?: string;
+  /**
+   * Master switch for the effect. The landing-page hero passes true;
+   * the receipt variant passes false so it stays stationary.
+   * Touch and reduced-motion safeguards apply on top of this.
+   */
+  active?: boolean;
+}
+
+/**
+ * Premium interactive 3D float for the hero True APR card only.
+ * - Idle float: ±5px vertical (10px travel) over 4.5s, paused on interact.
+ * - Tilt: max 6deg per axis, perspective 1200px, spring return.
+ * - Motion values + springs only; no React state per pointer move.
+ * - Disabled on touch devices and prefers-reduced-motion (SSR-safe).
+ */
+export function AprTiltCard({ children, className, active = true }: AprTiltCardProps) {
+  const reduceMotion = useReducedMotion();
+  const finePointer = useFinePointer();
+  const enabled = active && finePointer && !reduceMotion;
+  const [hovering, setHovering] = React.useState(false);
+  const trackRef = React.useRef<HTMLDivElement>(null);
+
+  // Normalised cursor position across the card (0..1, centre 0.5).
+  const px = useMotionValue(0.5);
+  const py = useMotionValue(0.5);
+  const nx = useTransform(px, [0, 1], [-0.5, 0.5]);
+  const ny = useTransform(py, [0, 1], [-0.5, 0.5]);
+
+  const rotateY = useSpring(useTransform(nx, [-0.5, 0.5], [-6, 6]), {
+    stiffness: 200,
+    damping: 24,
+    mass: 0.6,
+  });
+  const rotateX = useSpring(useTransform(ny, [-0.5, 0.5], [6, -6]), {
+    stiffness: 200,
+    damping: 24,
+    mass: 0.6,
+  });
+
+  // Subtle inner parallax: APR figure drifts slightly more than supporting info.
+  const figureX = useSpring(useTransform(rotateY, [-6, 6], [-4, 4]), {
+    stiffness: 200,
+    damping: 26,
+  });
+  const figureY = useSpring(useTransform(rotateX, [-6, 6], [-3, 3]), {
+    stiffness: 200,
+    damping: 26,
+  });
+  const infoX = useSpring(useTransform(rotateY, [-6, 6], [-2, 2]), {
+    stiffness: 200,
+    damping: 26,
+  });
+  const infoY = useSpring(useTransform(rotateX, [-6, 6], [-1.5, 1.5]), {
+    stiffness: 200,
+    damping: 26,
+  });
+
+  // Faint cursor-following light reflection (pointer-events-none overlay).
+  const glareX = useTransform(px, [0, 1], [0, 100]);
+  const glareY = useTransform(py, [0, 1], [0, 100]);
+  const glareBackground = useMotionTemplate`radial-gradient(circle at ${glareX}% ${glareY}%, rgba(255,255,255,0.10), transparent 62%)`;
+  const glareOpacity = useSpring(useMotionValue(hovering ? 1 : 0), {
+    stiffness: 200,
+    damping: 28,
+  });
+
+  // Dynamic soft shadow that breathes opposite the tilt.
+  const shadowX = useSpring(useTransform(rotateY, [-6, 6], [7, -7]), {
+    stiffness: 180,
+    damping: 26,
+  });
+  const shadowOpacity = useSpring(useTransform(ny, [-0.5, 0.5], [0.32, 0.42]), {
+    stiffness: 180,
+    damping: 26,
+  });
+
+  // Gentle idle float, independent axis so tilt springs stay clean.
+  const floatY = useMotionValue(0);
+
+  // Idle float loop; paused while the user interacts with the card.
+  React.useEffect(() => {
+    if (!enabled || hovering) {
+      const settle = animate(floatY, 0, {
+        type: "spring",
+        stiffness: 180,
+        damping: 26,
+      });
+      return () => settle.stop();
+    }
+    const controls = animate(floatY, [0, -5, 0, 5, 0], {
+      duration: 4.5,
+      repeat: Infinity,
+      ease: "easeInOut",
+    });
+    return () => controls.stop();
+  }, [enabled, hovering, floatY]);
+
+  React.useEffect(() => {
+    glareOpacity.set(hovering ? 1 : 0);
+  }, [hovering, glareOpacity]);
+
+  const handlePointerMove = React.useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (!enabled) return;
+      if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+      const rect = trackRef.current?.getBoundingClientRect();
+      if (!rect || rect.width === 0 || rect.height === 0) return;
+      px.set(Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)));
+      py.set(Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)));
+    },
+    [enabled, px, py],
+  );
+
+  const handlePointerEnter = React.useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (!enabled) return;
+      if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+      setHovering(true);
+    },
+    [enabled],
+  );
+
+  const handlePointerLeave = React.useCallback(() => {
+    px.set(0.5);
+    py.set(0.5);
+    setHovering(false);
+  }, [px, py]);
+
+  if (!enabled) {
+    return (
+      <div className={className}>
+        {children({
+          figureStyle: { x: figureX, y: figureY },
+          infoStyle: { x: infoX, y: infoY },
+          glareBackground,
+          glareOpacity,
+          shadowX,
+          shadowOpacity,
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={trackRef}
+      onPointerMove={handlePointerMove}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
+      style={{ perspective: 1200 }}
+      className={className}
+    >
+      <motion.div style={{ y: floatY }} className="relative">
+        <motion.div
+          aria-hidden="true"
+          style={{ x: shadowX, opacity: shadowOpacity }}
+          className="pointer-events-none absolute -bottom-5 right-10 left-10 h-9 rounded-full bg-black/45 blur-2xl"
+        />
+        <motion.div
+          style={{
+            rotateX,
+            rotateY,
+            transformStyle: "preserve-3d",
+          }}
+          className="relative will-change-transform"
+        >
+          {children({
+            figureStyle: { x: figureX, y: figureY },
+            infoStyle: { x: infoX, y: infoY },
+            glareBackground,
+            glareOpacity,
+            shadowX,
+            shadowOpacity,
+          })}
+        </motion.div>
+      </motion.div>
+    </div>
+  );
+}
