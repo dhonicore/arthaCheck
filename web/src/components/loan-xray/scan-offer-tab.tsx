@@ -19,6 +19,7 @@ const CHECKLIST = [
 ] as const;
 
 interface ScanOfferTabProps {
+  busy?: boolean;
   onOpenDiff: () => void;
   onTrySample: () => void;
   onScrubStateChange?: (active: boolean) => void;
@@ -32,7 +33,19 @@ interface ScanOfferTabProps {
   ) => void;
 }
 
+async function loadSampleKfsFile(): Promise<File | null> {
+  try {
+    const response = await fetch("/sample-kfs.pdf");
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    return new File([blob], "sample-kfs.pdf", { type: "application/pdf" });
+  } catch {
+    return null;
+  }
+}
+
 export function ScanOfferTab({
+  busy = false,
   onOpenDiff,
   onTrySample,
   onScrubStateChange,
@@ -46,17 +59,29 @@ export function ScanOfferTab({
   const [scrubSource, setScrubSource] = React.useState<"file" | "paste" | null>(null);
   const [fileTextExtracted, setFileTextExtracted] = React.useState(false);
   const [extracting, setExtracting] = React.useState(false);
-  const [scanStep, setScanStep] = React.useState(0);
   const [uploadStatus, setUploadStatus] = React.useState<string | null>(null);
-  const timersRef = React.useRef<number[]>([]);
+  const submitLockRef = React.useRef(false);
   const reduceMotion = useReducedMotion();
   const quickTransition = { duration: reduceMotion ? 0 : 0.25 };
+  const isBusy = Boolean(busy) || extracting;
 
-  React.useEffect(
-    () => () => {
-      timersRef.current.forEach((timer) => window.clearTimeout(timer));
+  React.useEffect(() => {
+    if (!busy) submitLockRef.current = false;
+  }, [busy]);
+
+  const submitScan = React.useCallback(
+    (
+      text: string,
+      sourceLabel: string,
+      auditFile: File | null,
+      sourceType: SourceType,
+      redactedImageBase64?: string,
+      ocrSpans?: OcrSpan[],
+    ) => {
+      setError(null);
+      onAudit(text, sourceLabel, auditFile, sourceType, redactedImageBase64, ocrSpans);
     },
-    [],
+    [onAudit],
   );
 
   const startScan = React.useCallback(
@@ -68,24 +93,17 @@ export function ScanOfferTab({
       redactedImageBase64?: string,
       ocrSpans?: OcrSpan[],
     ) => {
-      timersRef.current.forEach((timer) => window.clearTimeout(timer));
-      setScanStep(0);
-      timersRef.current = [
-        window.setTimeout(() => setScanStep(1), 400),
-        window.setTimeout(() => setScanStep(2), 800),
-        window.setTimeout(() => setScanStep(3), 1200),
-        window.setTimeout(
-          () => onAudit(text, sourceLabel, auditFile, sourceType, redactedImageBase64, ocrSpans),
-          1200,
-        ),
-      ];
+      if (busy || submitLockRef.current) return;
+      submitLockRef.current = true;
+      submitScan(text, sourceLabel, auditFile, sourceType, redactedImageBase64, ocrSpans);
     },
-    [onAudit],
+    [busy, submitScan],
   );
 
   const handleFile = async (selected: File | undefined) => {
     setError(null);
     if (!selected) return;
+    if (isBusy || submitLockRef.current) return;
     if (![selected.type, selected.name].some((s) => /pdf|image|png|jpe?g|webp/i.test(s))) {
       setError("Please upload a PDF or image file (KFS, WhatsApp screenshot, etc.).");
       return;
@@ -95,6 +113,9 @@ export function ScanOfferTab({
       return;
     }
 
+    // Lock synchronously so a second drop/click during extraction cannot start
+    // a parallel read of the same offer.
+    submitLockRef.current = true;
     setPasted("");
     setUploadStatus(null);
     setExtracting(true);
@@ -114,7 +135,7 @@ export function ScanOfferTab({
         setUploadStatus(
           "Text was extracted and PII-scrubbed on this device. Only the sanitized text is sent; the original PDF stays here.",
         );
-        startScan(checked.text, selected.name, selected, "digital_pdf_text");
+        submitScan(checked.text, selected.name, selected, "digital_pdf_text");
         return;
       }
 
@@ -129,8 +150,16 @@ export function ScanOfferTab({
       setUploadStatus(
         "OCR and PII redaction ran on this device. Only the redacted image and scrubbed text are sent.",
       );
-      startScan(redacted.text, selected.name, redacted.file, "redacted_image", encoded, redacted.spans);
+      submitScan(
+        redacted.text,
+        selected.name,
+        redacted.file,
+        "redacted_image",
+        encoded,
+        redacted.spans,
+      );
     } catch (cause) {
+      submitLockRef.current = false;
       setError(
         cause instanceof Error
           ? cause.message
@@ -147,18 +176,19 @@ export function ScanOfferTab({
   };
 
   const handlePasteChange = (value: string) => {
+    if (isBusy) return;
     setPasted(value);
     setError(null);
     if (!value.trim() && !file) {
       setScrubbed(null);
       setScrubSource(null);
       setFileTextExtracted(false);
-      setScanStep(0);
       onScrubStateChange?.(false);
     }
   };
 
   const handleAnalyzePitch = () => {
+    if (isBusy || submitLockRef.current) return;
     setError(null);
     if (!pasted.trim()) {
       setError("Paste a loan SMS or agent pitch before analyzing.");
@@ -173,7 +203,9 @@ export function ScanOfferTab({
     startScan(checked.text, "Pasted offer", null, "pasted_text");
   };
 
-  const handleAuditSample = () => {
+  const handleAuditSample = async () => {
+    if (isBusy || submitLockRef.current) return;
+    submitLockRef.current = true;
     setError(null);
     const checked = scrubPii(SAMPLE_KFS_TEXT);
     setScrubbed(checked);
@@ -181,7 +213,10 @@ export function ScanOfferTab({
     setFile(null);
     setFileTextExtracted(false);
     onScrubStateChange?.(true);
-    startScan(checked.text, "Sample KFS (fictional)", null, "pasted_text");
+    // The sample is an explicit demo document. Real pasted offers never fall
+    // back to it; they show quote-only evidence instead.
+    const sampleFile = await loadSampleKfsFile();
+    submitScan(checked.text, "Sample KFS (fictional)", sampleFile, "pasted_text");
   };
 
   const renderScrubStatus = (result: ReturnType<typeof scrubPii>, source: "file" | "paste" | null) => {
@@ -200,6 +235,8 @@ export function ScanOfferTab({
 
   return (
     <motion.div
+      data-testid="scan-offer"
+      aria-busy={isBusy || undefined}
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={quickTransition}
@@ -207,30 +244,39 @@ export function ScanOfferTab({
     >
       <div
         role="button"
-        tabIndex={0}
+        tabIndex={isBusy ? -1 : 0}
         aria-label="Drop KFS PDF, WhatsApp screenshot, or paste loan SMS"
         aria-describedby="dropzone-formats"
+        aria-disabled={isBusy || undefined}
         onDragOver={(event) => {
+          if (isBusy) return;
           event.preventDefault();
           setIsDragging(true);
         }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={(event) => {
+          if (isBusy) return;
           event.preventDefault();
           setIsDragging(false);
           void handleFile(event.dataTransfer.files[0]);
         }}
-        onClick={() => document.getElementById("offer-upload")?.click()}
+        onClick={() => {
+          if (isBusy) return;
+          document.getElementById("offer-upload")?.click();
+        }}
         onKeyDown={(event) => {
+          if (isBusy) return;
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
             document.getElementById("offer-upload")?.click();
           }
         }}
-        className={`flex min-h-[188px] cursor-pointer flex-col items-start gap-4 rounded-[16px] border border-dashed px-5 py-7 text-left transition-colors outline-none focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 sm:flex-row sm:items-center sm:gap-5 sm:px-7 ${
-          isDragging
-            ? "border-ink bg-sandbox"
-            : "border-border-strong bg-field hover:border-border-hover hover:bg-field-hover"
+        className={`flex min-h-[188px] flex-col items-start gap-4 rounded-[16px] border border-dashed px-5 py-7 text-left transition-colors outline-none focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 sm:flex-row sm:items-center sm:gap-5 sm:px-7 ${
+          isBusy
+            ? "cursor-not-allowed border-border-strong bg-field opacity-60"
+            : isDragging
+              ? "cursor-pointer border-ink bg-sandbox"
+              : "cursor-pointer border-border-strong bg-field hover:border-border-hover hover:bg-field-hover"
         }`}
       >
         <div className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-sandbox text-ink">
@@ -245,13 +291,14 @@ export function ScanOfferTab({
           </p>
         </div>
         <span aria-hidden="true" className="hidden shrink-0 text-[13px] font-medium text-ink sm:block">
-          {extracting ? "Reading locally…" : "Choose file →"}
+          {extracting ? "Reading locally…" : busy ? "Auditing…" : "Choose file →"}
         </span>
         <Input
           id="offer-upload"
           type="file"
           accept=".pdf,image/*"
           className="hidden"
+          disabled={isBusy}
           onChange={(event) => void handleFile(event.target.files?.[0])}
         />
       </div>
@@ -266,16 +313,18 @@ export function ScanOfferTab({
             rows={3}
             value={pasted}
             onChange={(event) => handlePasteChange(event.target.value)}
+            disabled={isBusy}
             placeholder='e.g. "₹1L pre-approved, ₹5,000 EMI for 24m"'
-            className="min-h-[92px] flex-1 resize-none rounded-[12px] border-field-border bg-field px-4 py-3 text-[16px] text-ink shadow-[var(--shadow-input)] placeholder:text-placeholder focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 md:text-[16px]"
+            className="min-h-[92px] flex-1 resize-none rounded-[12px] border-field-border bg-field px-4 py-3 text-[16px] text-ink shadow-[var(--shadow-input)] placeholder:text-placeholder focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 disabled:cursor-not-allowed disabled:opacity-60 md:text-[16px]"
           />
           <Button
             type="button"
+            data-testid="analyze-offer"
             onClick={handleAnalyzePitch}
-            disabled={extracting}
-            className="h-[52px] rounded-[14px] bg-ink px-6 text-[15px] font-medium text-on-ink hover:bg-ink-hover focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 sm:shrink-0"
+            disabled={isBusy}
+            className="h-[52px] rounded-[14px] bg-ink px-6 text-[15px] font-medium text-on-ink hover:bg-ink-hover focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 disabled:cursor-not-allowed disabled:opacity-45 sm:shrink-0"
           >
-            Analyze offer
+            {busy ? "Auditing…" : extracting ? "Reading…" : "Analyze offer"}
           </Button>
         </div>
       </div>
@@ -293,14 +342,16 @@ export function ScanOfferTab({
           <button
             type="button"
             onClick={onTrySample}
-            className="inline-flex min-h-12 items-center self-start rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none sm:self-auto"
+            disabled={isBusy}
+            className="inline-flex min-h-12 items-center self-start rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:self-auto"
           >
             Try a sample offer
           </button>
           <button
             type="button"
-            onClick={handleAuditSample}
-            className="inline-flex min-h-12 items-center gap-2 self-start rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none sm:self-auto"
+            onClick={() => void handleAuditSample()}
+            disabled={isBusy}
+            className="inline-flex min-h-12 items-center gap-2 self-start rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:self-auto"
           >
             <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
             Audit a sample KFS
@@ -345,33 +396,38 @@ export function ScanOfferTab({
 
             <div className="space-y-3">
               {CHECKLIST.map((step, index) => {
-                const completed = scanStep > index;
-                const active = scanStep === index;
+                const localComplete = index === 0 && Boolean(scrubbed);
+                const localActive = index === 0 && extracting;
                 return (
                   <div
                     key={step}
                     className={`flex items-start gap-2.5 text-[13px] transition-colors ${
-                      completed ? "font-medium text-ink" : "text-muted-ink"
+                      localComplete ? "font-medium text-ink" : "text-muted-ink"
                     }`}
                   >
                     <span
                       className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] ${
-                        completed
+                        localComplete
                           ? "bg-mint text-light-ink"
-                          : active
+                          : localActive
                             ? "bg-amber text-light-ink"
                             : "border border-border-strong bg-surface/60 text-muted-ink"
                       }`}
                     >
-                      {completed ? <Check className="size-3" aria-hidden="true" /> : index + 1}
+                      {localComplete ? <Check className="size-3" aria-hidden="true" /> : index + 1}
                     </span>
-                    <span>{step}</span>
+                    <span className="min-w-0 flex-1">{step}</span>
+                    {index > 0 && (
+                      <span className="mt-0.5 shrink-0 rounded-pill border border-hairline bg-surface/60 px-2 py-0.5 text-[10px] font-medium tracking-[0.06em] text-placeholder uppercase">
+                        Pending
+                      </span>
+                    )}
                   </div>
                 );
               })}
             </div>
 
-            {(scanStep >= 1 || scrubSource === "file") && (
+            <div className="space-y-1.5">
               <motion.p
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -380,7 +436,11 @@ export function ScanOfferTab({
               >
                 {renderScrubStatus(scrubbed, scrubSource)}
               </motion.p>
-            )}
+              <p className="text-[12px] leading-relaxed text-muted-ink">
+                Step 1 is a local check. Steps 2–3 run on the audit service and are not marked
+                complete here.
+              </p>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

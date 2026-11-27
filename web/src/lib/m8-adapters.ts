@@ -64,11 +64,38 @@ function boxOf(flag: SemanticFlag): ClauseBox | undefined {
   };
 }
 
+const FLAG_TITLES: Record<SemanticFlag["family"], string> = {
+  bundled_insurance: "Insurance added to the loan",
+  penal_charges: "Penal interest instead of penal charges",
+  foreclosure_lockin: "Foreclosure charge or lock-in",
+  cooling_off: "Cooling-off terms need verification",
+};
+
+/**
+ * The backend explanation is a full finding, not a headline. Derive a short,
+ * stable title from the rule family while leaving the explanation and every
+ * other finding field untouched.
+ */
+export function auditFlagTitle(
+  flag: Pick<SemanticFlag, "family" | "status" | "explanation">,
+): string {
+  if (flag.family === "bundled_insurance" && /optional/i.test(flag.explanation)) {
+    return "Optional insurance added to the loan";
+  }
+  if (flag.family === "foreclosure_lockin" && /floating/i.test(flag.explanation)) {
+    return "Foreclosure charge on a floating-rate loan";
+  }
+  if (flag.family === "cooling_off" && flag.status === "confirmed") {
+    return "Cooling-off exit is blocked";
+  }
+  return FLAG_TITLES[flag.family];
+}
+
 export function toAuditFlag(flag: SemanticFlag): AuditFlag {
   return {
     id: flag.id,
     family: flag.family,
-    title: flag.explanation.split(".")[0] || flag.family.replace(/_/g, " "),
+    title: auditFlagTitle(flag),
     severity: flag.severity,
     status: flag.status,
     explanation: flag.explanation,

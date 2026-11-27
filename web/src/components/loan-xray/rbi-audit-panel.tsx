@@ -30,6 +30,7 @@ interface RbiAuditPanelProps {
   aiStatus: "semantic_complete" | "semantic_unavailable" | "semantic_failed";
   notes: string[];
   emi: number | null;
+  hasSourceDocument: boolean;
   onBack: () => void;
   onOpenCitation: (flag: AuditFlag) => void;
   onBudget: () => void;
@@ -42,6 +43,7 @@ export function RbiAuditPanel({
   aiStatus,
   notes,
   emi,
+  hasSourceDocument,
   onBack,
   onOpenCitation,
   onBudget,
@@ -173,7 +175,12 @@ export function RbiAuditPanel({
         ) : (
           <div className="mt-3 space-y-3">
             {flags.map((flag) => (
-              <RbiFlagCard key={flag.id} flag={flag} onOpenCitation={onOpenCitation} />
+              <RbiFlagCard
+                key={flag.id}
+                flag={flag}
+                hasSourceDocument={hasSourceDocument}
+                onOpenCitation={onOpenCitation}
+              />
             ))}
           </div>
         )}

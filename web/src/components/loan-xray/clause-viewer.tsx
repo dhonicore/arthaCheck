@@ -4,11 +4,13 @@ import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { RBI_CITATIONS } from "@/lib/rbi-citations";
+import { citationEvidenceMode } from "@/lib/citation-evidence";
 import type { AuditFlag, ClauseBox } from "@/lib/rbi-audit";
 
 interface ClauseViewerProps {
   flag: AuditFlag | null;
   file?: File | null;
+  sourceLabel?: string;
   onClose: () => void;
 }
 
@@ -63,20 +65,20 @@ export function findClauseBox(
   return { page: 1, x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
-export function ClauseViewer({ flag, file, onClose }: ClauseViewerProps) {
+export function ClauseViewer({ flag, file, sourceLabel, onClose }: ClauseViewerProps) {
   const reduceMotion = useReducedMotion();
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const stageRef = React.useRef<HTMLDivElement>(null);
-  const startedRef = React.useRef(false);
   const [box, setBox] = React.useState<ClauseBox | null>(null);
   const [pageSize, setPageSize] = React.useState({ width: 595, height: 842 });
   const [imageUrl, setImageUrl] = React.useState<string | null>(null);
   const [imageSize, setImageSize] = React.useState({ width: 0, height: 0 });
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const evidenceMode = citationEvidenceMode(flag?.sourceType, Boolean(file));
 
   React.useEffect(() => {
-    if (!flag || flag.sourceType !== "redacted_image") return;
+    if (!flag || evidenceMode !== "image") return;
     const url = file ? URL.createObjectURL(file) : null;
     let cancelled = false;
     const prepare = async () => {
@@ -102,7 +104,7 @@ export function ClauseViewer({ flag, file, onClose }: ClauseViewerProps) {
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [flag, file]);
+  }, [flag, file, evidenceMode]);
 
   React.useEffect(() => {
     if (!flag) return;
@@ -114,8 +116,7 @@ export function ClauseViewer({ flag, file, onClose }: ClauseViewerProps) {
   }, [flag, onClose]);
 
   React.useEffect(() => {
-    if (!flag || flag.sourceType === "redacted_image") return;
-    startedRef.current = false;
+    if (!flag || evidenceMode !== "pdf") return;
     let objectUrl: string | null = null;
 
     const render = async () => {
@@ -129,7 +130,8 @@ export function ClauseViewer({ flag, file, onClose }: ClauseViewerProps) {
           import.meta.url,
         ).toString();
         if (file) objectUrl = URL.createObjectURL(file);
-        const document = await pdf.getDocument({ url: objectUrl ?? "/sample-kfs.pdf" }).promise;
+        if (!objectUrl) throw new Error("No source document is attached to this offer.");
+        const document = await pdf.getDocument({ url: objectUrl }).promise;
         const page = await document.getPage(flag.clauseBox?.page ?? 1);
         const availableWidth = Math.min(stageRef.current?.clientWidth ?? 560, 620) - 32;
         const baseViewport = page.getViewport({ scale: 1 });
@@ -167,11 +169,21 @@ export function ClauseViewer({ flag, file, onClose }: ClauseViewerProps) {
     };
 
     void render();
-  }, [flag, file]);
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [flag, file, evidenceMode]);
 
   if (!flag) return null;
   const citation = RBI_CITATIONS[flag.citationId];
   const transition = reduceMotion ? { duration: 0 } : { duration: 0.25 };
+  const quoteOnly = evidenceMode === "quote";
+  const sourceName =
+    flag.sourceType === "redacted_image"
+      ? "Locally redacted scan"
+      : quoteOnly
+        ? "No source document attached"
+        : sourceLabel ?? "Uploaded PDF";
 
   return (
     <motion.div
@@ -200,7 +212,7 @@ export function ClauseViewer({ flag, file, onClose }: ClauseViewerProps) {
         <header className="flex items-start justify-between gap-3 border-b border-hairline px-5 py-4">
           <div className="min-w-0">
             <p id="clause-viewer-title" className="eyebrow">
-              See in PDF
+              {quoteOnly ? "Cited clause" : "See in PDF"}
             </p>
             <p className="mt-1 truncate text-[14px] font-medium text-ink">{citation.documentTitle}</p>
             <p className="tabular-figures mt-0.5 text-[11px] text-muted-ink">
@@ -211,7 +223,7 @@ export function ClauseViewer({ flag, file, onClose }: ClauseViewerProps) {
             type="button"
             onClick={onClose}
             autoFocus
-            aria-label="Close PDF citation"
+            aria-label="Close citation"
             className="inline-flex size-12 shrink-0 items-center justify-center rounded-full border border-hairline bg-surface text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
           >
             <X className="size-[18px]" aria-hidden="true" />
@@ -223,65 +235,87 @@ export function ClauseViewer({ flag, file, onClose }: ClauseViewerProps) {
             Cited clause: “{flag.clauseQuote}”
           </p>
           <p className="mb-3 text-[11px] text-muted-ink">
-            {flag.sourceType === "redacted_image"
-              ? "Locally redacted scan"
-              : file
-                ? "Uploaded PDF"
-                : "Sample KFS (fictional)"}{" "}
-            · page {flag.clauseBox?.page ?? 1}
+            {sourceName}
+            {!quoteOnly && <> · page {flag.clauseBox?.page ?? 1}</>}
           </p>
-          <div ref={stageRef} className="relative flex justify-center">
-            <div className="relative w-fit max-w-full">
-              {imageUrl ? (
-                <div
-                  role="img"
-                  aria-label="Locally redacted KFS scan"
-                  className="block max-w-full bg-white"
-                  style={{
-                    width: "100%",
-                    maxWidth: imageSize.width || undefined,
-                    aspectRatio: imageSize.width && imageSize.height ? `${imageSize.width} / ${imageSize.height}` : undefined,
-                    backgroundImage: `url(${imageUrl})`,
-                    backgroundSize: "100% 100%",
-                    backgroundRepeat: "no-repeat",
-                  }}
-                />
-              ) : (
-                <canvas ref={canvasRef} className="block max-w-full bg-white" />
-              )}
-              {box && (
-                <div
-                  aria-hidden="true"
-                  className="absolute border border-ink/40 bg-ink/[0.14]"
-                  style={
-                    flag.boxSpace === "normalized"
-                      ? {
-                          left: `${box.x * 100}%`,
-                          top: `${box.y * 100}%`,
-                          width: `${box.width * 100}%`,
-                          height: `${box.height * 100}%`,
-                        }
-                      : {
-                          left: `${(box.x / pageSize.width) * 100}%`,
-                          top: `${(box.y / pageSize.height) * 100}%`,
-                          width: `${(box.width / pageSize.width) * 100}%`,
-                          height: `${(box.height / pageSize.height) * 100}%`,
-                        }
-                  }
-                />
-              )}
-              {loading && <div className="absolute inset-0 bg-white/70" aria-hidden="true" />}
+
+          {quoteOnly ? (
+            <div
+              data-testid="quote-only-evidence"
+              className="rounded-[16px] border border-hairline bg-sandbox p-5"
+            >
+              <p className="eyebrow">Exact text matched</p>
+              <blockquote className="mt-3 border-l-2 border-ink/20 pl-4 font-serif text-[21px] leading-[1.35] text-ink">
+                “{flag.clauseQuote}”
+              </blockquote>
+              <p className="mt-4 text-[12px] leading-relaxed text-muted-ink">
+                No document was attached to this offer, so there is no PDF page to highlight. The
+                quote above is the exact text the audit matched from the sanitized offer.
+              </p>
             </div>
-          </div>
-          {error && (
-            <p role="alert" className="mt-3 rounded-[12px] bg-shock-tint px-4 py-3 text-[12px] text-danger">
-              {error}
-            </p>
-          )}
-          {!error && !loading && !box && (
-            <p className="mt-3 text-[12px] text-muted-ink">
-              The exact clause could not be located in this PDF. Check the cited text in the document.
-            </p>
+          ) : (
+            <>
+              <div ref={stageRef} className="relative flex justify-center">
+                <div className="relative w-fit max-w-full">
+                  {evidenceMode === "image" && imageUrl ? (
+                    <div
+                      role="img"
+                      aria-label="Locally redacted KFS scan"
+                      className="block max-w-full bg-white"
+                      style={{
+                        width: "100%",
+                        maxWidth: imageSize.width || undefined,
+                        aspectRatio:
+                          imageSize.width && imageSize.height
+                            ? `${imageSize.width} / ${imageSize.height}`
+                            : undefined,
+                        backgroundImage: `url(${imageUrl})`,
+                        backgroundSize: "100% 100%",
+                        backgroundRepeat: "no-repeat",
+                      }}
+                    />
+                  ) : (
+                    <canvas ref={canvasRef} className="block max-w-full bg-white" />
+                  )}
+                  {box && (
+                    <div
+                      aria-hidden="true"
+                      className="absolute border border-ink/40 bg-ink/[0.14]"
+                      style={
+                        flag.boxSpace === "normalized"
+                          ? {
+                              left: `${box.x * 100}%`,
+                              top: `${box.y * 100}%`,
+                              width: `${box.width * 100}%`,
+                              height: `${box.height * 100}%`,
+                            }
+                          : {
+                              left: `${(box.x / pageSize.width) * 100}%`,
+                              top: `${(box.y / pageSize.height) * 100}%`,
+                              width: `${(box.width / pageSize.width) * 100}%`,
+                              height: `${(box.height / pageSize.height) * 100}%`,
+                            }
+                      }
+                    />
+                  )}
+                  {loading && <div className="absolute inset-0 bg-white/70" aria-hidden="true" />}
+                </div>
+              </div>
+              {error && (
+                <p
+                  role="alert"
+                  className="mt-3 rounded-[12px] bg-shock-tint px-4 py-3 text-[12px] text-danger"
+                >
+                  {error}
+                </p>
+              )}
+              {!error && !loading && !box && (
+                <p className="mt-3 text-[12px] text-muted-ink">
+                  The exact clause could not be located in this PDF. Check the cited text in the
+                  document.
+                </p>
+              )}
+            </>
           )}
         </div>
 

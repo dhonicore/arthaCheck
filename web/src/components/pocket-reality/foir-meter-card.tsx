@@ -121,10 +121,25 @@ export function FoirMeterCard({ result, instant = false }: FoirMeterCardProps) {
 
         <div className="tabular-figures mt-2 flex items-center justify-between text-[11px] text-muted-ink">
           <span>0%</span>
-          <span>20% Safe</span>
-          <span className="font-medium text-ink">40% Tight</span>
-          <span className="font-medium text-ink">50%+ Danger</span>
           <span>100%</span>
+        </div>
+
+        <div
+          data-testid="foir-legend"
+          className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-ink"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-1.5 rounded-full bg-mint" aria-hidden="true" />
+            Safe under 40%
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-1.5 rounded-full bg-amber" aria-hidden="true" />
+            Tight 40–50%
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-1.5 rounded-full bg-danger" aria-hidden="true" />
+            Danger over 50%
+          </span>
         </div>
       </div>
     </section>

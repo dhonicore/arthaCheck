@@ -3,14 +3,16 @@
 import { FileText, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { RBI_CITATIONS } from "@/lib/rbi-citations";
+import { citationActionLabel } from "@/lib/citation-evidence";
 import type { AuditFlag } from "@/lib/rbi-audit";
 
 interface RbiFlagCardProps {
   flag: AuditFlag;
+  hasSourceDocument: boolean;
   onOpenCitation: (flag: AuditFlag) => void;
 }
 
-export function RbiFlagCard({ flag, onOpenCitation }: RbiFlagCardProps) {
+export function RbiFlagCard({ flag, hasSourceDocument, onOpenCitation }: RbiFlagCardProps) {
   const citation = RBI_CITATIONS[flag.citationId];
   const confirmed = flag.status === "confirmed";
   const danger = flag.severity === "danger";
@@ -59,7 +61,7 @@ export function RbiFlagCard({ flag, onOpenCitation }: RbiFlagCardProps) {
           className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[12px] border border-hairline bg-surface px-4 text-[13px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
         >
           <FileText className="size-4 shrink-0" aria-hidden="true" />
-          See in PDF
+          {citationActionLabel(hasSourceDocument)}
         </button>
       </div>
 

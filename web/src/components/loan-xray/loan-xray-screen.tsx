@@ -21,6 +21,7 @@ import { SAMPLE_KFS_EMI, SAMPLE_KFS_PRINCIPAL } from "@/lib/sample-kfs";
 import { auditBudgetHref } from "@/lib/routes";
 import { auditDocumentApi, computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
 import { auditResponseFlags, toLoanResult } from "@/lib/m8-adapters";
+import { financeRequestKey, selectCurrentValue, type KeyedValue } from "@/lib/finance-freshness";
 import type { AuditResponse, OcrSpan, SourceType } from "@/lib/m8-types";
 import { saveAuditSession } from "@/lib/audit-session";
 import { VerificationCard } from "./verification-card";
@@ -53,7 +54,10 @@ export function LoanXRayScreen() {
   const [auditResponse, setAuditResponse] = React.useState<AuditResponse | null>(null);
   const [auditError, setAuditError] = React.useState<string | null>(null);
   const [auditing, setAuditing] = React.useState(false);
-  const [remoteLoan, setRemoteLoan] = React.useState<ReturnType<typeof toLoanResult> | null>(null);
+  const auditInFlight = React.useRef(false);
+  const [remoteLoan, setRemoteLoan] = React.useState<
+    KeyedValue<ReturnType<typeof toLoanResult>> | null
+  >(null);
   // SSR-safe initial state: identical on server and client. The authoritative
   // source is only set once the Python computation resolves (or fails) in the
   // effect below, so the first render never claims a source it has not verified.
@@ -124,15 +128,31 @@ export function LoanXRayScreen() {
     () => (verified ? calculateReceipt(inputs) : null),
     [verified, inputs],
   );
-  const result = verified ? remoteLoan ?? localResult : null;
+  const loanKey = React.useMemo(
+    () => financeRequestKey([inputs.principal, inputs.emi, inputs.tenure, inputs.deductions]),
+    [inputs.principal, inputs.emi, inputs.tenure, inputs.deductions],
+  );
+  const remoteMatches = Boolean(remoteLoan && remoteLoan.key === loanKey);
+  // The verified local engine renders the current inputs immediately. A
+  // backend result is promoted only while its request key still matches, so a
+  // slower response for older inputs can never replace newer figures.
+  const result = verified ? selectCurrentValue(localResult, remoteLoan, loanKey) : null;
   const resultValid = Boolean(verified && result && result.trueApr !== null);
 
-  // Authoritative figures come from the Python service. The TS engine remains
-  // an explicitly labelled offline fallback with proven golden-vector parity.
+  // Authoritative figures come from the Python service. Until that response
+  // matches the current inputs, the golden-vector local engine is shown and the
+  // note below says so explicitly.
   React.useEffect(() => {
     if (!verified) return;
     let active = true;
+    const key = financeRequestKey([
+      inputs.principal,
+      inputs.emi,
+      inputs.tenure,
+      inputs.deductions,
+    ]);
     const timer = window.setTimeout(() => {
+      setFinanceSource("pending");
       computeFinanceApi({
         loan: {
           principal: inputs.principal,
@@ -149,7 +169,7 @@ export function LoanXRayScreen() {
       })
         .then((finance) => {
           if (!active) return;
-          setRemoteLoan(toLoanResult(finance.loan));
+          setRemoteLoan({ key, value: toLoanResult(finance.loan) });
           setFinanceSource("backend");
         })
         .catch(() => {
@@ -231,6 +251,8 @@ export function LoanXRayScreen() {
     redactedImageBase64?: string,
     ocrSpans?: OcrSpan[],
   ) => {
+    if (auditInFlight.current) return;
+    auditInFlight.current = true;
     const emi = values.emi ?? extractFigure(text, EMI_PATTERN) ?? SAMPLE_KFS_EMI;
     const principal =
       values.amount ?? extractFigure(text, PRINCIPAL_PATTERN) ?? SAMPLE_KFS_PRINCIPAL;
@@ -279,6 +301,7 @@ export function LoanXRayScreen() {
       );
       setView("entry");
     } finally {
+      auditInFlight.current = false;
       setAuditing(false);
     }
   };
@@ -331,13 +354,15 @@ export function LoanXRayScreen() {
         {view === "entry" && (
         <main className="px-4 pt-5 pb-28 sm:px-12 sm:pt-6 xl:pb-12">
           <p data-testid="finance-engine-note" className="mb-3 text-[11px] text-muted-ink">
-            {financeSource === "backend"
-              ? "Figures calculated by the Python engine."
-              : financeSource === "pending"
-                ? "Preparing calculation…"
+            {!verified
+              ? "Preparing calculation…"
+              : remoteMatches && financeSource === "backend"
+                ? "Figures calculated by the Python engine."
                 : financeSource === "fallback"
-                ? "Local calculation — backend unavailable (golden-vector parity verified)."
-                : "Calculation unavailable — the backend could not be reached."}
+                  ? "Local calculation — backend unavailable (golden-vector parity verified)."
+                  : financeSource === "unavailable"
+                    ? "Calculation unavailable — the backend could not be reached."
+                    : "Local calculation — verifying with the Python engine…"}
           </p>
           {auditing && (
             <div
@@ -381,6 +406,7 @@ export function LoanXRayScreen() {
                 <SegmentedTabs value={tab} onChange={setTab}>
                   <SegmentedPanel value="scan" current={tab} id="panel-scan">
                     <ScanOfferTab
+                      busy={auditing}
                       onOpenDiff={openDiff}
                       onTrySample={handleTrySample}
                       onScrubStateChange={setScrubbedOnce}
@@ -512,6 +538,7 @@ export function LoanXRayScreen() {
             aiStatus={auditResponse.ai_status}
             notes={auditResponse.notes}
             emi={auditEmi}
+            hasSourceDocument={Boolean(auditFile)}
             onBack={() => setView(fieldsReady ? "receipt" : "entry")}
             onOpenCitation={setSelectedFlag}
             onBudget={goBudget}
@@ -524,6 +551,7 @@ export function LoanXRayScreen() {
               <ClauseViewer
                 flag={selectedFlag}
                 file={auditFile}
+                sourceLabel={auditResponse.source_label}
                 onClose={() => setSelectedFlag(null)}
               />
             )}

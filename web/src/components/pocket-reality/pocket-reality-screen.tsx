@@ -10,6 +10,7 @@ import { formatINR } from "@/lib/math";
 import { computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
 import { loadAuditSession } from "@/lib/audit-session";
 import { toSurvivalResult } from "@/lib/m8-adapters";
+import { financeRequestKey, selectCurrentValue, type KeyedValue } from "@/lib/finance-freshness";
 import type { AuditResponse, BackendLoanResult } from "@/lib/m8-types";
 import { editLoanHref, type AuditFinding } from "@/lib/routes";
 import {
@@ -63,26 +64,24 @@ export function PocketRealityScreen({
   // Browser-only session data is hydrated after mounting (see effect below),
   // so the first render never diverges between server HTML and client.
   const [sessionAudit, setSessionAudit] = React.useState<AuditResponse | null>(null);
-  const [remoteLoan, setRemoteLoan] = React.useState<BackendLoanResult | null>(null);
-  const [remoteSurvival, setRemoteSurvival] = React.useState<ReturnType<typeof toSurvivalResult> | null>(
-    null,
-  );
+  const [hydrated, setHydrated] = React.useState(false);
+  const [remoteLoan, setRemoteLoan] = React.useState<KeyedValue<BackendLoanResult> | null>(null);
+  const [remoteSurvival, setRemoteSurvival] = React.useState<
+    KeyedValue<ReturnType<typeof toSurvivalResult>> | null
+  >(null);
   const [financeSource, setFinanceSource] = React.useState<FinanceSource>("pending");
 
   // Hydrate the session-only audit hand-off after mounting. This keeps SSR and
   // the initial client render identical ("pending") and only then reveals the
-  // cached backend figures while the fresh Python computation is in flight.
+  // cached audit metadata. Cached finance figures are not reused: the local
+  // verified engine renders the current inputs immediately, and the fresh
+  // Python result is promoted only when its request key still matches.
   // Intentional one-time post-mount hydration, not derived state.
   React.useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect -- SSR/hydration parity requires null-first render + mount hydration */
     const audit = loadAuditSession();
-    if (!audit) return;
-    setSessionAudit(audit);
-    if (audit.finance?.loan) setRemoteLoan(audit.finance.loan);
-    if (audit.finance) {
-      setRemoteSurvival(toSurvivalResult(audit.finance.survival));
-      setFinanceSource("backend");
-    }
+    if (audit) setSessionAudit(audit);
+    setHydrated(true);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
@@ -90,6 +89,38 @@ export function PocketRealityScreen({
     Number.isFinite(initialContext.emi) && initialContext.emi > 0
       ? Math.round(initialContext.emi)
       : DEFAULT_SURVIVAL_INPUTS.newEmi;
+
+  const financeKey = React.useMemo(
+    () =>
+      financeRequestKey([
+        initialContext.principal ?? 100_000,
+        newEmi,
+        initialContext.tenure ?? 24,
+        initialContext.deductions ?? 0,
+        salary,
+        expenses,
+        existingEmis,
+        DEFAULT_SURVIVAL_INPUTS.plannedSavings,
+        includePlannedSavings,
+        incomeChangePercent,
+        unexpectedExpense,
+        shockMode,
+      ]),
+    [
+      initialContext.principal,
+      initialContext.tenure,
+      initialContext.deductions,
+      newEmi,
+      salary,
+      expenses,
+      existingEmis,
+      includePlannedSavings,
+      incomeChangePercent,
+      unexpectedExpense,
+      shockMode,
+    ],
+  );
+  const remoteMatches = Boolean(remoteSurvival && remoteSurvival.key === financeKey);
 
   const localResult = React.useMemo(
     () =>
@@ -118,7 +149,22 @@ export function PocketRealityScreen({
 
   React.useEffect(() => {
     let active = true;
+    const key = financeRequestKey([
+      initialContext.principal ?? 100_000,
+      newEmi,
+      initialContext.tenure ?? 24,
+      initialContext.deductions ?? 0,
+      salary,
+      expenses,
+      existingEmis,
+      DEFAULT_SURVIVAL_INPUTS.plannedSavings,
+      includePlannedSavings,
+      incomeChangePercent,
+      unexpectedExpense,
+      shockMode,
+    ]);
     const timer = window.setTimeout(() => {
+      setFinanceSource("pending");
       computeFinanceApi({
         loan: {
           principal: initialContext.principal ?? 100_000,
@@ -140,13 +186,14 @@ export function PocketRealityScreen({
       })
         .then((finance) => {
           if (!active) return;
-          setRemoteSurvival(toSurvivalResult(finance.survival));
-          setRemoteLoan(finance.loan);
+          setRemoteSurvival({ key, value: toSurvivalResult(finance.survival) });
+          setRemoteLoan({ key, value: finance.loan });
           setFinanceSource("backend");
         })
         .catch(() => {
           if (!active) return;
           setRemoteSurvival(null);
+          setRemoteLoan(null);
           setFinanceSource(localFallbackEnabled() ? "fallback" : "unavailable");
         });
     }, 120);
@@ -168,9 +215,14 @@ export function PocketRealityScreen({
     initialContext.deductions,
   ]);
 
-  // During a drag the local mirror keeps the 60fps feel; the Python result is
-  // authoritative once it arrives and is numerically identical (golden vectors).
-  const result = draggingSlider ? localResult : remoteSurvival ?? localResult;
+  // During a drag the local mirror keeps the 60fps feel. At rest, the verified
+  // local engine renders the current inputs immediately and a backend result is
+  // promoted only while its request key still matches those inputs.
+  const result = draggingSlider
+    ? localResult
+    : selectCurrentValue(localResult, remoteSurvival, financeKey);
+  const currentRemoteLoan =
+    remoteLoan && remoteLoan.key === financeKey ? remoteLoan.value : null;
 
   const previousSurplusRef = React.useRef({
     plannedSurplus: result.plannedSurplus,
@@ -316,13 +368,15 @@ export function PocketRealityScreen({
         </div>
 
         <p data-testid="finance-engine-note" className="mt-2 text-[11px] text-muted-ink">
-          {financeSource === "backend"
-            ? `Figures calculated by the Python engine.${sessionAudit ? ` Audit source: ${sessionAudit.source_label}.` : ""}`
-            : financeSource === "pending"
-              ? "Preparing calculation…"
+          {!hydrated
+            ? "Preparing calculation…"
+            : remoteMatches && financeSource === "backend"
+              ? `Figures calculated by the Python engine.${sessionAudit ? ` Audit source: ${sessionAudit.source_label}.` : ""}`
               : financeSource === "fallback"
-              ? "Local calculation — backend unavailable (golden-vector parity verified)."
-              : "Calculation unavailable — the backend could not be reached."}
+                ? "Local calculation — backend unavailable (golden-vector parity verified)."
+                : financeSource === "unavailable"
+                  ? "Calculation unavailable — the backend could not be reached."
+                  : "Local calculation — verifying with the Python engine…"}
         </p>
 
         {/* Screen 2 Editorial Header */}
@@ -389,7 +443,7 @@ export function PocketRealityScreen({
             findings: initialContext.findings ?? [],
           }}
           result={result}
-          loanResult={remoteLoan}
+          loanResult={currentRemoteLoan}
         />
       </main>
     </div>
