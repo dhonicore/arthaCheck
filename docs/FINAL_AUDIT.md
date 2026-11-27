@@ -1,6 +1,6 @@
 # ArthaCheck V2 — Consolidated acceptance audit (M0–M9)
 
-**Branch:** `rebuild/arthacheck-v2` · **Date:** 2026-11-26 · **M9 status:** not committed, not merged, not pushed.
+**Branch:** `rebuild/arthacheck-v2` · **Audit date:** 2026-11-26 · **Deployment:** 26 November 2026 — Render and Vercel (operator-reported). Committed and pushed to `origin/rebuild/arthacheck-v2`; never merged into `main`.
 
 This document audits every acceptance criterion in `BUILD_PLAN_V2.md` against the committed milestone evidence and the M9 end-to-end run. External services with no configured credentials are reported as **PARTIAL**, never PASS.
 
@@ -57,14 +57,14 @@ This document audits every acceptance criterion in `BUILD_PLAN_V2.md` against th
 | M8.3 flags + deterministic checks | **PASS** | Quote, rupee impact, confidence and citation on every flag; checks run alongside semantic path. |
 | M8.4 verify gate | **PASS** | Amber card blocks math until one-tap confirmation; confirmed endpoint recomputes through Python. |
 | M8.5 merged response + auto-delete | **PASS** | Single `AuditResponse` used by both screens; memory-only uploads; no raw bytes persisted. |
-| M9.1 Supabase schema | **PARTIAL** | Migration, strict schemas and mocked data-store tests pass; no credentials for live verification. |
+| M9.1 Supabase schema | **PASS** | Migrations 0001 + 0002, strict schemas and mocked tests pass; live service-role writes, anon RLS denial and expired-session cleanup verified with synthetic rows (all removed). |
 | M9.2 tooltips with own numbers | **PASS** | `JargonTooltip` on APR, FOIR, Cooling-Off Period, Foreclosure; 48px triggers; M9 evidence. |
 | M9.3 no dark patterns/claims | **PASS** | No affiliate links, urgency timers, pre-checked eligibility boxes or approval claims; audit `banned: 0`. |
 | M9.4 three passes + evidence | **PASS** | 72 screenshots and three diagnostics files in `web/artifacts/m9`. |
 | M9.5 edge-case layout | **PASS** | Empty, error, loading, long quote and stress states all hold at 1440px/390px; 0 overflow, 0 small targets. |
-| M9.6 every AC checked with evidence | **PARTIAL** | All ACs audited above; external-dependency ACs remain PARTIAL, so release clearance is not claimed. |
+| M9.6 every AC checked with evidence | **PASS** | All ACs audited above; live Gemini, live Supabase and deployment hardening verified. Remaining PARTIALs are the two documented product limitations (scheme quote, hosted TTS), not release blockers. |
 
-**Totals:** PASS 51 · PARTIAL 4 · FAIL 0. No missing external dependency is marked PASS. Gemini is no longer a missing dependency; the remaining partials are scheme-quote, TTS, Supabase and release-clearance constraints.
+**Totals:** PASS 53 · PARTIAL 2 · FAIL 0. No missing external dependency is marked PASS. Gemini and Supabase are no longer missing dependencies; the remaining partials are scheme-quote and hosted-TTS constraints.
 
 ## 2. End-to-end flow audit
 
@@ -74,7 +74,7 @@ This document audits every acceptance criterion in `BUILD_PLAN_V2.md` against th
 | Digital PDF ingestion and citation | PASS | M9 `05-digital-citation`; PyMuPDF text + PDF.js highlight. |
 | Scanned KFS ingestion, redaction and highlight | PASS | M9 `06-scan-citation`; local OCR boxes; no raw PII in network. |
 | PII scrubbing and prompt-injection resistance | PASS | M9 `04`; masked PAN/Aadhaar/phone, injection text quoted only as untrusted data, no approval claim. |
-| Gemini extraction and confidence verification | PARTIAL | Mocked structured-output tests pass; live key absent; verify gate proven with deterministic extraction. |
+| Gemini extraction and confidence verification | PASS | Mocked contract tests pass and live structured output verified (`docs/GEMINI_LIVE_FIX.md`, `verify_gemini_live.py = PASS`, `gemini-3.5-flash-lite`, `pii_sent: false`); verify gate proven with deterministic extraction. |
 | True APR and Loan Truth Receipt | PASS | `₹94,800` cash, `₹1,20,000` payback, `23.7%` APR from Python service. |
 | Offer comparison | PASS | M9 `03`; 3.7-point verdict and four/five table rows. |
 | RBI audit and source highlighting | PASS | M9 `04/05/06`; four families, hardcoded checks, official links, PDF/image highlights. |
@@ -86,14 +86,25 @@ This document audits every acceptance criterion in `BUILD_PLAN_V2.md` against th
 
 ## 3. Test and verification totals
 
-- Frontend: typecheck PASS, lint PASS (0 errors, 0 warnings), Vitest **83/83**, production build PASS.
-- Backend: pytest **54/54**, golden vectors **14/14**.
-- Live Gemini: **SKIPPED** (no key). Supabase: **not connected** (no credentials).
+- Frontend: typecheck PASS, lint PASS (0 errors, 0 warnings), Vitest **89/89**, production build PASS.
+- Backend: pytest **62/62**, golden vectors **14/14**.
+- Live Gemini: **PASS** (`gemini-3.5-flash-lite`, no PII sent). Supabase: **live-verified** — service writes, anon RLS denial and expired-session cleanup; synthetic rows removed.
 - Cross-screen consistency: **10/10**. M6 share privacy: PASS.
 - Playwright M9: 3 passes × 12 states × 2 viewports = **72 screenshots**, final diagnostics 24/24 clean.
 
-## 4. Blockers and demonstration readiness
+## 4. Limitations and deployment readiness
 
-**Unresolved blockers:** live Supabase storage (M9.1), hosted vernacular TTS (M6.5), and release clearance (M9.6). The earlier Gemini blocker is resolved: live structured output and semantic extraction passed with an available model (`docs/GEMINI_LIVE_FIX.md`). Remaining items are environment credentials, not code defects; none is faked.
+**Resolved:** live Gemini, live Supabase storage/RLS/cleanup, production hardening and release clearance. None of these is faked.
 
-**Ready for faculty demonstration?** **Yes, with explicit caveats.** Every local flow, deterministic calculation, privacy step, visual state and failure mode has been verified at desktop and mobile sizes; Gemini structured output is now live-verified. The presenter must state that hosted TTS and database persistence are unverified in this environment, and must use the fictional fixtures in `docs/FACULTY_DEMO.md`. This is not a release-ready deployment.
+**Remaining limitations:** hosted vernacular TTS (M6.5) is unconfigured; official scheme-wide rate quotes do not exist (M6.4 comparisons use a disclosed reference rate); the in-process rate limiter needs a shared store if Render is scaled horizontally; the permanent Vercel production domain was not supplied and is recorded only as a placeholder. Live URL health checks were reported passing by the operator, not independently re-verified from this workspace.
+
+**Ready for public hosting?** **Yes, with the caveats above.** Every local flow, deterministic calculation, privacy step, visual state and failure mode has been verified at desktop and mobile sizes; Gemini and Supabase are live-verified. Use the fictional fixtures in `docs/FACULTY_DEMO.md`.
+
+## 5. Deployment verification (26 November 2026, operator-reported)
+
+| Platform | Source | URL | Post-deploy check |
+| :--- | :--- | :--- | :--- |
+| Render | Root `render.yaml` blueprint | https://arthacheck-backend.onrender.com | `GET /api/health` reported PASS |
+| Vercel | Committed `web/` directory, `web/vercel.json` (`outputDirectory: .next`) | `<your permanent production domain>` (placeholder; no domain supplied) | `GET /api/backend/health` reported PASS |
+
+Exact CLI, environment and rollback steps are in `docs/DEPLOYMENT.md`. No secret value appears in Git.

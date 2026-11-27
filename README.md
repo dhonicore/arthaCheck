@@ -31,7 +31,7 @@ If the backend is not running, the UI uses its explicitly labelled local TypeScr
 ### Optional services
 
 - **Gemini 2.5 Flash semantic clause auditing:** copy `backend/.env.example` to `backend/.env` and set `GEMINI_API_KEY`. Never commit `.env`. Without a key the app reports `Semantic clause review unavailable`; it does **not** simulate an AI result.
-- **Supabase:** set `SUPABASE_URL` and `SUPABASE_KEY`, then apply `backend/supabase/migrations/0001_v2_schema.sql`. Without credentials the data API reports `supabase_configured: false` and stores nothing.
+- **Supabase:** set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (the publishable `SUPABASE_KEY` is read-only), then apply `backend/supabase/migrations/0001_v2_schema.sql` and `0002_rls_hardening.sql`. Without credentials the data API reports `supabase_configured: false` and stores nothing.
 - **Hosted vernacular TTS:** set `NEXT_PUBLIC_TTS_ENDPOINT` in `web/.env`; otherwise the browser device voice is used and labelled honestly.
 
 See `docs/ENVIRONMENT.md` for every variable, default and failure mode.
@@ -44,13 +44,13 @@ See `docs/ENVIRONMENT.md` for every variable, default and failure mode.
 cd web
 npm run typecheck
 npm run lint
-npm test                 # 83 tests
+npm test                 # 89 tests
 npm run build
 node scripts/verify-m7-consistency.mjs --base=http://localhost:3000
 node scripts/verify-m6-privacy.mjs --base=http://localhost:3000
 
 cd ../backend
-.venv/bin/python -m pytest -q          # 54 tests
+.venv/bin/python -m pytest -q          # 62 tests
 .venv/bin/python scripts/export_golden_results.py
 .venv/bin/python scripts/verify_gemini_live.py   # SKIPPED without a key
 ```
@@ -77,11 +77,32 @@ No document bytes, raw KFS text or personal identifiers are stored. Gemini recei
 
 ---
 
+## Production deployment (live)
+
+- **Backend (Render):** https://arthacheck-backend.onrender.com — deployed from the root `render.yaml` blueprint on 26 November 2026; `/api/health` reported passing after deploy.
+- **Frontend (Vercel):** deployed from the committed `web/` directory on 26 November 2026; `/api/backend/health` reported passing after deploy. The permanent production domain was not supplied, so it is recorded as `<your permanent production domain>` (a placeholder, not an invented URL) in `docs/DEPLOYMENT.md`.
+- `web/vercel.json` pins `framework: nextjs` and the verified `outputDirectory: .next`. The Vercel project Root Directory must be `web`.
+
+CLI workflow from the committed `web/` directory:
+
+```bash
+cd web
+vercel link                                           # link this directory to the Vercel project
+vercel env add BACKEND_API_URL production              # https://arthacheck-backend.onrender.com
+vercel env add NEXT_PUBLIC_FINANCE_FALLBACK production  # true
+vercel --prod                                         # deploy from web/ using web/vercel.json
+```
+
+Render is deployed from the repository-root `render.yaml` blueprint. Full step-by-step instructions, secret handling, rollback and verification commands are in `docs/DEPLOYMENT.md`.
+
+---
+
 ## Limitations
 
-- Gemini structured output is live-verified with `GEMINI_MODEL=gemini-3.5-flash` (`docs/GEMINI_LIVE_FIX.md`). Without a key the app still reports `semantic_unavailable`; no result is simulated. `gemini-2.5-flash` can return HTTP 404 for newer keys.
+- Gemini structured output is live-verified with `GEMINI_MODEL=gemini-3.5-flash` and the `gemini-3.5-flash-lite` fallback (`docs/GEMINI_LIVE_FIX.md`). Without a key the app still reports `semantic_unavailable`; no result is simulated. `gemini-2.5-flash` can return HTTP 404 for newer keys.
 - Hosted Hindi/Kannada/Tamil TTS requires a provider endpoint; device voice is the labelled fallback.
-- Supabase is optional; no live database verification has been performed without credentials.
+- Supabase writes, RLS restrictions, anonymous-access denial and expired-session cleanup were verified live with synthetic rows (all removed afterwards). The data layer is optional at runtime and never stores raw documents.
+- The in-process rate limiter is per instance; a shared store is needed before relying on it as a hard cap if Render is scaled horizontally.
 - This is decision support, not financial, legal or credit advice. It never claims eligibility or approval.
 
 ---
