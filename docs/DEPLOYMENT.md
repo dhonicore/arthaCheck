@@ -69,9 +69,10 @@ cd backend && .venv/bin/python scripts/verify_gemini_live.py
 
 ## 2. Gemini
 
-1. Create/reuse a Gemini API key with `generateContent` access.
-2. Leave `GEMINI_MODEL=gemini-3.5-flash`; the client retries `404`/`503`/timeouts across `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` and `gemini-3-flash-preview`. It never fabricates a semantic result.
-3. Verify locally (uses a fictional KFS; scrubbed before transmission; no key printed):
+1. Create/reuse a Gemini API key with `generateContent` access and restrict it to the Generative Language API only.
+2. Set `GEMINI_MODEL=gemini-3.5-flash-lite`; the client bounds fallback attempts with `GEMINI_MAX_ATTEMPTS=2` and a whole-call `GEMINI_TOTAL_TIMEOUT_SECONDS=16`. It never fabricates a semantic result.
+3. In the provider console, set project-level request/token quotas, a monthly budget cap, billing alerts, and key rotation reminders. App-side `GEMINI_AI_LIMIT_PER_IP_PER_MINUTE`, `GEMINI_AI_LIMIT_GLOBAL_PER_MINUTE` and `GEMINI_AI_MAX_CONCURRENCY` are defence-in-depth only; provider quotas are the billing control.
+4. Verify locally (uses a fictional KFS; scrubbed before transmission; no key printed):
 
    ```bash
    cd backend && .venv/bin/python scripts/verify_gemini_live.py
@@ -103,7 +104,7 @@ Steps:
    - `SUPABASE_URL` — the URL from §1.
    - `SUPABASE_SERVICE_ROLE_KEY` — the secret key from §1 (server-side only).
    - `GEMINI_API_KEY` — the key from §2.
-3. Non-secret values are already in the Blueprint: `ENVIRONMENT=production`, `API_PREFIX=/api`, `GEMINI_MODEL`, `GEMINI_TIMEOUT_SECONDS=12`, `MAX_UPLOAD_BYTES=10485760`, `SNAPSHOT_TTL_MINUTES=60`, `AUDIT_RATE_LIMIT_PER_MINUTE=30`, `DATA_WRITE_RATE_LIMIT_PER_MINUTE=120`, `TRUST_PROXY_HEADERS=true`.
+3. Non-secret values are already in the Blueprint: `ENVIRONMENT=production`, `API_PREFIX=/api`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `GEMINI_TIMEOUT_SECONDS=12`, `GEMINI_TOTAL_TIMEOUT_SECONDS=16`, `GEMINI_MAX_ATTEMPTS=2`, `GEMINI_AI_LIMIT_PER_IP_PER_MINUTE=20`, `GEMINI_AI_LIMIT_GLOBAL_PER_MINUTE=120`, `GEMINI_AI_MAX_CONCURRENCY=4`, `MAX_UPLOAD_BYTES=10485760`, `SNAPSHOT_TTL_MINUTES=60`, `AUDIT_RATE_LIMIT_PER_MINUTE=30`, `DATA_WRITE_RATE_LIMIT_PER_MINUTE=120`, `TRUST_PROXY_HEADERS=true`, `TRUSTED_PROXY_HOPS=1`, `TRUSTED_PROXY_CIDRS=[]`. Replace `TRUSTED_PROXY_CIDRS` only with verified Render ingress CIDRs; leaving it empty conservatively uses the socket peer and ignores `X-Forwarded-For`. Production `/api/audit` rejects `pdf_base64`; the public workflow sends scrubbed text only.
 4. Create the Blueprint and wait for the deploy. Use a paid plan for public hosting; free web services sleep and the first request after idle is delayed.
 5. Verify on the deployed host (`https://arthacheck-backend.onrender.com`):
 

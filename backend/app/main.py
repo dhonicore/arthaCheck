@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
-from app.core.rate_limit import RateLimiter, make_guard
+from app.core.rate_limit import AiBudgetLimiter, RateLimiter, client_ip, make_guard
 from app.schemas.finance import FinanceComputeRequest, FinanceComputeResponse, ExtractionResponse
 from app.schemas.data import BenchmarkInput, SnapshotInput
 from app.schemas.health import HealthResponse
@@ -17,7 +17,7 @@ from app.services.audit import finance_from_fields, run_audit
 from app.services import data_store
 from app.services.data_store import DataStoreUnavailable
 from app.services.finance_service import compute_finance
-from app.services.gemini import GeminiClient
+from app.services.gemini import GeminiClient, UsageLimitedGeminiClient
 
 
 def create_app() -> FastAPI:
@@ -37,11 +37,22 @@ def create_app() -> FastAPI:
     )
 
     limiter = RateLimiter()
+    ai_limiter = AiBudgetLimiter(settings.gemini_ai_max_concurrency)
     audit_guard = make_guard(
-        limiter, "audit", settings.audit_rate_limit_per_minute, settings.trust_proxy_headers
+        limiter,
+        "audit",
+        settings.audit_rate_limit_per_minute,
+        settings.trust_proxy_headers,
+        settings.trusted_proxy_hops,
+        settings.trusted_proxy_cidrs,
     )
     data_write_guard = make_guard(
-        limiter, "data_write", settings.data_write_rate_limit_per_minute, settings.trust_proxy_headers
+        limiter,
+        "data_write",
+        settings.data_write_rate_limit_per_minute,
+        settings.trust_proxy_headers,
+        settings.trusted_proxy_hops,
+        settings.trusted_proxy_cidrs,
     )
 
     @app.middleware("http")
@@ -66,6 +77,8 @@ def create_app() -> FastAPI:
         api_key=settings.gemini_api_key,
         model=settings.gemini_model,
         timeout=settings.gemini_timeout_seconds,
+        max_attempts=settings.gemini_max_attempts,
+        total_timeout=settings.gemini_total_timeout_seconds,
     )
 
     @app.get("/health", response_model=HealthResponse, tags=["system"])
@@ -93,9 +106,14 @@ def create_app() -> FastAPI:
         tags=["audit"],
         dependencies=[Depends(audit_guard)],
     )
-    def audit(payload: AuditRequest) -> AuditResponse:
+    def audit(payload: AuditRequest, request: Request) -> AuditResponse:
         """One merged audit JSON response for Screens 1 and 2."""
         pdf_bytes: bytes | None = None
+        if payload.pdf_base64 and settings.is_production:
+            raise HTTPException(
+                status_code=400,
+                detail="Server-side PDF parsing is disabled in production.",
+            )
         if payload.pdf_base64:
             try:
                 pdf_bytes = base64.b64decode(payload.pdf_base64, validate=True)
@@ -112,7 +130,20 @@ def create_app() -> FastAPI:
             if len(image_bytes) > settings.max_upload_bytes:
                 raise HTTPException(status_code=413, detail="The image exceeds the 10 MB limit.")
 
-        return run_audit(payload, client=gemini, pdf_bytes=pdf_bytes).response
+        identity = client_ip(
+            request,
+            settings.trust_proxy_headers,
+            settings.trusted_proxy_hops,
+            settings.trusted_proxy_cidrs,
+        )
+        budgeted_client = UsageLimitedGeminiClient(
+            gemini,
+            ai_limiter,
+            identity,
+            settings.gemini_ai_limit_per_ip_per_minute,
+            settings.gemini_ai_limit_global_per_minute,
+        )
+        return run_audit(payload, client=budgeted_client, pdf_bytes=pdf_bytes).response
 
     @app.get(f"{settings.api_prefix}/data/status", tags=["data"])
     def data_status() -> dict:

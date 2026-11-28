@@ -41,6 +41,8 @@ def main() -> None:
         settings.gemini_api_key,
         model=settings.gemini_model,
         timeout=settings.gemini_timeout_seconds,
+        max_attempts=settings.gemini_max_attempts,
+        total_timeout=settings.gemini_total_timeout_seconds,
     )
     try:
         output = client.generate_audit(sanitized.text)

@@ -498,8 +498,12 @@ def run_audit(
             )
             ai_status = "semantic_complete"
         except GeminiUnavailable as failure:
-            ai_status = "semantic_failed"
-            notes.append(f"Semantic audit unavailable: {failure.reason}. Deterministic checks still ran.")
+            if failure.reason == "usage_limited":
+                ai_status = "semantic_unavailable"
+                notes.append("AI usage limit reached; deterministic checks still ran.")
+            else:
+                ai_status = "semantic_failed"
+                notes.append(f"Semantic audit unavailable: {failure.reason}. Deterministic checks still ran.")
     else:
         notes.append("GEMINI_API_KEY is not configured; no semantic result was generated or simulated.")
 

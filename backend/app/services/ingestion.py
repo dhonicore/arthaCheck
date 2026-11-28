@@ -17,6 +17,14 @@ class MalformedDocument(Exception):
     """Raised for unreadable, empty or oversized documents."""
 
 
+# Upper bound on extracted text so a malicious PDF (decompression bomb or a
+# single page with an enormous text stream) cannot exhaust server memory or
+# downstream token budgets. A genuine KFS is far below this.
+MAX_EXTRACTED_CHARS = 100_000
+MAX_PDF_PAGES = 5
+MAX_PDF_SPANS = 12_000
+
+
 @dataclass(frozen=True)
 class TextSpan:
     page: int
@@ -69,9 +77,12 @@ def extract_digital_pdf(data: bytes, max_bytes: int = 10 * 1024 * 1024) -> Docum
         raise MalformedDocument("This PDF could not be opened.") from cause
 
     spans: list[TextSpan] = []
+    char_count = 0
     try:
+        if document.page_count > MAX_PDF_PAGES:
+            raise MalformedDocument("This PDF has too many pages to process safely.")
         for page_number, page in enumerate(document, start=1):
-            if page_number > 5:
+            if page_number > MAX_PDF_PAGES:
                 break
             content = page.get_text("dict")
             for block in content.get("blocks", []):
@@ -80,20 +91,30 @@ def extract_digital_pdf(data: bytes, max_bytes: int = 10 * 1024 * 1024) -> Docum
                 for line in block.get("lines", []):
                     text = "".join(span.get("text", "") for span in line.get("spans", [])).strip()
                     if text and len(line.get("bbox", [])) == 4:
+                        char_count += len(text)
+                        if char_count > MAX_EXTRACTED_CHARS:
+                            raise MalformedDocument("This PDF contains too much text to process safely.")
+                        if len(spans) >= MAX_PDF_SPANS:
+                            raise MalformedDocument("This PDF contains too many text spans to process safely.")
                         x0, y0, x1, y1 = line["bbox"]
                         spans.append(TextSpan(page_number, text, x0, y0, x1, y1))
 
-            # Tables are included so fee/APR schedules stay searchable by clause.
             try:
                 for table in page.find_tables().tables:
                     x0, y0, x1, y1 = table.bbox
                     for row in table.extract():
                         cells = [str(cell).strip() for cell in row if cell]
                         if cells:
-                            spans.append(
-                                TextSpan(page_number, " | ".join(cells), x0, y0, x1, y1)
-                            )
-            except Exception:  # noqa: BLE001 - tables are optional enrichment
+                            line = " | ".join(cells)
+                            char_count += len(line)
+                            if char_count > MAX_EXTRACTED_CHARS:
+                                raise MalformedDocument("This PDF contains too much text to process safely.")
+                            if len(spans) >= MAX_PDF_SPANS:
+                                raise MalformedDocument("This PDF contains too many text spans to process safely.")
+                            spans.append(TextSpan(page_number, line, x0, y0, x1, y1))
+            except MalformedDocument:
+                raise
+            except Exception:
                 pass
     finally:
         document.close()
@@ -103,6 +124,8 @@ def extract_digital_pdf(data: bytes, max_bytes: int = 10 * 1024 * 1024) -> Docum
 
     scrubbed = [scrub_pii(span.text) for span in spans]
     text = "\n".join(item.text for item in scrubbed).strip()
+    if len(text) > MAX_EXTRACTED_CHARS:
+        raise MalformedDocument("This PDF contains too much text to process safely.")
     categories = tuple(dict.fromkeys(cat for item in scrubbed for cat in item.categories))
     if not text:
         raise MalformedDocument("No selectable text was found in this PDF.")
@@ -118,11 +141,19 @@ def _pdfplumber_fallback(data: bytes, max_bytes: int) -> DocumentExtraction:
         import pdfplumber
 
         with pdfplumber.open(BytesIO(data)) as pdf:
+            if len(pdf.pages) > MAX_PDF_PAGES:
+                raise MalformedDocument("This PDF has too many pages to process safely.")
             spans: list[TextSpan] = []
-            for page_number, page in enumerate(pdf.pages[:5], start=1):
+            char_count = 0
+            for page_number, page in enumerate(pdf.pages[:MAX_PDF_PAGES], start=1):
                 for word in page.extract_words():
                     text = str(word.get("text", "")).strip()
                     if text:
+                        char_count += len(text)
+                        if char_count > MAX_EXTRACTED_CHARS:
+                            raise MalformedDocument("This PDF contains too much text to process safely.")
+                        if len(spans) >= MAX_PDF_SPANS:
+                            raise MalformedDocument("This PDF contains too many text spans to process safely.")
                         spans.append(
                             TextSpan(
                                 page_number,
@@ -133,11 +164,15 @@ def _pdfplumber_fallback(data: bytes, max_bytes: int) -> DocumentExtraction:
                                 float(word["bottom"]),
                             )
                         )
+    except MalformedDocument:
+        raise
     except Exception as cause:  # noqa: BLE001
         raise MalformedDocument("This PDF could not be read on the server.") from cause
 
     scrubbed = [scrub_pii(span.text) for span in spans]
     text = " ".join(item.text for item in scrubbed).strip()
+    if len(text) > MAX_EXTRACTED_CHARS:
+        raise MalformedDocument("This PDF contains too much text to process safely.")
     if not text:
         raise MalformedDocument("No selectable text was found in this PDF.")
     categories = tuple(dict.fromkeys(cat for item in scrubbed for cat in item.categories))

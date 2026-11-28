@@ -12,11 +12,14 @@ from __future__ import annotations
 
 import base64
 import json
+import time
+from collections.abc import Callable
 from typing import Literal
 
 import httpx
 from pydantic import ValidationError
 
+from app.core.rate_limit import AiBudgetLimiter
 from app.schemas.ingestion import GeminiAuditOutput
 from app.services.rbi_citations import RBI_CITATIONS
 
@@ -26,6 +29,7 @@ FailureReason = Literal[
     "timeout",
     "empty_response",
     "invalid_output",
+    "usage_limited",
 ]
 
 # Fallback order for keys where the preferred model is retired or temporarily
@@ -162,11 +166,15 @@ class GeminiClient:
         model: str = "gemini-3.5-flash",
         timeout: float = 12.0,
         transport: httpx.BaseTransport | None = None,
+        max_attempts: int = 2,
+        total_timeout: float = 16.0,
     ) -> None:
         self.api_key = api_key
         self.model = model
         self.timeout = timeout
         self.transport = transport
+        self.max_attempts = max(1, min(4, max_attempts))
+        self.total_timeout = max(0.1, total_timeout)
         self.used_model: str | None = None
 
     def configured(self) -> bool:
@@ -177,9 +185,13 @@ class GeminiClient:
         text: str,
         image_bytes: bytes | None = None,
         image_mime: str | None = None,
+        on_attempt: Callable[[], bool] | None = None,
     ) -> GeminiAuditOutput:
         if not self.configured():
             raise GeminiUnavailable("missing_credentials", "GEMINI_API_KEY is not configured")
+
+        started_at = time.monotonic()
+        deadline = started_at + self.total_timeout
 
         parts: list[dict] = [
             {
@@ -211,14 +223,21 @@ class GeminiClient:
                 "maxOutputTokens": 4096,
             },
         }
-        candidates = list(dict.fromkeys([self.model, *FALLBACK_MODELS]))
+        candidates = list(dict.fromkeys([self.model, *FALLBACK_MODELS]))[: self.max_attempts]
         last_failure: GeminiUnavailable | None = None
         self.used_model: str | None = None
 
         for model in candidates:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                last_failure = GeminiUnavailable("timeout", "AI request deadline exceeded")
+                break
+            request_timeout = min(self.timeout, max(0.001, remaining))
+            if on_attempt is not None and not on_attempt():
+                raise GeminiUnavailable("usage_limited", "AI usage limit reached")
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             try:
-                with httpx.Client(timeout=self.timeout, transport=self.transport) as client:
+                with httpx.Client(timeout=request_timeout, transport=self.transport) as client:
                     response = client.post(url, params={"key": self.api_key}, json=payload)
             except httpx.TimeoutException as cause:
                 last_failure = GeminiUnavailable("timeout", f"Model {model} timed out")
@@ -266,3 +285,62 @@ class GeminiClient:
             return validated
 
         raise last_failure or GeminiUnavailable("api_failure", "No available Gemini model")
+
+
+class UsageLimitedGeminiClient:
+    def __init__(
+        self,
+        client: GeminiClient,
+        limiter: AiBudgetLimiter,
+        identity: str,
+        per_ip_limit: int,
+        global_limit: int,
+        window_seconds: float = 60.0,
+    ) -> None:
+        self._client = client
+        self._limiter = limiter
+        self._identity = identity
+        self._per_ip_limit = per_ip_limit
+        self._global_limit = global_limit
+        self._window_seconds = window_seconds
+        self.used_model: str | None = None
+        self._first_attempt = True
+
+    def configured(self) -> bool:
+        return self._client.configured()
+
+    def _attempt_allowed(self) -> bool:
+        if self._first_attempt:
+            self._first_attempt = False
+            return True
+        return self._limiter.consume(
+            self._identity,
+            self._per_ip_limit,
+            self._global_limit,
+            self._window_seconds,
+        )
+
+    def generate_audit(
+        self,
+        text: str,
+        image_bytes: bytes | None = None,
+        image_mime: str | None = None,
+    ) -> GeminiAuditOutput:
+        if not self._limiter.acquire(
+            self._identity,
+            self._per_ip_limit,
+            self._global_limit,
+            self._window_seconds,
+        ):
+            raise GeminiUnavailable("usage_limited", "AI usage limit reached")
+        try:
+            output = self._client.generate_audit(
+                text,
+                image_bytes,
+                image_mime,
+                on_attempt=self._attempt_allowed,
+            )
+            self.used_model = self._client.used_model
+            return output
+        finally:
+            self._limiter.release()

@@ -1,4 +1,5 @@
 from functools import lru_cache
+import ipaddress
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -32,7 +33,12 @@ class Settings(BaseSettings):
     # endpoint it returns the same schema in ~2s instead of ~17s. Override in
     # .env when a deployment has access to a different available model.
     gemini_model: str = "gemini-3.5-flash-lite"
-    gemini_timeout_seconds: float = 12.0
+    gemini_timeout_seconds: float = Field(default=12.0, gt=0)
+    gemini_total_timeout_seconds: float = Field(default=16.0, gt=0)
+    gemini_max_attempts: int = Field(default=2, ge=1, le=4)
+    gemini_ai_limit_per_ip_per_minute: int = Field(default=20, ge=0)
+    gemini_ai_limit_global_per_minute: int = Field(default=120, ge=0)
+    gemini_ai_max_concurrency: int = Field(default=4, ge=1)
     max_upload_bytes: int = 10 * 1024 * 1024
     snapshot_ttl_minutes: int = 60
 
@@ -41,6 +47,8 @@ class Settings(BaseSettings):
     audit_rate_limit_per_minute: int = 30
     data_write_rate_limit_per_minute: int = 120
     trust_proxy_headers: bool = True  # Render is the only public ingress.
+    trusted_proxy_hops: int = Field(default=1, ge=1, le=4)
+    trusted_proxy_cidrs: list[str] = Field(default_factory=list)
 
     @property
     def is_production(self) -> bool:
@@ -63,6 +71,11 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_configuration(self) -> "Settings":
+        for cidr in self.trusted_proxy_cidrs:
+            try:
+                ipaddress.ip_network(cidr, strict=False)
+            except ValueError as cause:
+                raise ValueError("TRUSTED_PROXY_CIDRS contains an invalid network") from cause
         if not self.is_production:
             return self
         local = [origin for origin in self.cors_origins if any(m in origin.lower() for m in _LOCAL_ORIGIN_MARKERS)]
