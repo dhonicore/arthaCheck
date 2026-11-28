@@ -15,13 +15,15 @@ import {
   type DeductionRow,
   type ReceiptInputs,
 } from "@/lib/receipt";
-import { MOTION_TRANSITION } from "@/lib/motion";
+import { expandMotion, pressMotion } from "@/lib/motion-presets";
 
 interface ReceiptCardProps {
   inputs: ReceiptInputs;
   result: LoanResult | null;
   fieldsReady: boolean;
   onEdit: () => void;
+  /** Display-only itemisation from unambiguous extraction; never changes totals. */
+  initialBreakdown?: DeductionBreakdown;
 }
 
 const EDITABLE_KEYS: DeductionKey[] = ["processingFee", "bundledInsurance", "stampDuty", "other"];
@@ -30,14 +32,16 @@ function negativeINR(value: number): string {
   return `−${formatINR(value)}`;
 }
 
-export function ReceiptCard({ inputs, result, fieldsReady, onEdit }: ReceiptCardProps) {
+export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakdown }: ReceiptCardProps) {
   const [expanded, setExpanded] = React.useState(false);
-  const [breakdown, setBreakdown] = React.useState<DeductionBreakdown>({ ...EMPTY_BREAKDOWN });
+  const [breakdown, setBreakdown] = React.useState<DeductionBreakdown>(() => ({
+    ...EMPTY_BREAKDOWN,
+    ...initialBreakdown,
+  }));
   const reduceMotion = useReducedMotion();
 
   const { rows, unspecified, overflow } = buildDeductionRows(breakdown, inputs.deductions);
   const gstRow = rows.find((row) => row.key === "gst");
-  const transition = reduceMotion ? { duration: 0 } : MOTION_TRANSITION;
 
   const updateComponent = (key: DeductionKey, value: number | null) => {
     setBreakdown((current) => ({ ...current, [key]: value ?? 0 }));
@@ -103,11 +107,12 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit }: ReceiptCard
       </div>
 
       <div>
-        <button
+        <motion.button
           type="button"
           aria-expanded={expanded}
           aria-controls="receipt-deductions"
           onClick={() => setExpanded((current) => !current)}
+          {...pressMotion(reduceMotion)}
           className="flex min-h-12 w-full items-center justify-between gap-3 rounded-[10px] px-2 text-[15px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
         >
           <span>{expanded ? "Hide the breakdown" : "See the breakdown"}</span>
@@ -117,16 +122,13 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit }: ReceiptCard
             }`}
             aria-hidden="true"
           />
-        </button>
+        </motion.button>
 
         <AnimatePresence initial={false}>
           {expanded && (
             <motion.div
               id="receipt-deductions"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={transition}
+              {...expandMotion(reduceMotion)}
               className="overflow-hidden"
             >
               <div className="surface-card mt-2 space-y-5 p-5 sm:p-7">
@@ -203,14 +205,15 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit }: ReceiptCard
         Based on the figures you entered.
       </p>
 
-      <button
+      <motion.button
         type="button"
         data-testid="edit-loan"
         onClick={onEdit}
+        {...pressMotion(reduceMotion)}
         className="hidden h-[52px] w-full items-center justify-center rounded-[14px] bg-ink text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none xl:flex"
       >
         Edit loan
-      </button>
+      </motion.button>
     </section>
   );
 }

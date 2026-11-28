@@ -1,5 +1,7 @@
 "use client";
 
+import { motion, useReducedMotion } from "motion/react";
+import { pressMotion } from "@/lib/motion-presets";
 import { MoneyInput, RateInput } from "./money-input";
 import { TenureInput } from "./tenure-input";
 import { SAMPLE_LABEL, SAMPLE_OFFER } from "@/lib/sample-offer";
@@ -36,6 +38,7 @@ interface ManualFormProps {
 }
 
 export function ManualForm({ values, onChange, onClearSample, sampleLoaded }: ManualFormProps) {
+  const reduceMotion = useReducedMotion();
   const deductionError =
     values.amount !== null && values.deductions !== null && values.deductions >= values.amount
       ? "Deductions must be less than the loan amount."
@@ -97,13 +100,14 @@ export function ManualForm({ values, onChange, onClearSample, sampleLoaded }: Ma
           <span className="rounded-pill border border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-pill-ink">
             {SAMPLE_LABEL} values
           </span>
-          <button
+          <motion.button
             type="button"
             onClick={onClearSample}
+            {...pressMotion(reduceMotion)}
             className="inline-flex min-h-12 items-center rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none"
           >
             Clear sample
-          </button>
+          </motion.button>
         </div>
       )}
     </section>

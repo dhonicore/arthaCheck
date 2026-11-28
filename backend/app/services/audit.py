@@ -34,6 +34,8 @@ from app.services.regulatory import deterministic_checks, deterministic_flags, m
 from app.services.rounding import round_half_up
 
 MONEY = re.compile(r"(?:Rs\.?|₹)\s*([\d,]+(?:\.\d+)?)", re.IGNORECASE)
+CURRENCY_VALUE = re.compile(r"(?:rs\.?|₹|inr)\s*([\d,]+(?:\.\d+)?)", re.IGNORECASE)
+NUMBER_TOKEN = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(%)?")
 PERCENT = re.compile(r"([\d.]+)\s*%")
 FIELD_NAMES = (
     "principal", "emi", "tenure", "deductions", "processing_fee",
@@ -136,23 +138,42 @@ def _labelled_value(
     label: str,
     value_pattern: re.Pattern[str] = MONEY,
 ) -> tuple[str | None, int | float | None]:
-    """Find the value immediately following a specific label, not the first
-    rupee figure on a shared line. Returns a short quote and the parsed value."""
-    pattern = re.compile(f"{label}[^0-9₹R]{{0,60}}" + value_pattern.pattern, re.IGNORECASE)
-    match = pattern.search(text)
-    if not match:
-        return None, None
-    quote = " ".join(match.group(0).split())
-    raw = match.group(1).replace(",", "")
-    try:
-        value: int | float = float(raw)
+    """Read the first value tied to a label on its own line.
+
+    Accepts common currency notations (Rs, ₹, INR or a bare figure), skips
+    percentages shown in a label's parenthetical, and never crosses into the
+    following labelled row. Paise are preserved instead of being rounded away.
+    """
+    for label_match in re.finditer(label, text, re.IGNORECASE):
+        line_end = text.find("\n", label_match.end())
+        if line_end < 0:
+            line_end = len(text)
+        tail = text[label_match.end():line_end]
         if value_pattern is MONEY:
-            value = round_half_up(value)
-        elif "." not in raw:
-            value = int(raw)
-    except ValueError:
-        return quote, None
-    return quote, value
+            found = CURRENCY_VALUE.search(tail)
+            if found is None:
+                candidates = [m for m in NUMBER_TOKEN.finditer(tail) if not m.group(2)]
+                first = candidates[0] if candidates else None
+                if first is not None:
+                    nonzero = next(
+                        (m for m in candidates if float(m.group(1).replace(",", "")) > 0),
+                        None,
+                    )
+                    found = nonzero or first
+        else:
+            found = value_pattern.search(tail)
+        if found is None:
+            continue
+        raw = found.group(1).replace(",", "")
+        try:
+            number = float(raw)
+        except ValueError:
+            continue
+        value: int | float = number if "." in raw else int(number)
+        end = label_match.end() + found.end()
+        quote = " ".join(text[label_match.start():end].split())
+        return quote, value
+    return None, None
 
 
 def _source(quote: str | None, page: int | None, spans: tuple[TextSpan, ...], source_type: str) -> FieldSource:
@@ -201,26 +222,45 @@ def _deterministic_fields(
     processing_quote, processing = _labelled_value(text, r"processing fee")
     insurance_quote, insurance = _labelled_value(text, r"insurance")
     stamp_quote, stamp = _labelled_value(text, r"(?:stamp duty|documentation)")
-    other_quote, other = _labelled_value(text, r"other charges")
+    other_quote, other = _labelled_value(text, r"(?:other charges|other fees)")
     rate_quote, advertised = _labelled_value(text, r"(?:rate of interest|interest rate)", PERCENT)
 
     from app.services.loan_math import gst_for
 
     deductions = None
+    deductions_quote = processing_quote or insurance_quote
     if any(value is not None for value in (processing, insurance, stamp, other)):
-        deductions = (processing or 0) + gst_for(processing or 0) + (insurance or 0) + (stamp or 0) + (other or 0)
+        deductions = (processing or 0) + gst_for(int(processing or 0)) + (insurance or 0) + (stamp or 0) + (other or 0)
+        for line in text.splitlines():
+            if re.search(r"deduction|fees and charges", line, re.IGNORECASE) and _grounded_in_quote(deductions, line):
+                deductions_quote = line.strip()
+                break
 
     return ExtractedFieldsBundle(
         principal=_field(principal, principal_quote, None, spans, source_type, high),
         emi=_field(emi, emi_quote, None, spans, source_type, high),
         tenure=_field(tenure, tenure_quote, None, spans, source_type, high),
-        deductions=_field(deductions, processing_quote or insurance_quote, None, spans, source_type, high),
+        deductions=_field(deductions, deductions_quote, None, spans, source_type, high),
         processing_fee=_field(processing, processing_quote, None, spans, source_type, high),
         bundled_insurance=_field(insurance, insurance_quote, None, spans, source_type, high),
         stamp_duty=_field(stamp, stamp_quote, None, spans, source_type, high),
         other_charges=_field(other, other_quote, None, spans, source_type, high),
         advertised_rate=_field(advertised, rate_quote, None, spans, source_type),
     )
+
+
+def _grounded_in_quote(value: int | float | None, quote: str | None) -> bool:
+    """A number is trustworthy only if its own cited text contains that number.
+
+    Formatting varies (1,00,000 / 100000.00 / 15.00%), so compare numeric tokens
+    rather than raw strings. Derived or combined figures fail this check.
+    """
+    if value is None:
+        return True
+    if not quote:
+        return False
+    tokens = (float(token.replace(",", "")) for token in re.findall(r"\d[\d,]*(?:\.\d+)?", quote))
+    return any(abs(token - float(value)) < 0.011 for token in tokens)
 
 
 def _merge_gemini_fields(
@@ -237,8 +277,72 @@ def _merge_gemini_fields(
         confidence = output.confidence
         if source_type == "digital_pdf_text" and spans and not quote:
             confidence = "verify"  # no source quote → cannot be high confidence
+        if output.value is None or not _grounded_in_quote(output.value, quote):
+            # A missing or ungrounded figure is never shown as confidently
+            # extracted. A locally labelled figure may stand in, but still
+            # needs a tap before it is treated as confirmed.
+            local = getattr(base, name, None)
+            if local is not None and local.value is not None and _grounded_in_quote(
+                local.value, local.source.quote if local.source else None
+            ):
+                updates[name] = _field(
+                    local.value, local.source.quote, output.page, spans, source_type, "verify"
+                )
+            else:
+                updates[name] = _field(None, quote, output.page, spans, source_type, "verify")
+            continue
         updates[name] = _field(output.value, quote, output.page, spans, source_type, confidence)
     return base.model_copy(update=updates)
+
+
+def _reconcile_deductions(
+    fields: ExtractedFieldsBundle,
+    text: str,
+) -> ExtractedFieldsBundle:
+    """Reconcile deductions against disclosed fee line items and net disbursement.
+
+    Deductions must equal the sum of disclosed one-time charges (processing fee +
+    GST, insurance, stamp duty, other charges) and, when net disbursement is
+    disclosed, principal minus net disbursement. A contradictory figure is never
+    marked confident: it is replaced with the reconciled total and flagged for
+    user confirmation so the math can never be built on a mismatched figure.
+    """
+    from app.services.loan_math import gst_for
+
+    proc = fields.processing_fee.value
+    if proc is None:
+        return fields  # cannot build the disclosed-fee total
+    expected_from_fees = (
+        (proc or 0)
+        + gst_for(int(proc or 0))
+        + (fields.bundled_insurance.value or 0)
+        + (fields.stamp_duty.value or 0)
+        + (fields.other_charges.value or 0)
+    )
+
+    expected_from_net = None
+    principal = fields.principal.value
+    if principal is not None:
+        _, net_disb = _labelled_value(text, r"net disburs(?:ed|al|ment)")
+        if net_disb is not None:
+            expected_from_net = principal - net_disb
+
+    candidates = [c for c in (expected_from_fees, expected_from_net) if c is not None]
+    if not candidates:
+        return fields  # nothing authoritative to reconcile against
+
+    current = fields.deductions.value
+    if current is not None and any(abs(current - c) < 0.011 for c in candidates):
+        return fields  # consistent with disclosed fees or net disbursement
+
+    # Contradictory or missing: use the disclosed-fee total and require confirmation.
+    return fields.model_copy(
+        update={
+            "deductions": fields.deductions.model_copy(
+                update={"value": expected_from_fees, "confidence": "verify"}
+            )
+        }
+    )
 
 
 def _validated_impact(impact: int | None, quote: str) -> tuple[int | None, str]:
@@ -320,14 +424,14 @@ def finance_from_fields(
         salary=40_000,
         expenses=24_000,
         existing_emis=3_000,
-        new_emi=int(emi),  # type: ignore[arg-type]
+        new_emi=round_half_up(emi),  # type: ignore[arg-type]
         planned_savings=4_000,
         include_planned_savings=False,
     )
     request = FinanceComputeRequest(
         loan=LoanInput(
             principal=int(principal),  # type: ignore[arg-type]
-            emi=int(emi),  # type: ignore[arg-type]
+            emi=round_half_up(emi),  # type: ignore[arg-type]
             tenure=int(tenure),  # type: ignore[arg-type]
             deductions=int(deductions),  # type: ignore[arg-type]
         ),
@@ -400,6 +504,7 @@ def run_audit(
         notes.append("GEMINI_API_KEY is not configured; no semantic result was generated or simulated.")
 
     fields = _merge_gemini_fields(fields, ai, spans, source_type)
+    fields = _reconcile_deductions(fields, scrubbing.text)
     semantic = _semantic_flags(ai, spans, source_type)
     flags = merge_flags(deterministic, semantic)
     _attach_ocr_boxes(fields, flags, request.ocr_spans)

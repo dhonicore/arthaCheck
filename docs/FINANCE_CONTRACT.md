@@ -12,6 +12,13 @@
 | Shock mode | enum | `emergency_5000` or `pay_drop_10` |
 | Extraction confidence | enum | `high` or `verify` |
 
+Known boundary: a KFS may quote EMI with paise (e.g. ₹4,848.66). Field review preserves
+the exact figure for confirmation, but the Python engine stays whole-rupee: the client
+rounds half-up at the `/finance/compute` boundary (₹4,849) so golden vectors remain valid.
+The resulting APR (19.0581%) differs slightly from the exact-paise local solve (19.0509%);
+both read ≈19.05% at one decimal. Measured on the external Axis Bank KFS fixture; see
+`docs/BUILD_LOG_MOTION.md`.
+
 ## Rounding
 
 - Rupee outputs use **half-up** rounding to the nearest integer (`Math.floor(x + 0.5)` in TS, `math.floor(x + 0.5)` in Python). Signed values round half toward +∞, matching JavaScript `Math.round`.

@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { pressMotion } from "@/lib/motion-presets";
 import { Input } from "@/components/ui/input";
 import { formatINRInput } from "@/lib/math";
 import { STEPPER_STEP, stepAmount } from "@/lib/survival";
@@ -26,6 +28,8 @@ export function PocketFieldStepper({
 }: PocketFieldStepperProps) {
   const errorId = `${id}-error`;
   const wordsId = `${id}-words`;
+
+  const reduceMotion = useReducedMotion();
 
   const [text, setText] = React.useState(formatINRInput(value));
   const [error, setError] = React.useState<NumericInputError>(null);
@@ -108,23 +112,25 @@ export function PocketFieldStepper({
           />
         </div>
 
-        <button
+        <motion.button
           type="button"
           onClick={() => handleStep(-STEPPER_STEP)}
           disabled={allowZero ? value <= 0 : value <= STEPPER_STEP}
           aria-label={`Decrease ${label} by ₹1,000`}
+          {...pressMotion(reduceMotion)}
           className="inline-flex h-[52px] min-w-[68px] shrink-0 items-center justify-center rounded-[12px] border border-hairline bg-surface px-2.5 text-[12px] font-medium tabular-figures text-ink transition-colors hover:bg-sandbox focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
         >
           -₹1,000
-        </button>
-        <button
+        </motion.button>
+        <motion.button
           type="button"
           onClick={() => handleStep(STEPPER_STEP)}
           aria-label={`Increase ${label} by ₹1,000`}
+          {...pressMotion(reduceMotion)}
           className="inline-flex h-[52px] min-w-[68px] shrink-0 items-center justify-center rounded-[12px] border border-hairline bg-surface px-2.5 text-[12px] font-medium tabular-figures text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
         >
           +₹1,000
-        </button>
+        </motion.button>
       </div>
 
       {message ? (

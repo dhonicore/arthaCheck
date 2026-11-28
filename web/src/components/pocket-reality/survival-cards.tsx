@@ -1,6 +1,8 @@
 "use client";
 
+import { motion, useReducedMotion } from "motion/react";
 import { AlertTriangle, Info } from "lucide-react";
+import { TAB_INDICATOR_SPRING } from "@/lib/motion-presets";
 import { AnimatedFigure } from "@/components/loan-xray/spring-figure";
 import { formatINR } from "@/lib/math";
 import {
@@ -25,6 +27,7 @@ export function SurvivalCards({
   const plannedCopy = formatSurvivalCopy(result.plannedSurplus);
   const realCopy = formatSurvivalCopy(result.realWorldSurplus);
   const shockCopy = formatSurvivalCopy(result.shockSurplus);
+  const reduceMotion = useReducedMotion();
 
   return (
     <section aria-labelledby="survival-cards-heading" className="space-y-3">
@@ -47,25 +50,41 @@ export function SurvivalCards({
             type="button"
             onClick={() => onShockModeChange("emergency_5000")}
             aria-pressed={result.shockMode === "emergency_5000"}
-            className={`inline-flex min-h-12 items-center rounded-[9px] px-3 text-[12px] transition-colors ${
+            className={`relative inline-flex min-h-12 items-center rounded-[9px] px-3 text-[12px] transition-colors ${
               result.shockMode === "emergency_5000"
-                ? "bg-surface font-medium text-ink shadow-[var(--shadow-subtle)]"
+                ? "font-medium text-ink"
                 : "text-muted-ink hover:text-ink"
             }`}
           >
-            ₹5,000 Emergency
+            {result.shockMode === "emergency_5000" && (
+              <motion.span
+                layoutId="shock-mode-indicator"
+                aria-hidden="true"
+                className="absolute inset-0 rounded-[9px] bg-surface shadow-[var(--shadow-subtle)]"
+                transition={reduceMotion ? { duration: 0 } : TAB_INDICATOR_SPRING}
+              />
+            )}
+            <span className="relative z-10">₹5,000 Emergency</span>
           </button>
           <button
             type="button"
             onClick={() => onShockModeChange("pay_drop_10")}
             aria-pressed={result.shockMode === "pay_drop_10"}
-            className={`inline-flex min-h-12 items-center rounded-[9px] px-3 text-[12px] transition-colors ${
+            className={`relative inline-flex min-h-12 items-center rounded-[9px] px-3 text-[12px] transition-colors ${
               result.shockMode === "pay_drop_10"
-                ? "bg-surface font-medium text-ink shadow-[var(--shadow-subtle)]"
+                ? "font-medium text-ink"
                 : "text-muted-ink hover:text-ink"
             }`}
           >
-            10% Pay Drop
+            {result.shockMode === "pay_drop_10" && (
+              <motion.span
+                layoutId="shock-mode-indicator"
+                aria-hidden="true"
+                className="absolute inset-0 rounded-[9px] bg-surface shadow-[var(--shadow-subtle)]"
+                transition={reduceMotion ? { duration: 0 } : TAB_INDICATOR_SPRING}
+              />
+            )}
+            <span className="relative z-10">10% Pay Drop</span>
           </button>
         </div>
       </div>

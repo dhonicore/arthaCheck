@@ -1,7 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, LayoutGroup, useReducedMotion } from "motion/react";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import {
+  expandMotion,
+  pressMotion,
+  screenTransition,
+  screenVariants,
+  useReducedMotionSafe,
+} from "@/lib/motion-presets";
 import { PrivacyPill } from "./privacy-pill";
 import { ScanOfferTab } from "./scan-offer-tab";
 import { ManualForm, EMPTY_MANUAL_VALUES, SAMPLE_MANUAL_VALUES, type ManualValues } from "./manual-form";
@@ -16,15 +23,19 @@ import { RbiAuditPanel } from "./rbi-audit-panel";
 import { ClauseViewer } from "./clause-viewer";
 import { calculateReceipt, type ReceiptInputs } from "@/lib/receipt";
 import { canCalculateLoan, enteredField } from "@/lib/values";
-import type { AuditFlag } from "@/lib/rbi-audit";
-import { SAMPLE_KFS_EMI, SAMPLE_KFS_PRINCIPAL } from "@/lib/sample-kfs";
 import { auditBudgetHref } from "@/lib/routes";
 import { auditDocumentApi, computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
 import { auditResponseFlags, toLoanResult } from "@/lib/m8-adapters";
+import {
+  deductionPrefill,
+  unconfirmedRequiredFields,
+  type CitationTarget,
+} from "@/lib/field-review";
+import { REQUIRED_FIELD_NAMES, type ReviewFieldName } from "@/lib/review-fields";
 import { financeRequestKey, selectCurrentValue, type KeyedValue } from "@/lib/finance-freshness";
 import type { AuditResponse, OcrSpan, SourceType } from "@/lib/m8-types";
 import { saveAuditSession } from "@/lib/audit-session";
-import { VerificationCard } from "./verification-card";
+import { FieldReviewWorkspace } from "./verification-card";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import {
   SHARED_APR_LAYOUT_GROUP,
@@ -44,6 +55,13 @@ function extractFigure(text: string, pattern: RegExp): number | null {
 
 const EMI_PATTERN = /(?:EMI|equated monthly instal(?:l)?ment)[^\d]{0,16}(?:Rs\.?|₹)?\s*([\d,]+)/i;
 const PRINCIPAL_PATTERN = /(?:sanctioned amount|loan amount)[^\d]{0,16}(?:Rs\.?|₹)?\s*([\d,]+)/i;
+const AUDIT_FIELD_FOR_MANUAL: Record<keyof ManualValues, ReviewFieldName | null> = {
+  amount: "principal",
+  emi: "emi",
+  tenure: "tenure",
+  deductions: "deductions",
+  advertisedRate: "advertised_rate",
+};
 
 export function LoanXRayScreen() {
   const [view, setView] = React.useState<View>("entry");
@@ -67,9 +85,12 @@ export function LoanXRayScreen() {
   const [auditFile, setAuditFile] = React.useState<File | null>(null);
   const [auditEmi, setAuditEmi] = React.useState<number | null>(null);
   const [auditPrincipal, setAuditPrincipal] = React.useState<number | null>(null);
-  const [selectedFlag, setSelectedFlag] = React.useState<AuditFlag | null>(null);
+  const [selectedCitation, setSelectedCitation] = React.useState<CitationTarget | null>(null);
+  const [findingsOpen, setFindingsOpen] = React.useState(false);
+  const [reviewVersion, setReviewVersion] = React.useState(0);
+  const [uncertainRequired, setUncertainRequired] = React.useState<ReviewFieldName[]>([]);
   const aprRef = React.useRef<HTMLDivElement>(null);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useReducedMotionSafe();
   // The hero's float/tilt/reflection stay frozen until the shared card lands.
   const [aprTransitionLocked, setAprTransitionLocked] = React.useState(false);
   const aprUnlockTimer = React.useRef<number | null>(null);
@@ -123,7 +144,9 @@ export function LoanXRayScreen() {
     [values.amount, values.emi, values.tenure, values.deductions],
   );
 
-  const verified = Boolean(fieldsReady && (!auditResponse || auditResponse.math_ready));
+  // Only principal, EMI and tenure can block the math. Optional fees and rate
+  // never do, and a missing required value is never silently assumed.
+  const verified = Boolean(fieldsReady && uncertainRequired.length === 0);
   const localResult = React.useMemo(
     () => (verified ? calculateReceipt(inputs) : null),
     [verified, inputs],
@@ -138,6 +161,12 @@ export function LoanXRayScreen() {
   // slower response for older inputs can never replace newer figures.
   const result = verified ? selectCurrentValue(localResult, remoteLoan, loanKey) : null;
   const resultValid = Boolean(verified && result && result.trueApr !== null);
+  // Itemisation is display-only; the authoritative deductions total is never
+  // rebuilt from the parts, so the APR cannot be double counted.
+  const auditBreakdown = React.useMemo(
+    () => deductionPrefill(auditResponse?.fields, values.deductions ?? null).breakdown ?? undefined,
+    [auditResponse, values.deductions],
+  );
 
   // Authoritative figures come from the Python service. Until that response
   // matches the current inputs, the golden-vector local engine is shown and the
@@ -153,10 +182,14 @@ export function LoanXRayScreen() {
     ]);
     const timer = window.setTimeout(() => {
       setFinanceSource("pending");
+      // The Python engine works in whole rupees (golden vectors). Keep paise
+      // in the review UI, but normalise at this boundary so precise EMIs still
+      // get an authoritative backend result instead of a schema rejection.
+      const wholeRupeeEmi = Math.round(inputs.emi);
       computeFinanceApi({
         loan: {
           principal: inputs.principal,
-          emi: inputs.emi,
+          emi: wholeRupeeEmi,
           tenure: inputs.tenure,
           deductions: inputs.deductions,
         },
@@ -164,7 +197,7 @@ export function LoanXRayScreen() {
           salary: 40_000,
           expenses: 24_000,
           existing_emis: 3_000,
-          new_emi: inputs.emi,
+          new_emi: wholeRupeeEmi,
         },
       })
         .then((finance) => {
@@ -216,6 +249,10 @@ export function LoanXRayScreen() {
 
   const handleFieldChange = (key: keyof ManualValues, value: number | null) => {
     setValues((current) => ({ ...current, [key]: value }));
+    const fieldName = AUDIT_FIELD_FOR_MANUAL[key];
+    if (fieldName && REQUIRED_FIELD_NAMES.includes(fieldName)) {
+      setUncertainRequired((current) => current.filter((name) => name !== fieldName));
+    }
   };
 
   const handleTrySample = () => {
@@ -253,9 +290,10 @@ export function LoanXRayScreen() {
   ) => {
     if (auditInFlight.current) return;
     auditInFlight.current = true;
-    const emi = values.emi ?? extractFigure(text, EMI_PATTERN) ?? SAMPLE_KFS_EMI;
-    const principal =
-      values.amount ?? extractFigure(text, PRINCIPAL_PATTERN) ?? SAMPLE_KFS_PRINCIPAL;
+    // No sample figures are substituted for a missing extraction. An unknown
+    // value stays unknown until the user confirms or enters it.
+    const emi = values.emi ?? extractFigure(text, EMI_PATTERN);
+    const principal = values.amount ?? extractFigure(text, PRINCIPAL_PATTERN);
     if (sourceLabel.startsWith("Sample KFS")) {
       setValues(SAMPLE_MANUAL_VALUES);
       setSampleLoaded(true);
@@ -265,7 +303,9 @@ export function LoanXRayScreen() {
     setAuditFile(file);
     setAuditEmi(emi);
     setAuditPrincipal(principal);
-    setSelectedFlag(null);
+    setSelectedCitation(null);
+    setFindingsOpen(false);
+    setReviewVersion((current) => current + 1);
     try {
       const response = await auditDocumentApi({
         source_label: sourceLabel,
@@ -290,7 +330,9 @@ export function LoanXRayScreen() {
         emi: high("emi", current.emi),
         tenure: high("tenure", current.tenure),
         deductions: high("deductions", current.deductions),
+        advertisedRate: high("advertised_rate", current.advertisedRate),
       }));
+      setUncertainRequired(unconfirmedRequiredFields(response.fields));
       setView("audit");
     } catch (cause) {
       setAuditResponse(null);
@@ -314,7 +356,11 @@ export function LoanXRayScreen() {
       emi: next.fields.emi.value ?? current.emi,
       tenure: next.fields.tenure.value ?? current.tenure,
       deductions: next.fields.deductions.value ?? current.deductions,
+      advertisedRate: next.fields.advertised_rate.value ?? current.advertisedRate,
     }));
+    setUncertainRequired(unconfirmedRequiredFields(next.fields));
+    setReviewVersion((current) => current + 1);
+    setFindingsOpen(true);
   };
 
   const goBudget = () => {
@@ -351,11 +397,22 @@ export function LoanXRayScreen() {
       </header>
 
       <LayoutGroup id={SHARED_APR_LAYOUT_GROUP}>
+        <AnimatePresence mode="popLayout" initial={false}>
         {view === "entry" && (
-        <main className="px-4 pt-5 pb-28 sm:px-12 sm:pt-6 xl:pb-12">
+        <motion.main
+          key="entry"
+          variants={screenVariants(reduceMotion)}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          transition={screenTransition(reduceMotion)}
+          className="px-4 pt-5 pb-28 sm:px-12 sm:pt-6 xl:pb-12"
+        >
           <p data-testid="finance-engine-note" className="mb-3 text-[11px] text-muted-ink">
             {!verified
-              ? "Preparing calculation…"
+              ? auditResponse && uncertainRequired.length > 0
+                ? "Waiting for you to confirm the three loan figures."
+                : "Preparing calculation…"
               : remoteMatches && financeSource === "backend"
                 ? "Figures calculated by the Python engine."
                 : financeSource === "fallback"
@@ -439,10 +496,6 @@ export function LoanXRayScreen() {
             </div>
           </div>
 
-          {auditResponse && !auditResponse.math_ready && (
-            <VerificationCard audit={auditResponse} onConfirmed={applyConfirmedAudit} />
-          )}
-
           <section aria-labelledby="how-it-works" className="mt-12 border-t border-hairline pt-6">
             <h2 id="how-it-works" className="eyebrow">
               How it works
@@ -466,11 +519,19 @@ export function LoanXRayScreen() {
           {mobileBarOutOfView && (
             <MobileResultBar result={result} onTap={openReceipt} />
           )}
-        </main>
+        </motion.main>
       )}
 
       {view === "receipt" && (
-        <main className="px-4 pt-2 pb-28 sm:px-12 sm:pt-6 xl:pb-12">
+        <motion.main
+          key="receipt"
+          variants={screenVariants(reduceMotion)}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          transition={screenTransition(reduceMotion)}
+          className="px-4 pt-2 pb-28 sm:px-12 sm:pt-6 xl:pb-12"
+        >
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_420px] xl:items-start xl:gap-10">
             <div className="order-2 min-w-0 xl:order-1">
               <ReceiptCard
@@ -478,6 +539,7 @@ export function LoanXRayScreen() {
                 result={result}
                 fieldsReady={verified}
                 onEdit={editLoan}
+                initialBreakdown={auditBreakdown}
               />
             </div>
             <div className="order-1 min-w-0 xl:order-2">
@@ -494,70 +556,120 @@ export function LoanXRayScreen() {
             </div>
           </div>
 
-          <button
+          <motion.button
             type="button"
             onClick={() =>
               auditResponse ? setView("audit") : ((setTab("scan"), setView("entry")))
             }
+            {...pressMotion(reduceMotion)}
             className="mt-6 inline-flex min-h-12 items-center rounded-[12px] border border-hairline bg-surface px-4 text-[13px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
           >
             {auditResponse ? "See RBI red flags" : "Run the RBI red-flag audit"}
-          </button>
+          </motion.button>
 
           <div
             className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas-tint px-4 pt-4 backdrop-blur-sm xl:hidden"
             style={{ paddingBottom: "max(28px, env(safe-area-inset-bottom))" }}
           >
-            <button
+            <motion.button
               type="button"
               data-testid="edit-loan-bar"
               onClick={editLoan}
+              {...pressMotion(reduceMotion)}
               className="flex h-[52px] w-full items-center justify-center rounded-[14px] bg-ink text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
             >
               Edit loan
-            </button>
+            </motion.button>
           </div>
-        </main>
+        </motion.main>
       )}
 
       {view === "diff" && (
-        <main className="px-4 pt-5 pb-12 sm:px-12 sm:pt-6">
+        <motion.main
+          key="diff"
+          variants={screenVariants(reduceMotion)}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          transition={screenTransition(reduceMotion)}
+          className="px-4 pt-5 pb-12 sm:px-12 sm:pt-6"
+        >
           <KfsDiffPanel onClose={closeDiff} />
-        </main>
+        </motion.main>
       )}
 
       {view === "audit" && auditResponse && (
-        <main className="px-4 pt-5 pb-28 sm:px-12 sm:pt-6 xl:pb-12">
-          <RbiAuditPanel
-            flags={auditResponseFlags(auditResponse)}
-            checks={auditResponse.deterministic_checks.map((check) => ({
-              ...check,
-              citationId: check.citation_id as never,
-            }))}
-            sourceLabel={auditResponse.source_label}
-            aiStatus={auditResponse.ai_status}
-            notes={auditResponse.notes}
-            emi={auditEmi}
-            hasSourceDocument={Boolean(auditFile)}
-            onBack={() => setView(fieldsReady ? "receipt" : "entry")}
-            onOpenCitation={setSelectedFlag}
-            onBudget={goBudget}
+        <motion.main
+          key="audit"
+          variants={screenVariants(reduceMotion)}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          transition={screenTransition(reduceMotion)}
+          className="px-4 pt-5 pb-28 sm:px-12 sm:pt-6 xl:pb-12"
+        >
+          <FieldReviewWorkspace
+            key={reviewVersion}
+            audit={auditResponse}
+            sourceType={auditResponse.source_type}
+            onConfirmed={applyConfirmedAudit}
+            onOpenCitation={setSelectedCitation}
           />
-          {!auditResponse.math_ready && (
-            <VerificationCard audit={auditResponse} onConfirmed={applyConfirmedAudit} />
-          )}
+
+          <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-hairline pt-6">
+            <motion.button
+              type="button"
+              data-testid="toggle-findings"
+              onClick={() => setFindingsOpen((current) => !current)}
+              {...pressMotion(reduceMotion)}
+              className="inline-flex min-h-12 items-center rounded-[14px] border border-hairline bg-surface px-5 text-[13px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
+            >
+              {findingsOpen ? "Hide audit findings" : "Review RBI audit findings"}
+            </motion.button>
+            <p className="max-w-[46ch] text-[12px] leading-relaxed text-muted-ink">
+              {findingsOpen
+                ? "Findings reflect the cited clause text, not your corrections above."
+                : "Check the figures above first. The findings stay here until you need them."}
+            </p>
+          </div>
+
+          <AnimatePresence initial={false}>
+            {findingsOpen && (
+              <motion.div key="findings" {...expandMotion(reduceMotion)} className="overflow-hidden">
+                <div className="mt-6">
+                  <RbiAuditPanel
+                    flags={auditResponseFlags(auditResponse)}
+                    checks={auditResponse.deterministic_checks.map((check) => ({
+                      ...check,
+                      citationId: check.citation_id as never,
+                    }))}
+                    sourceLabel={auditResponse.source_label}
+                    aiStatus={auditResponse.ai_status}
+                    notes={auditResponse.notes}
+                    emi={auditEmi}
+                    hasSourceDocument={Boolean(auditFile)}
+                    onBack={() => setView(fieldsReady ? "receipt" : "entry")}
+                    onOpenCitation={setSelectedCitation}
+                    onBudget={goBudget}
+                  />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           <AnimatePresence>
-            {selectedFlag && (
+            {selectedCitation && (
               <ClauseViewer
-                flag={selectedFlag}
+                target={selectedCitation}
                 file={auditFile}
                 sourceLabel={auditResponse.source_label}
-                onClose={() => setSelectedFlag(null)}
+                onClose={() => setSelectedCitation(null)}
               />
             )}
           </AnimatePresence>
-        </main>
+        </motion.main>
       )}
+        </AnimatePresence>
       </LayoutGroup>
     </div>
   );

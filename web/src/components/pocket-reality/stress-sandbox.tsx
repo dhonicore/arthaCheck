@@ -1,6 +1,8 @@
 "use client";
 
+import { motion, useReducedMotion } from "motion/react";
 import { RotateCcw } from "lucide-react";
+import { pressMotion } from "@/lib/motion-presets";
 import { Slider } from "@/components/ui/slider";
 import { formatINR } from "@/lib/math";
 import { EXPENSE_PRESETS, formatSignedINR, type SurvivalResult } from "@/lib/survival";
@@ -31,6 +33,7 @@ export function StressSandbox({
   const isStressed = incomeChangePercent !== 0 || unexpectedExpense > 0;
   const incomeSign = incomeChangePercent > 0 ? "+" : "";
   const deltaSign = result.salaryDelta > 0 ? "+" : "";
+  const reduceMotion = useReducedMotion();
 
   return (
     <section
@@ -54,14 +57,15 @@ export function StressSandbox({
         </div>
 
         {isStressed && (
-          <button
+          <motion.button
             type="button"
             onClick={onReset}
+            {...pressMotion(reduceMotion)}
             className="inline-flex min-h-12 items-center gap-2 rounded-pill border border-hairline bg-surface px-4 text-[12px] font-medium text-ink transition-colors hover:bg-field focus-visible:outline-none"
           >
             <RotateCcw className="size-3.5" aria-hidden="true" />
             Reset sliders
-          </button>
+          </motion.button>
         )}
       </div>
 
@@ -152,11 +156,12 @@ export function StressSandbox({
             {EXPENSE_PRESETS.map((preset) => {
               const active = unexpectedExpense === preset.amount;
               return (
-                <button
+                <motion.button
                   key={preset.id}
                   type="button"
                   onClick={() => onPresetSelect(active ? 0 : preset.amount)}
                   aria-pressed={active}
+                  {...pressMotion(reduceMotion)}
                   className={`inline-flex min-h-12 items-center rounded-pill border px-3.5 text-[12px] font-medium transition-colors focus-visible:outline-none ${
                     active
                       ? "border-ink bg-ink text-on-ink"
@@ -164,7 +169,7 @@ export function StressSandbox({
                   }`}
                 >
                   {preset.label}
-                </button>
+                </motion.button>
               );
             })}
           </div>

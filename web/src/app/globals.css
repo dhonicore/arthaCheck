@@ -314,6 +314,14 @@
     word-spacing: normal;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    /* Restrained theme switch: surfaces crossfade, nothing slides or flashes. */
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body {
+      transition: none;
+    }
   }
 
   h1,

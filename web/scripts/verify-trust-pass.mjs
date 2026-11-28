@@ -97,6 +97,8 @@ for (const viewport of VIEWPORTS) {
   await check(`scanning no horizontal overflow (${viewport.name})`, !scanning.overflow);
   await shot(page, "02-scan-checklist", viewport);
 
+  await page.getByTestId("verification-card").waitFor({ timeout: 30_000 });
+  await page.getByTestId("toggle-findings").click();
   await page.getByText("RBI Red-Flag Audit").waitFor({ timeout: 30_000 });
   await page.unroute("**/api/backend/audit");
 
@@ -154,6 +156,8 @@ for (const viewport of VIEWPORTS) {
     button.click();
     button.click();
   });
+  await page.getByTestId("verification-card").waitFor({ timeout: 30_000 });
+  await page.getByTestId("toggle-findings").click();
   await page.getByText("RBI Red-Flag Audit").waitFor({ timeout: 30_000 });
   page.off("request", countRequest);
   await check(

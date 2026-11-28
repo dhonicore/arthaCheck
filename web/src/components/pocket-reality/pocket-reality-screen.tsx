@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
+import { pressMotion, riseChild, staggerParent } from "@/lib/motion-presets";
 import { Logomark } from "@/components/loan-xray/logomark";
 import { PrivacyPill } from "@/components/loan-xray/privacy-pill";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -335,10 +336,16 @@ export function PocketRealityScreen({
         </div>
       </header>
 
-      <main className="px-4 pt-3 pb-16 sm:px-12 sm:pt-5">
+      <motion.main
+        className="px-4 pt-3 pb-16 sm:px-12 sm:pt-5"
+        variants={staggerParent(reduceMotion)}
+        initial="initial"
+        animate="animate"
+      >
         {/* Pinned Context Header Pill */}
-        <div
+        <motion.div
           data-testid="context-header-pill"
+          variants={riseChild(reduceMotion)}
           className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-hairline bg-surface px-4 py-2.5 shadow-card sm:px-5"
         >
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -358,14 +365,16 @@ export function PocketRealityScreen({
             )}
           </div>
 
-          <Link
-            href={editHref}
-            data-testid="edit-loan-link"
-            className="inline-flex min-h-12 items-center justify-center rounded-[12px] border border-hairline bg-sandbox/70 px-4 text-[13px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
-          >
-            Edit Loan
-          </Link>
-        </div>
+          <motion.span {...pressMotion(reduceMotion)} className="inline-flex">
+            <Link
+              href={editHref}
+              data-testid="edit-loan-link"
+              className="inline-flex min-h-12 items-center justify-center rounded-[12px] border border-hairline bg-sandbox/70 px-4 text-[13px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
+            >
+              Edit Loan
+            </Link>
+          </motion.span>
+        </motion.div>
 
         <p data-testid="finance-engine-note" className="mt-2 text-[11px] text-muted-ink">
           {!hydrated
@@ -380,7 +389,7 @@ export function PocketRealityScreen({
         </p>
 
         {/* Screen 2 Editorial Header */}
-        <header className="mt-6 max-w-[780px]">
+        <motion.header variants={riseChild(reduceMotion)} className="mt-6 max-w-[780px]">
           <p className="eyebrow">Screen 2 · Pocket Reality &amp; Live Stress Sandbox</p>
           <h1 className="display-heading mt-1 font-serif text-[40px] leading-[1.04] text-ink sm:text-[54px]">
             Will your household survive a <em className="italic">bad month</em>?
@@ -389,12 +398,12 @@ export function PocketRealityScreen({
             Paper budgets assume nothing goes wrong. Model your real-world UPI spend and an
             emergency shock before committing to {formatINR(newEmi)}/mo.
           </p>
-        </header>
+        </motion.header>
 
         {/* Two-column workspace on desktop, thumb-friendly stack on mobile */}
         <div className="mt-7 grid gap-6 xl:grid-cols-[430px_minmax(0,1fr)] xl:items-start xl:gap-8">
           {/* Section A: 3-Field Quick Pocket Input + Planned Savings Toggle */}
-          <div className="min-w-0">
+          <motion.div variants={riseChild(reduceMotion)} className="min-w-0">
             <PocketInputsCard
               salary={salary}
               expenses={expenses}
@@ -406,10 +415,10 @@ export function PocketRealityScreen({
               onExistingEmisChange={setExistingEmis}
               onTogglePlannedSavings={setIncludePlannedSavings}
             />
-          </div>
+          </motion.div>
 
           {/* Section B & Section C: FOIR Meter, 3 Survival Cards & Live Stress Sliders */}
-          <div className="min-w-0 space-y-6">
+          <motion.div variants={riseChild(reduceMotion)} className="min-w-0 space-y-6">
             <FoirMeterCard result={result} instant={draggingSlider} />
 
             <SurvivalCards
@@ -429,23 +438,25 @@ export function PocketRealityScreen({
               onReset={handleResetSliders}
               onDragChange={setDraggingSlider}
             />
-          </div>
+          </motion.div>
         </div>
 
-        <ContextualActions
-          context={{
-            emi: newEmi,
-            principal: initialContext.principal,
-            tenure: initialContext.tenure,
-            deductions: initialContext.deductions,
-            apr: initialContext.apr,
-            insurancePremium: initialContext.insurancePremium ?? null,
-            findings: initialContext.findings ?? [],
-          }}
-          result={result}
-          loanResult={currentRemoteLoan}
-        />
-      </main>
+        <motion.div variants={riseChild(reduceMotion)}>
+          <ContextualActions
+            context={{
+              emi: newEmi,
+              principal: initialContext.principal,
+              tenure: initialContext.tenure,
+              deductions: initialContext.deductions,
+              apr: initialContext.apr,
+              insurancePremium: initialContext.insurancePremium ?? null,
+              findings: initialContext.findings ?? [],
+            }}
+            result={result}
+            loanResult={currentRemoteLoan}
+          />
+        </motion.div>
+      </motion.main>
     </div>
   );
 }

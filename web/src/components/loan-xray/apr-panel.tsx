@@ -2,6 +2,7 @@
 
 import { ArrowRight } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
+import { pressMotion } from "@/lib/motion-presets";
 import { AnimatedFigure } from "./spring-figure";
 import { AprTiltCard } from "./apr-tilt-card";
 import { JargonTooltip } from "@/components/ui/jargon-tooltip";
@@ -144,14 +145,14 @@ export function AprPanel({
                 {barVisible && (
                   <>
                     <div
-                      className={`h-full bg-mint motion-standard transition-[width] ${
+                      className={`h-full bg-mint motion-standard transition-[flex-grow] ${
                         hasDeductions ? "rounded-l-full rounded-r-[4px]" : "rounded-full"
                       }`}
                       style={{ flexGrow: barRatios.creditedPercent, flexBasis: 0 }}
                     />
                     {hasDeductions && (
                       <div
-                        className="h-full rounded-l-[4px] rounded-r-full bg-amber motion-standard transition-[width]"
+                        className="h-full rounded-l-[4px] rounded-r-full bg-amber motion-standard transition-[flex-grow]"
                         style={{ flexGrow: barRatios.deductionsPercent, flexBasis: 0 }}
                       />
                     )}
@@ -189,16 +190,17 @@ export function AprPanel({
                   </div>
                 </dl>
 
-                <button
+                <motion.button
                   type="button"
                   data-testid="see-full-receipt"
                   onClick={onOpenReceipt}
                   disabled={!fieldsReady}
+                  {...pressMotion(reduceMotion)}
                   className="mt-7 flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-light text-[15px] font-medium text-light-ink transition-colors hover:bg-light-hover focus-visible:border-light focus-visible:ring-2 focus-visible:ring-light/30 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   See full receipt
                   <ArrowRight className="size-4" aria-hidden="true" />
-                </button>
+                </motion.button>
               </>
             )}
           </motion.div>

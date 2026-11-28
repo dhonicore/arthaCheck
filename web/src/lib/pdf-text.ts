@@ -1,3 +1,27 @@
+let warmedPdfModule: Promise<unknown> | null = null;
+
+/**
+ * Intent-based warmup: call on dropzone hover/focus so the first real
+ * extraction reuses the cached module instead of paying the dynamic-import
+ * cost mid-scan. Silent by design — extraction still imports on demand.
+ */
+export function warmPdfEngine(): void {
+  if (!warmedPdfModule) {
+    warmedPdfModule = import("pdfjs-dist")
+      .then((pdf) => {
+        if (!pdf.GlobalWorkerOptions.workerSrc) {
+          pdf.GlobalWorkerOptions.workerSrc = new URL(
+            "pdfjs-dist/build/pdf.worker.min.mjs",
+            import.meta.url,
+          ).toString();
+        }
+      })
+      .catch(() => {
+        warmedPdfModule = null;
+      });
+  }
+}
+
 export async function extractPdfText(file: File): Promise<string> {
   const pdf = await import("pdfjs-dist");
   // In the browser Vite resolves this package URL. Tests may pre-set an

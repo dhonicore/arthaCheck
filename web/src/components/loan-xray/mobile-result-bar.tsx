@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { formatINR, formatPercent, type LoanResult } from "@/lib/math";
+import { pressMotion } from "@/lib/motion-presets";
 import { AnimatedFigure } from "./spring-figure";
 
 export function useOutOfView(
@@ -33,6 +35,7 @@ interface MobileResultBarProps {
 }
 
 export function MobileResultBar({ result, onTap }: MobileResultBarProps) {
+  const reduceMotion = useReducedMotion();
   if (!result || result.trueApr === null) return null;
 
   return (
@@ -40,10 +43,11 @@ export function MobileResultBar({ result, onTap }: MobileResultBarProps) {
       className="fixed inset-x-3 z-20 mx-auto max-w-md xl:hidden"
       style={{ bottom: "max(12px, env(safe-area-inset-bottom))" }}
     >
-      <button
+      <motion.button
         type="button"
         data-testid="mobile-view-receipt"
         onClick={onTap}
+        {...pressMotion(reduceMotion)}
         className="flex min-h-[58px] w-full items-center justify-between gap-3 rounded-[16px] bg-dark px-4 py-2.5 text-left text-light shadow-[0_2px_4px_rgba(15,20,17,0.2),0_18px_40px_-12px_rgba(15,20,17,0.5)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light/40"
         aria-label={`View full receipt. True APR ${formatPercent(result.trueApr)}. Cash in hand ${formatINR(result.netCash)}.`}
       >
@@ -65,7 +69,7 @@ export function MobileResultBar({ result, onTap }: MobileResultBarProps) {
           </span>
         </span>
         <span className="shrink-0 text-[12px] font-medium">View receipt →</span>
-      </button>
+      </motion.button>
     </div>
   );
 }

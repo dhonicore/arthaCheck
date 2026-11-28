@@ -1,61 +1,89 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { motion, useReducedMotion } from "motion/react";
+import { FileText, Pencil } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { confirmAuditApi } from "@/lib/api-client";
-import type { AuditResponse, ExtractedField } from "@/lib/m8-types";
+import { pressMotion, riseChild, staggerParent } from "@/lib/motion-presets";
+import {
+  citationTargetFromField,
+  draftForField,
+  formatReviewValue,
+  hasEditedDraft,
+  parseReviewInput,
+  reviewConfidenceLabel,
+  type CitationTarget,
+} from "@/lib/field-review";
+import {
+  FIELD_LABELS,
+  REQUIRED_FIELD_NAMES,
+  REVIEW_GROUPS,
+  type ReviewFieldName,
+} from "@/lib/review-fields";
+import type { AuditResponse, ExtractedField, SourceType } from "@/lib/m8-types";
 
-const LABELS: Record<string, string> = {
-  principal: "Sanctioned amount",
-  emi: "Monthly EMI",
-  tenure: "Tenure (months)",
-  deductions: "Upfront deductions",
-  processing_fee: "Processing fee",
-  bundled_insurance: "Insurance charge",
-  stamp_duty: "Stamp duty / documentation",
-  other_charges: "Other charges",
-  advertised_rate: "Advertised rate (% p.a.)",
-};
+function parseCorrection(raw: string): number | null | "invalid" {
+  const cleaned = raw.replace(/[₹,%,\s]/g, "");
+  if (!cleaned) return null;
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : "invalid";
+}
 
-export function VerificationCard({
+export function FieldReviewWorkspace({
   audit,
+  sourceType,
   onConfirmed,
+  onOpenCitation,
 }: {
   audit: AuditResponse;
+  sourceType: SourceType;
   onConfirmed: (next: AuditResponse) => void;
+  onOpenCitation: (target: CitationTarget) => void;
 }) {
   const fieldsByName = audit.fields as unknown as Record<string, ExtractedField>;
-  const names = audit.needs_verification.filter((name) => name in fieldsByName);
-  const [values, setValues] = React.useState<Record<string, string>>(() =>
+  const [drafts, setDrafts] = React.useState<Record<string, string>>(() =>
     Object.fromEntries(
-      names.map((name) => [name, fieldsByName[name]?.value === null ? "" : String(fieldsByName[name]?.value ?? "")]),
+      Object.keys(FIELD_LABELS).map((name) => [name, draftForField(fieldsByName[name])]),
     ),
   );
+  const [selected, setSelected] = React.useState<ReviewFieldName>("principal");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const reduceMotion = useReducedMotion();
 
-  if (names.length === 0) return null;
+  const selectedField = fieldsByName[selected];
+  const selectedTarget = citationTargetFromField(selected, selectedField, sourceType);
 
   const confirm = async () => {
     setError(null);
+    if (REQUIRED_FIELD_NAMES.some((name) => parseCorrection(drafts[name] ?? "") === null)) {
+      setError("Enter the sanctioned amount, monthly EMI and tenure before calculating. Nothing is assumed.");
+      return;
+    }
+    if (Object.values(drafts).some((raw) => parseCorrection(raw) === "invalid")) {
+      setError("Use a positive number in each field you edit. Blank optional fields stay blank.");
+      return;
+    }
     setBusy(true);
     try {
       const fields = { ...audit.fields } as unknown as Record<string, ExtractedField>;
-      for (const name of names) {
-        const parsed = Number(values[name]?.replace(/[₹,\s]/g, ""));
-        if (!Number.isFinite(parsed) || parsed < 0) {
-          throw new Error(`Enter a valid number for ${LABELS[name] ?? name}.`);
-        }
+      for (const name of Object.keys(FIELD_LABELS) as ReviewFieldName[]) {
+        const parsed = parseCorrection(drafts[name] ?? "");
+        const current = fields[name];
         fields[name] = {
-          ...fields[name],
-          value: parsed,
-          confidence: "high",
-          requires_confirmation: false,
+          ...current,
+          value: parsed === "invalid" ? current.value : parsed,
+          // A blank optional field stays a missing `verify` field: it is never
+          // turned into a zero or used as if it had been read from the KFS.
+          confidence: parsed === null ? "verify" : "high",
+          requires_confirmation: parsed === null,
         };
       }
-      const next = await confirmAuditApi({ previous: audit, fields: fields as unknown as AuditResponse["fields"] });
+      const next = await confirmAuditApi({
+        previous: audit,
+        fields: fields as unknown as AuditResponse["fields"],
+      });
       onConfirmed(next);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "These figures could not be confirmed.");
@@ -65,62 +93,188 @@ export function VerificationCard({
   };
 
   return (
-    <section
-      aria-labelledby="verification-heading"
+    <motion.section
+      aria-labelledby="review-heading"
       data-testid="verification-card"
-      className="mt-6 rounded-[16px] border border-amber-border bg-amber-tint/60 p-5"
+      className="surface-card overflow-hidden"
+      variants={staggerParent(reduceMotion)}
+      initial="initial"
+      animate="animate"
     >
-      <div className="flex flex-wrap items-start gap-3">
-        <AlertCircle className="mt-0.5 size-5 shrink-0 text-amber-ink" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <h2 id="verification-heading" className="text-[15px] font-semibold text-ink">
-            Tap to verify before the math runs
-          </h2>
-          <p className="mt-1 text-[13px] leading-relaxed text-label">
-            These fields were extracted with lower confidence from the sanitized document. Check them
-            against your KFS and confirm them yourself. Nothing is inferred or filled in for you.
-          </p>
+      <div className="border-b border-hairline px-5 py-6 sm:px-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h2 id="review-heading" className="font-serif text-[32px] leading-[1.1] text-ink sm:text-[38px]">
+              Check what we read.
+            </h2>
+            <p className="mt-2 max-w-[62ch] text-[13px] leading-relaxed text-label">
+              Every figure below came from {audit.source_label}. Edit anything that looks wrong, then
+              confirm the fields you are sure about. Missing values stay missing — nothing is guessed.
+            </p>
+          </div>
+          <span className="rounded-pill border border-hairline bg-sandbox px-3 py-1.5 text-[11px] font-medium text-muted-ink">
+            {audit.source_label}
+          </span>
         </div>
+        <p className="mt-4 text-[12px] font-medium text-amber-ink">
+          Tap to verify before the math runs. Only the three loan figures can block the calculation.
+        </p>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        {names.map((name) => {
-          const field = fieldsByName[name];
-          return (
-            <div key={name} className="rounded-[12px] border border-amber-border bg-surface p-3">
-              <label htmlFor={`verify-${name}`} className="text-[12px] font-medium text-label">
-                {LABELS[name] ?? name}
-              </label>
-              <Input
-                id={`verify-${name}`}
-                inputMode="decimal"
-                value={values[name] ?? ""}
-                onChange={(event) => setValues((current) => ({ ...current, [name]: event.target.value }))}
-                className="mt-2 h-[52px] rounded-[12px] border-amber-border bg-field px-3 text-[16px] tabular-figures focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15"
-              />
-              <p className="mt-1.5 text-[11px] leading-relaxed text-muted-ink">
-                {field?.source?.quote ? `“${field.source.quote}”` : "No source quote was found."}
-                {field?.source?.page ? ` · page ${field.source.page}` : ""}
-              </p>
-            </div>
-          );
-        })}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 px-5 py-1 sm:px-7">
+          {REVIEW_GROUPS.map((group) => (
+            <motion.div
+              key={group.title}
+              variants={riseChild(reduceMotion)}
+              className="border-b border-divider py-5 last:border-b-0"
+            >
+              <h3 className="text-[13px] font-semibold text-ink">{group.title}</h3>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-muted-ink">{group.note}</p>
+              <div className="mt-3 space-y-2">
+                {group.fields.map((name) => {
+                  const field = fieldsByName[name];
+                  const raw = drafts[name] ?? "";
+                  const edited = hasEditedDraft(field, raw);
+                  const state = reviewConfidenceLabel(field);
+                  const target = citationTargetFromField(name, field, sourceType);
+                  return (
+                    <motion.div
+                      key={name}
+                      variants={riseChild(reduceMotion)}
+                      className="rounded-[12px] border border-hairline bg-field px-3.5 py-3 sm:px-4"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label htmlFor={`review-${name}`} className="text-[12px] font-medium text-label">
+                          {FIELD_LABELS[name]}
+                        </label>
+                        <span
+                          data-testid={`field-state-${name}`}
+                          className={`rounded-pill px-2 py-0.5 text-[10px] font-medium tracking-[0.02em] ${
+                            state === "Verify"
+                              ? "bg-amber-tint text-amber-ink"
+                              : state === "Confident"
+                                ? "bg-mint/20 text-mint-ink"
+                                : "bg-sandbox text-muted-ink"
+                          }`}
+                        >
+                          {state}
+                        </span>
+                        {edited && (
+                          <span
+                            data-testid={`field-edited-${name}`}
+                            className="inline-flex items-center gap-1 rounded-pill border border-hairline bg-surface px-2 py-0.5 text-[10px] font-medium text-ink"
+                          >
+                            <Pencil className="size-2.5" aria-hidden="true" /> Edited
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <Input
+                          id={`review-${name}`}
+                          data-testid={`field-input-${name}`}
+                          inputMode="decimal"
+                          value={raw}
+                          placeholder="—"
+                          onChange={(event) =>
+                            setDrafts((current) => ({ ...current, [name]: event.target.value }))
+                          }
+                          onFocus={() => setSelected(name)}
+                          className="h-12 rounded-[12px] border-border-strong bg-surface px-3 text-[15px] tabular-figures focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15"
+                        />
+                        <div className="min-w-0 sm:w-[44%]">
+                          <button
+                            type="button"
+                            data-testid={`field-source-${name}`}
+                            onClick={() => {
+                              setSelected(name);
+                              onOpenCitation(target);
+                            }}
+                            className="inline-flex min-h-12 w-full items-center gap-1.5 rounded-[12px] px-1 text-left text-[11px] font-medium text-ink underline decoration-hairline underline-offset-4 hover:decoration-ink focus-visible:outline-none"
+                          >
+                            <FileText className="size-3.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">
+                              {target.clauseQuote ? "View source" : "No quote captured"}
+                            </span>
+                            {field?.source?.page ? (
+                              <span className="tabular-figures shrink-0 text-muted-ink no-underline">
+                                p.{field.source.page}
+                              </span>
+                            ) : null}
+                          </button>
+                          <p className="truncate text-[11px] text-muted-ink" title={target.clauseQuote || undefined}>
+                            {target.clauseQuote ? `“${target.clauseQuote}”` : "No source quote was captured."}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="mt-1 text-[11px] text-muted-ink">
+                        Extracted:{" "}
+                        <span className="tabular-figures text-label">
+                          {formatReviewValue(name, field?.value ?? null)}
+                        </span>
+                      </p>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </motion.div>
+          ))}
+        </div>
+
+        <aside className="hidden border-l border-hairline bg-field/40 px-5 py-6 lg:block">
+          <div className="sticky top-6">
+            <h3 className="text-[14px] font-semibold text-ink">Source evidence</h3>
+            <p className="mt-1 text-[12px] leading-relaxed text-label">{FIELD_LABELS[selected]}</p>
+            <p className="tabular-figures mt-3 font-serif text-[30px] leading-none text-ink">
+              {formatReviewValue(selected, parseReviewInput(drafts[selected] ?? ""))}
+            </p>
+            <p className="mt-2 text-[11px] text-muted-ink">
+              {selectedField?.source?.page
+                ? `Page ${selectedField.source.page}`
+                : "No page was captured"}
+            </p>
+            <blockquote className="mt-4 border-l-2 border-ink/20 pl-4 font-serif text-[17px] leading-[1.4] text-ink">
+              {selectedTarget.clauseQuote
+                ? `“${selectedTarget.clauseQuote}”`
+                : "No exact quote was captured for this field."}
+            </blockquote>
+            <motion.button
+              type="button"
+              onClick={() => onOpenCitation(selectedTarget)}
+              {...pressMotion(reduceMotion)}
+              className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-ink px-4 text-[13px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+            >
+              Highlight in document
+            </motion.button>
+            <p className="mt-3 text-[11px] leading-relaxed text-muted-ink">
+              {selectedTarget.clauseQuote
+                ? "Opens the attached offer with the cited clause marked. Pasted offers show the quote only."
+                : "This field has no source quote to highlight."}
+            </p>
+          </div>
+        </aside>
       </div>
 
-      <Button
-        type="button"
-        onClick={confirm}
-        disabled={busy}
-        data-testid="confirm-extracted-fields"
-        className="mt-4 min-h-12 rounded-[14px] bg-ink px-5 text-[13px] text-on-ink hover:bg-ink-hover"
-      >
-        {busy ? "Confirming…" : "Confirm figures & calculate"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-3 border-t border-hairline px-5 py-5 sm:px-7">
+        <motion.button
+          type="button"
+          onClick={confirm}
+          disabled={busy}
+          data-testid="confirm-extracted-fields"
+          {...pressMotion(reduceMotion)}
+          className="inline-flex min-h-12 items-center justify-center rounded-[14px] bg-ink px-5 text-[13px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          {busy ? "Confirming…" : "Confirm figures & calculate"}
+        </motion.button>
+        <p className="max-w-[42ch] text-[11px] leading-relaxed text-muted-ink">
+          Corrections stay on this device until you confirm. The mathematics remain deterministic.
+        </p>
+      </div>
       {error && (
-        <p role="alert" className="mt-2 text-[12px] leading-relaxed text-danger">
+        <p role="alert" className="mx-5 mb-5 rounded-[12px] bg-shock-tint px-4 py-3 text-[12px] text-danger sm:mx-7">
           {error}
         </p>
       )}
-    </section>
+    </motion.section>
   );
 }

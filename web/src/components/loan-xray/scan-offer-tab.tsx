@@ -3,11 +3,11 @@
 import * as React from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Upload, FileText, AlertCircle, Check, Columns2, ShieldCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { pressMotion } from "@/lib/motion-presets";
 import { Textarea } from "@/components/ui/textarea";
 import { scrubPii } from "@/lib/pii-scrubber";
-import { extractPdfText } from "@/lib/pdf-text";
+import { extractPdfText, warmPdfEngine } from "@/lib/pdf-text";
 import { fileToBase64, redactImagePii } from "@/lib/image-pii";
 import { SAMPLE_KFS_TEXT } from "@/lib/sample-kfs";
 import type { OcrSpan, SourceType } from "@/lib/m8-types";
@@ -248,6 +248,8 @@ export function ScanOfferTab({
         aria-label="Drop KFS PDF, WhatsApp screenshot, or paste loan SMS"
         aria-describedby="dropzone-formats"
         aria-disabled={isBusy || undefined}
+        onPointerEnter={warmPdfEngine}
+        onFocus={warmPdfEngine}
         onDragOver={(event) => {
           if (isBusy) return;
           event.preventDefault();
@@ -317,15 +319,16 @@ export function ScanOfferTab({
             placeholder='e.g. "₹1L pre-approved, ₹5,000 EMI for 24m"'
             className="min-h-[92px] flex-1 resize-none rounded-[12px] border-field-border bg-field px-4 py-3 text-[16px] text-ink shadow-[var(--shadow-input)] placeholder:text-placeholder focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 disabled:cursor-not-allowed disabled:opacity-60 md:text-[16px]"
           />
-          <Button
+          <motion.button
             type="button"
             data-testid="analyze-offer"
             onClick={handleAnalyzePitch}
             disabled={isBusy}
-            className="h-[52px] rounded-[14px] bg-ink px-6 text-[15px] font-medium text-on-ink hover:bg-ink-hover focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 disabled:cursor-not-allowed disabled:opacity-45 sm:shrink-0"
+            {...pressMotion(reduceMotion)}
+            className="inline-flex h-[52px] items-center justify-center rounded-[14px] bg-ink px-6 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 disabled:cursor-not-allowed disabled:opacity-45 sm:shrink-0"
           >
             {busy ? "Auditing…" : extracting ? "Reading…" : "Analyze offer"}
-          </Button>
+          </motion.button>
         </div>
       </div>
 
@@ -347,15 +350,16 @@ export function ScanOfferTab({
           >
             Try a sample offer
           </button>
-          <button
+          <motion.button
             type="button"
             onClick={() => void handleAuditSample()}
             disabled={isBusy}
+            {...pressMotion(reduceMotion)}
             className="inline-flex min-h-12 items-center gap-2 self-start rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:self-auto"
           >
             <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
             Audit a sample KFS
-          </button>
+          </motion.button>
         </div>
       </div>
 

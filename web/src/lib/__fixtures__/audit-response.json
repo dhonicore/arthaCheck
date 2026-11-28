@@ -1,0 +1,608 @@
+{
+  "_notice": "DETERMINISTIC TEST FIXTURE — not live AI verification. Derived from backend deterministic text extraction; used only for regression tests and browser checks.",
+  "pasted": {
+    "schema_version": "m8-audit-1.0",
+    "source_label": "Fixture pasted offer",
+    "source_type": "pasted_text",
+    "ingestion_tier": "text",
+    "fields": {
+      "principal": {
+        "value": 100000,
+        "confidence": "verify",
+        "source": {
+          "source_type": "pasted_text",
+          "quote": "Sanctioned amount: Rs.1,00,000",
+          "page": null,
+          "box": null,
+          "coordinate_reliable": false
+        },
+        "requires_confirmation": true
+      },
+      "emi": {
+        "value": 5000,
+        "confidence": "verify",
+        "source": {
+          "source_type": "pasted_text",
+          "quote": "Monthly EMI: Rs.5,000",
+          "page": null,
+          "box": null,
+          "coordinate_reliable": false
+        },
+        "requires_confirmation": true
+      },
+      "tenure": {
+        "value": 24,
+        "confidence": "verify",
+        "source": {
+          "source_type": "pasted_text",
+          "quote": "Tenor: 24 months",
+          "page": null,
+          "box": null,
+          "coordinate_reliable": false
+        },
+        "requires_confirmation": true
+      },
+      "deductions": {
+        "value": 4800,
+        "confidence": "verify",
+        "source": {
+          "source_type": "pasted_text",
+          "quote": "insurance of Rs.4,800",
+          "page": null,
+          "box": null,
+          "coordinate_reliable": false
+        },
+        "requires_confirmation": true
+      },
+      "processing_fee": {
+        "value": null,
+        "confidence": "verify",
+        "source": {
+          "source_type": "pasted_text",
+          "quote": null,
+          "page": null,
+          "box": null,
+          "coordinate_reliable": false
+        },
+        "requires_confirmation": true
+      },
+      "bundled_insurance": {
+        "value": 4800,
+        "confidence": "verify",
+        "source": {
+          "source_type": "pasted_text",
+          "quote": "insurance of Rs.4,800",
+          "page": null,
+          "box": null,
+          "coordinate_reliable": false
+        },
+        "requires_confirmation": true
+      },
+      "stamp_duty": {
+        "value": null,
+        "confidence": "verify",
+        "source": {
+          "source_type": "pasted_text",
+          "quote": null,
+          "page": null,
+          "box": null,
+          "coordinate_reliable": false
+        },
+        "requires_confirmation": true
+      },
+      "other_charges": {
+        "value": null,
+        "confidence": "verify",
+        "source": {
+          "source_type": "pasted_text",
+          "quote": null,
+          "page": null,
+          "box": null,
+          "coordinate_reliable": false
+        },
+        "requires_confirmation": true
+      },
+      "advertised_rate": {
+        "value": 14,
+        "confidence": "verify",
+        "source": {
+          "source_type": "pasted_text",
+          "quote": "Rate of interest: 14%",
+          "page": null,
+          "box": null,
+          "coordinate_reliable": false
+        },
+        "requires_confirmation": true
+      },
+      "needs_verification": [
+        "principal",
+        "emi",
+        "tenure",
+        "deductions",
+        "processing_fee",
+        "bundled_insurance",
+        "stamp_duty",
+        "other_charges",
+        "advertised_rate"
+      ],
+      "math_ready": false
+    },
+    "semantic_flags": [],
+    "deterministic_checks": [
+      {
+        "id": "quote_validity",
+        "label": "3-working-day quote validity",
+        "status": "confirmed",
+        "detail": "The offer states 2 working days; RBI requires at least three for tenors of seven days or more.",
+        "citation_id": "kfsValidity",
+        "official_url": "https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12663"
+      },
+      {
+        "id": "cooling_off_disclosure",
+        "label": "Cooling-off window disclosure",
+        "status": "confirmed",
+        "detail": "The text removes the cooling-off exit. RBI requires an explicit penalty-free exit option.",
+        "citation_id": "digitalLendingCoolingOff",
+        "official_url": "https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12848"
+      },
+      {
+        "id": "unstated_charges",
+        "label": "No unstated charges",
+        "status": "confirmed",
+        "detail": "The text allows charges beyond the disclosed KFS. RBI says undeclared charges cannot be levied without explicit consent.",
+        "citation_id": "kfsUnstatedCharges",
+        "official_url": "https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12663"
+      }
+    ],
+    "flags": [
+      {
+        "id": "cooling_off",
+        "family": "cooling_off",
+        "severity": "danger",
+        "status": "confirmed",
+        "explanation": "RBI Digital Lending Directions require an explicit penalty-free exit option during the initial cooling-off period (minimum one day, Board-determined; reasonable disclosed one-time processing fee may be retained).",
+        "clause_quote": "The loan cannot be cancelled after disbursement.",
+        "rupee_impact": 5000,
+        "rupee_impact_label": "₹5,000 one EMI at risk if the exit is blocked",
+        "citation_id": "digitalLendingCoolingOff",
+        "confidence": "high",
+        "source": {
+          "source_type": "pasted_text",
+          "quote": "The loan cannot be cancelled after disbursement.",
+          "page": null,
+          "box": null,
+          "coordinate_reliable": false
+        },
+        "detection": "clause_text_match"
+      },
+      {
+        "id": "foreclosure_lockin",
+        "family": "foreclosure_lockin",
+        "severity": "danger",
+        "status": "confirmed",
+        "explanation": "RBI directions bar prepayment charges and minimum lock-in on floating-rate individual loans for non-business purposes. Confirm borrower type, loan purpose and RE category against the KFS.",
+        "clause_quote": "Foreclosure charge of 2% of outstanding principal applies during a 12-month lock-in period.",
+        "rupee_impact": 2000,
+        "rupee_impact_label": "₹2,000 disclosed charge on the sanctioned amount",
+        "citation_id": "prePaymentCharges",
+        "confidence": "high",
+        "source": {
+          "source_type": "pasted_text",
+          "quote": "Foreclosure charge of 2% of outstanding principal applies during a 12-month lock-in period.",
+          "page": null,
+          "box": null,
+          "coordinate_reliable": false
+        },
+        "detection": "clause_text_match"
+      },
+      {
+        "id": "penal_charges",
+        "family": "penal_charges",
+        "severity": "danger",
+        "status": "confirmed",
+        "explanation": "RBI says a default penalty must be a penal charge, not extra interest added to the rate and capitalised.",
+        "clause_quote": "Penal interest of 2% p.a. will be added to the outstanding amount on default.",
+        "rupee_impact": 8,
+        "rupee_impact_label": "₹8 estimated for one overdue EMI",
+        "citation_id": "penalCharges",
+        "confidence": "high",
+        "source": {
+          "source_type": "pasted_text",
+          "quote": "Penal interest of 2% p.a. will be added to the outstanding amount on default.",
+          "page": null,
+          "box": null,
+          "coordinate_reliable": false
+        },
+        "detection": "clause_text_match"
+      },
+      {
+        "id": "bundled_insurance",
+        "family": "bundled_insurance",
+        "severity": "amber",
+        "status": "potential",
+        "explanation": "The clause adds an insurance charge to the loan. Check whether it is optional and included in APR before accepting.",
+        "clause_quote": "Insurance: Optional credit-life insurance of Rs.4,800 is added to the loan amount.",
+        "rupee_impact": 4800,
+        "rupee_impact_label": "₹4,800 quoted insurance premium",
+        "citation_id": "kfsInsurance",
+        "confidence": "verify",
+        "source": {
+          "source_type": "pasted_text",
+          "quote": "Insurance: Optional credit-life insurance of Rs.4,800 is added to the loan amount.",
+          "page": null,
+          "box": null,
+          "coordinate_reliable": false
+        },
+        "detection": "clause_text_match"
+      }
+    ],
+    "needs_verification": [
+      "principal",
+      "emi",
+      "tenure",
+      "deductions",
+      "processing_fee",
+      "bundled_insurance",
+      "stamp_duty",
+      "other_charges",
+      "advertised_rate"
+    ],
+    "math_ready": false,
+    "finance": null,
+    "pii_scrub": {
+      "performed": true,
+      "categories": [],
+      "note": "A regex PII pass ran locally in the browser and again on the server before any AI request."
+    },
+    "raw_upload_deleted": true,
+    "ai_status": "semantic_failed",
+    "notes": [
+      "Semantic audit unavailable: api_failure. Deterministic checks still ran."
+    ],
+    "_fixture": "Deterministic fixture captured from the backend text path; no live Gemini output is used."
+  },
+  "document": {
+    "schema_version": "m8-audit-1.0",
+    "source_label": "Fixture sample KFS (fictional)",
+    "source_type": "digital_pdf_text",
+    "ingestion_tier": "tier1_pymupdf",
+    "fields": {
+      "principal": {
+        "value": 100000,
+        "confidence": "high",
+        "source": {
+          "source_type": "digital_pdf_text",
+          "quote": "Sanctioned amount: Rs.1,00,000. Monthly EMI: Rs.5,000. Tenor: 24 months.",
+          "page": 1,
+          "box": {
+            "page": 1,
+            "x": 60,
+            "y": 184,
+            "width": 470,
+            "height": 18,
+            "space": "pdf_points"
+          },
+          "coordinate_reliable": true
+        },
+        "requires_confirmation": false
+      },
+      "emi": {
+        "value": 5000,
+        "confidence": "high",
+        "source": {
+          "source_type": "digital_pdf_text",
+          "quote": "Sanctioned amount: Rs.1,00,000. Monthly EMI: Rs.5,000. Tenor: 24 months.",
+          "page": 1,
+          "box": {
+            "page": 1,
+            "x": 60,
+            "y": 184,
+            "width": 470,
+            "height": 18,
+            "space": "pdf_points"
+          },
+          "coordinate_reliable": true
+        },
+        "requires_confirmation": false
+      },
+      "tenure": {
+        "value": 24,
+        "confidence": "high",
+        "source": {
+          "source_type": "digital_pdf_text",
+          "quote": "Sanctioned amount: Rs.1,00,000. Monthly EMI: Rs.5,000. Tenor: 24 months.",
+          "page": 1,
+          "box": {
+            "page": 1,
+            "x": 60,
+            "y": 184,
+            "width": 470,
+            "height": 18,
+            "space": "pdf_points"
+          },
+          "coordinate_reliable": true
+        },
+        "requires_confirmation": false
+      },
+      "deductions": {
+        "value": 4800,
+        "confidence": "high",
+        "source": {
+          "source_type": "digital_pdf_text",
+          "quote": "Insurance: Optional credit-life insurance of Rs.4,800 is added to the loan amount.",
+          "page": 1,
+          "box": {
+            "page": 1,
+            "x": 60,
+            "y": 214,
+            "width": 470,
+            "height": 18,
+            "space": "pdf_points"
+          },
+          "coordinate_reliable": true
+        },
+        "requires_confirmation": false
+      },
+      "processing_fee": {
+        "value": 0,
+        "confidence": "high",
+        "source": {
+          "source_type": "digital_pdf_text",
+          "quote": "No processing fee is disclosed in this KFS.",
+          "page": 1,
+          "box": {
+            "page": 1,
+            "x": 60,
+            "y": 244,
+            "width": 470,
+            "height": 18,
+            "space": "pdf_points"
+          },
+          "coordinate_reliable": true
+        },
+        "requires_confirmation": false
+      },
+      "bundled_insurance": {
+        "value": 4800,
+        "confidence": "high",
+        "source": {
+          "source_type": "digital_pdf_text",
+          "quote": "Insurance: Optional credit-life insurance of Rs.4,800 is added to the loan amount.",
+          "page": 1,
+          "box": {
+            "page": 1,
+            "x": 60,
+            "y": 214,
+            "width": 470,
+            "height": 18,
+            "space": "pdf_points"
+          },
+          "coordinate_reliable": true
+        },
+        "requires_confirmation": false
+      },
+      "stamp_duty": {
+        "value": 0,
+        "confidence": "high",
+        "source": {
+          "source_type": "digital_pdf_text",
+          "quote": "No stamp duty is disclosed in this KFS.",
+          "page": 1,
+          "box": {
+            "page": 1,
+            "x": 60,
+            "y": 274,
+            "width": 470,
+            "height": 18,
+            "space": "pdf_points"
+          },
+          "coordinate_reliable": true
+        },
+        "requires_confirmation": false
+      },
+      "other_charges": {
+        "value": 0,
+        "confidence": "high",
+        "source": {
+          "source_type": "digital_pdf_text",
+          "quote": "No other charges are disclosed in this KFS.",
+          "page": 1,
+          "box": {
+            "page": 1,
+            "x": 60,
+            "y": 304,
+            "width": 470,
+            "height": 18,
+            "space": "pdf_points"
+          },
+          "coordinate_reliable": true
+        },
+        "requires_confirmation": false
+      },
+      "advertised_rate": {
+        "value": 14,
+        "confidence": "verify",
+        "source": {
+          "source_type": "digital_pdf_text",
+          "quote": "Rate type: Floating. Rate of interest: 14% p.a.",
+          "page": 1,
+          "box": {
+            "page": 1,
+            "x": 60,
+            "y": 154,
+            "width": 470,
+            "height": 18,
+            "space": "pdf_points"
+          },
+          "coordinate_reliable": true
+        },
+        "requires_confirmation": true
+      },
+      "needs_verification": [
+        "principal",
+        "emi",
+        "tenure",
+        "deductions",
+        "processing_fee",
+        "bundled_insurance",
+        "stamp_duty",
+        "other_charges",
+        "advertised_rate"
+      ],
+      "math_ready": false
+    },
+    "semantic_flags": [],
+    "deterministic_checks": [
+      {
+        "id": "quote_validity",
+        "label": "3-working-day quote validity",
+        "status": "confirmed",
+        "detail": "The offer states 2 working days; RBI requires at least three for tenors of seven days or more.",
+        "citation_id": "kfsValidity",
+        "official_url": "https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12663"
+      },
+      {
+        "id": "cooling_off_disclosure",
+        "label": "Cooling-off window disclosure",
+        "status": "confirmed",
+        "detail": "The text removes the cooling-off exit. RBI requires an explicit penalty-free exit option.",
+        "citation_id": "digitalLendingCoolingOff",
+        "official_url": "https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12848"
+      },
+      {
+        "id": "unstated_charges",
+        "label": "No unstated charges",
+        "status": "confirmed",
+        "detail": "The text allows charges beyond the disclosed KFS. RBI says undeclared charges cannot be levied without explicit consent.",
+        "citation_id": "kfsUnstatedCharges",
+        "official_url": "https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12663"
+      }
+    ],
+    "flags": [
+      {
+        "id": "cooling_off",
+        "family": "cooling_off",
+        "severity": "danger",
+        "status": "confirmed",
+        "explanation": "RBI Digital Lending Directions require an explicit penalty-free exit option during the initial cooling-off period (minimum one day, Board-determined; reasonable disclosed one-time processing fee may be retained).",
+        "clause_quote": "The loan cannot be cancelled after disbursement.",
+        "rupee_impact": 5000,
+        "rupee_impact_label": "₹5,000 one EMI at risk if the exit is blocked",
+        "citation_id": "digitalLendingCoolingOff",
+        "confidence": "high",
+        "source": {
+          "source_type": "digital_pdf_text",
+          "quote": "The loan cannot be cancelled after disbursement.",
+          "page": 1,
+          "box": {
+            "page": 1,
+            "x": 60,
+            "y": 304,
+            "width": 470,
+            "height": 18,
+            "space": "pdf_points"
+          },
+          "coordinate_reliable": true
+        },
+        "detection": "clause_text_match"
+      },
+      {
+        "id": "foreclosure_lockin",
+        "family": "foreclosure_lockin",
+        "severity": "danger",
+        "status": "confirmed",
+        "explanation": "RBI directions bar prepayment charges and minimum lock-in on floating-rate individual loans for non-business purposes. Confirm borrower type, loan purpose and RE category against the KFS.",
+        "clause_quote": "Foreclosure charge of 2% of outstanding principal applies during a 12-month lock-in period.",
+        "rupee_impact": 2000,
+        "rupee_impact_label": "₹2,000 disclosed charge on the sanctioned amount",
+        "citation_id": "prePaymentCharges",
+        "confidence": "high",
+        "source": {
+          "source_type": "digital_pdf_text",
+          "quote": "Foreclosure charge of 2% of outstanding principal applies during a 12-month lock-in period.",
+          "page": 1,
+          "box": {
+            "page": 1,
+            "x": 60,
+            "y": 274,
+            "width": 470,
+            "height": 18,
+            "space": "pdf_points"
+          },
+          "coordinate_reliable": true
+        },
+        "detection": "clause_text_match"
+      },
+      {
+        "id": "penal_charges",
+        "family": "penal_charges",
+        "severity": "danger",
+        "status": "confirmed",
+        "explanation": "RBI says a default penalty must be a penal charge, not extra interest added to the rate and capitalised.",
+        "clause_quote": "Penal interest of 2% p.a. will be added to the outstanding amount on default.",
+        "rupee_impact": 8,
+        "rupee_impact_label": "₹8 estimated for one overdue EMI",
+        "citation_id": "penalCharges",
+        "confidence": "high",
+        "source": {
+          "source_type": "digital_pdf_text",
+          "quote": "Penal interest of 2% p.a. will be added to the outstanding amount on default.",
+          "page": 1,
+          "box": {
+            "page": 1,
+            "x": 60,
+            "y": 244,
+            "width": 470,
+            "height": 18,
+            "space": "pdf_points"
+          },
+          "coordinate_reliable": true
+        },
+        "detection": "clause_text_match"
+      },
+      {
+        "id": "bundled_insurance",
+        "family": "bundled_insurance",
+        "severity": "amber",
+        "status": "potential",
+        "explanation": "The clause adds an insurance charge to the loan. Check whether it is optional and included in APR before accepting.",
+        "clause_quote": "Insurance: Optional credit-life insurance of Rs.4,800 is added to the loan amount.",
+        "rupee_impact": 4800,
+        "rupee_impact_label": "₹4,800 quoted insurance premium",
+        "citation_id": "kfsInsurance",
+        "confidence": "high",
+        "source": {
+          "source_type": "digital_pdf_text",
+          "quote": "Insurance: Optional credit-life insurance of Rs.4,800 is added to the loan amount.",
+          "page": 1,
+          "box": {
+            "page": 1,
+            "x": 60,
+            "y": 214,
+            "width": 470,
+            "height": 18,
+            "space": "pdf_points"
+          },
+          "coordinate_reliable": true
+        },
+        "detection": "clause_text_match"
+      }
+    ],
+    "needs_verification": [
+      "advertised_rate"
+    ],
+    "math_ready": false,
+    "finance": null,
+    "pii_scrub": {
+      "performed": true,
+      "categories": [],
+      "note": "A regex PII pass ran locally in the browser and again on the server before any AI request."
+    },
+    "raw_upload_deleted": true,
+    "ai_status": "semantic_unavailable",
+    "notes": [
+      "Deterministic fixture for tests; no live AI verification was performed."
+    ],
+    "_fixture": "Deterministic fixture with PDF-point boxes over web/public/sample-kfs.pdf; not live Gemini output."
+  }
+}

@@ -1,6 +1,8 @@
 "use client";
 
+import { motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, ArrowRight, Check, ShieldAlert } from "lucide-react";
+import { pressMotion, riseChild, staggerParent } from "@/lib/motion-presets";
 import { Badge } from "@/components/ui/badge";
 import { JargonTooltip } from "@/components/ui/jargon-tooltip";
 import { RbiFlagCard } from "./rbi-flag-card";
@@ -49,9 +51,15 @@ export function RbiAuditPanel({
   onBudget,
 }: RbiAuditPanelProps) {
   const ctaLabel = `Check If My Monthly Budget Can Handle ${emi === null ? "this EMI" : `${formatINR(emi)}/mo`} →`;
+  const reduceMotion = useReducedMotion();
 
   return (
-    <div className="pb-28 xl:pb-0">
+    <motion.div
+      className="pb-28 xl:pb-0"
+      variants={staggerParent(reduceMotion)}
+      initial="initial"
+      animate="animate"
+    >
       <header className="max-w-[820px]">
         <p className="eyebrow">RBI Red-Flag Audit</p>
         <h1 className="display-heading mt-1 font-serif text-[40px] leading-[1.05] text-ink sm:text-[52px]">
@@ -175,50 +183,54 @@ export function RbiAuditPanel({
         ) : (
           <div className="mt-3 space-y-3">
             {flags.map((flag) => (
-              <RbiFlagCard
-                key={flag.id}
-                flag={flag}
-                hasSourceDocument={hasSourceDocument}
-                onOpenCitation={onOpenCitation}
-              />
+              <motion.div key={flag.id} variants={riseChild(reduceMotion)}>
+                <RbiFlagCard
+                  flag={flag}
+                  hasSourceDocument={hasSourceDocument}
+                  onOpenCitation={onOpenCitation}
+                />
+              </motion.div>
             ))}
           </div>
         )}
       </section>
 
       <div className="mt-8 flex flex-wrap items-center gap-3">
-        <button
+        <motion.button
           type="button"
           onClick={onBack}
+          {...pressMotion(reduceMotion)}
           className="inline-flex min-h-12 items-center gap-2 rounded-[12px] border border-hairline bg-surface px-4 text-[13px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           Back to receipt
-        </button>
-        <button
+        </motion.button>
+        <motion.button
           type="button"
           onClick={onBudget}
           disabled={emi === null}
+          {...pressMotion(reduceMotion)}
           className="hidden min-h-12 items-center gap-2 rounded-[12px] bg-ink px-5 text-[13px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:opacity-45 xl:inline-flex"
         >
           {ctaLabel}
-        </button>
+        </motion.button>
       </div>
 
       <div
         className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas-tint px-4 pt-4 backdrop-blur-sm xl:hidden"
         style={{ paddingBottom: "max(28px, env(safe-area-inset-bottom))" }}
       >
-        <button
+        <motion.button
           type="button"
           onClick={onBudget}
           disabled={emi === null}
+          {...pressMotion(reduceMotion)}
           className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-ink text-[14px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:opacity-45"
         >
           {ctaLabel}
           <ArrowRight className="size-4" aria-hidden="true" />
-        </button>
+        </motion.button>
       </div>
-    </div>
+    </motion.div>
   );
 }

@@ -5,10 +5,12 @@ import { motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { RBI_CITATIONS } from "@/lib/rbi-citations";
 import { citationEvidenceMode } from "@/lib/citation-evidence";
-import type { AuditFlag, ClauseBox } from "@/lib/rbi-audit";
+import { OVERLAY_FADE, drawerMotion } from "@/lib/motion-presets";
+import type { CitationTarget } from "@/lib/field-review";
+import type { ClauseBox } from "@/lib/rbi-audit";
 
 interface ClauseViewerProps {
-  flag: AuditFlag | null;
+  target: CitationTarget | null;
   file?: File | null;
   sourceLabel?: string;
   onClose: () => void;
@@ -25,6 +27,7 @@ export function findClauseBox(
   items: Array<{ str: string; transform: number[]; width: number; height: number }>,
   viewport: { transform: number[]; scale: number; width: number; height: number },
   quote: string,
+  page = 1,
 ): ClauseBox | null {
   const wanted = normalize(quote);
   const joined = normalize(items.map((item) => item.str).join(""));
@@ -62,10 +65,10 @@ export function findClauseBox(
     maxY = Math.max(maxY, baseline);
   }
   if (!Number.isFinite(minX) || !Number.isFinite(minY)) return null;
-  return { page: 1, x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+  return { page, x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
-export function ClauseViewer({ flag, file, sourceLabel, onClose }: ClauseViewerProps) {
+export function ClauseViewer({ target, file, sourceLabel, onClose }: ClauseViewerProps) {
   const reduceMotion = useReducedMotion();
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const stageRef = React.useRef<HTMLDivElement>(null);
@@ -75,10 +78,10 @@ export function ClauseViewer({ flag, file, sourceLabel, onClose }: ClauseViewerP
   const [imageSize, setImageSize] = React.useState({ width: 0, height: 0 });
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
-  const evidenceMode = citationEvidenceMode(flag?.sourceType, Boolean(file));
+  const evidenceMode = citationEvidenceMode(target?.sourceType, Boolean(file));
 
   React.useEffect(() => {
-    if (!flag || evidenceMode !== "image") return;
+    if (!target || evidenceMode !== "image") return;
     const url = file ? URL.createObjectURL(file) : null;
     let cancelled = false;
     const prepare = async () => {
@@ -92,7 +95,7 @@ export function ClauseViewer({ flag, file, sourceLabel, onClose }: ClauseViewerP
       if (cancelled) return;
       setImageSize({ width: image.naturalWidth, height: image.naturalHeight });
       setImageUrl(url);
-      setBox(flag.clauseBox ?? null);
+      setBox(target.clauseBox ?? null);
       setLoading(false);
     };
     void prepare().catch(() => {
@@ -104,20 +107,22 @@ export function ClauseViewer({ flag, file, sourceLabel, onClose }: ClauseViewerP
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [flag, file, evidenceMode]);
+  }, [target, file, evidenceMode]);
 
   React.useEffect(() => {
-    if (!flag) return;
+    if (!target) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [flag, onClose]);
+  }, [target, onClose]);
 
   React.useEffect(() => {
-    if (!flag || evidenceMode !== "pdf") return;
+    if (!target || evidenceMode !== "pdf") return;
     let objectUrl: string | null = null;
+    let cancelled = false;
+    let renderTask: { cancel: () => void; promise: Promise<void> } | null = null;
 
     const render = async () => {
       setLoading(true);
@@ -132,18 +137,23 @@ export function ClauseViewer({ flag, file, sourceLabel, onClose }: ClauseViewerP
         if (file) objectUrl = URL.createObjectURL(file);
         if (!objectUrl) throw new Error("No source document is attached to this offer.");
         const document = await pdf.getDocument({ url: objectUrl }).promise;
-        const page = await document.getPage(flag.clauseBox?.page ?? 1);
+        const pageNumber = target.clauseBox?.page ?? 1;
+        const page = await document.getPage(pageNumber);
         const availableWidth = Math.min(stageRef.current?.clientWidth ?? 560, 620) - 32;
         const baseViewport = page.getViewport({ scale: 1 });
         const scale = Math.max(0.5, availableWidth / baseViewport.width);
         const viewport = page.getViewport({ scale });
         const canvas = canvasRef.current;
-        if (!canvas) return;
+        if (!canvas || cancelled) return;
         canvas.width = Math.ceil(viewport.width);
         canvas.height = Math.ceil(viewport.height);
         canvas.style.width = `${viewport.width}px`;
         canvas.style.height = `${viewport.height}px`;
-        await page.render({ canvas, viewport }).promise;
+        renderTask?.cancel();
+        renderTask = page.render({ canvas, viewport });
+        await renderTask.promise;
+        renderTask = null;
+        if (cancelled) return;
         setPageSize({ width: viewport.width, height: viewport.height });
 
         const content = await page.getTextContent();
@@ -155,31 +165,36 @@ export function ClauseViewer({ flag, file, sourceLabel, onClose }: ClauseViewerP
             width: item.width,
             height: item.height,
           }));
-        const located = findClauseBox(pdf, items, viewport, flag.clauseQuote);
-        setBox(located ?? flag.clauseBox ?? null);
+        const located = findClauseBox(pdf, items, viewport, target.clauseQuote, pageNumber);
+        setBox(located ?? target.clauseBox ?? null);
       } catch (cause) {
+        if (cancelled) return;
         setError(
           cause instanceof Error
             ? `The PDF could not be rendered: ${cause.message}`
             : "The PDF could not be rendered.",
         );
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     void render();
     return () => {
+      cancelled = true;
+      renderTask?.cancel();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [flag, file, evidenceMode]);
+  }, [target, file, evidenceMode]);
 
-  if (!flag) return null;
-  const citation = RBI_CITATIONS[flag.citationId];
-  const transition = reduceMotion ? { duration: 0 } : { duration: 0.25 };
+  if (!target) return null;
+  const citation = target.citationId
+    ? RBI_CITATIONS[target.citationId as keyof typeof RBI_CITATIONS]
+    : undefined;
+  const backdropTransition = reduceMotion ? { duration: 0 } : OVERLAY_FADE;
   const quoteOnly = evidenceMode === "quote";
   const sourceName =
-    flag.sourceType === "redacted_image"
+    target.sourceType === "redacted_image"
       ? "Locally redacted scan"
       : quoteOnly
         ? "No source document attached"
@@ -191,7 +206,7 @@ export function ClauseViewer({ flag, file, sourceLabel, onClose }: ClauseViewerP
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={transition}
+      transition={backdropTransition}
     >
       <button
         type="button"
@@ -203,20 +218,23 @@ export function ClauseViewer({ flag, file, sourceLabel, onClose }: ClauseViewerP
         role="dialog"
         aria-modal="true"
         aria-labelledby="clause-viewer-title"
-        initial={reduceMotion ? false : { y: 40, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        exit={reduceMotion ? { opacity: 0 } : { y: 40, opacity: 0 }}
-        transition={transition}
+        {...drawerMotion(reduceMotion)}
         className="relative flex h-[86dvh] w-full flex-col overflow-hidden rounded-t-hero bg-surface shadow-dark sm:h-full sm:w-[min(620px,55vw)] sm:rounded-none sm:border-l sm:border-hairline"
       >
         <header className="flex items-start justify-between gap-3 border-b border-hairline px-5 py-4">
           <div className="min-w-0">
             <p id="clause-viewer-title" className="eyebrow">
-              {quoteOnly ? "Cited clause" : "See in PDF"}
+              {!citation ? "Source evidence" : quoteOnly ? "Cited clause" : "See in PDF"}
             </p>
-            <p className="mt-1 truncate text-[14px] font-medium text-ink">{citation.documentTitle}</p>
+            <p className="mt-1 truncate text-[14px] font-medium text-ink">
+              {citation?.documentTitle ?? target.label ?? "Extracted field"}
+            </p>
             <p className="tabular-figures mt-0.5 text-[11px] text-muted-ink">
-              {citation.referenceNumber} · {citation.date}
+              {citation
+                ? `${citation.referenceNumber} · ${citation.date}`
+                : quoteOnly
+                  ? "From the sanitized offer"
+                  : "From the attached document"}
             </p>
           </div>
           <button
@@ -232,11 +250,11 @@ export function ClauseViewer({ flag, file, sourceLabel, onClose }: ClauseViewerP
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
           <p className="mb-3 text-[13px] leading-relaxed text-label">
-            Cited clause: “{flag.clauseQuote}”
+            {target.clauseQuote ? `Cited clause: “${target.clauseQuote}”` : "No source quote was captured for this field."}
           </p>
           <p className="mb-3 text-[11px] text-muted-ink">
             {sourceName}
-            {!quoteOnly && <> · page {flag.clauseBox?.page ?? 1}</>}
+            {!quoteOnly && <> · page {target.clauseBox?.page ?? 1}</>}
           </p>
 
           {quoteOnly ? (
@@ -245,12 +263,18 @@ export function ClauseViewer({ flag, file, sourceLabel, onClose }: ClauseViewerP
               className="rounded-[16px] border border-hairline bg-sandbox p-5"
             >
               <p className="eyebrow">Exact text matched</p>
-              <blockquote className="mt-3 border-l-2 border-ink/20 pl-4 font-serif text-[21px] leading-[1.35] text-ink">
-                “{flag.clauseQuote}”
-              </blockquote>
+              {target.clauseQuote ? (
+                <blockquote className="mt-3 border-l-2 border-ink/20 pl-4 font-serif text-[21px] leading-[1.35] text-ink">
+                  “{target.clauseQuote}”
+                </blockquote>
+              ) : (
+                <p className="mt-3 text-[13px] leading-relaxed text-label">
+                  This field had no source quote, so there is no exact text to show.
+                </p>
+              )}
               <p className="mt-4 text-[12px] leading-relaxed text-muted-ink">
-                No document was attached to this offer, so there is no PDF page to highlight. The
-                quote above is the exact text the audit matched from the sanitized offer.
+                No document was attached to this offer, so there is no PDF page to highlight. Any
+                text above is the exact quote the audit matched from the sanitized offer.
               </p>
             </div>
           ) : (
@@ -282,7 +306,7 @@ export function ClauseViewer({ flag, file, sourceLabel, onClose }: ClauseViewerP
                       aria-hidden="true"
                       className="absolute border border-ink/40 bg-ink/[0.14]"
                       style={
-                        flag.boxSpace === "normalized"
+                        target.boxSpace === "normalized"
                           ? {
                               left: `${box.x * 100}%`,
                               top: `${box.y * 100}%`,
@@ -319,17 +343,19 @@ export function ClauseViewer({ flag, file, sourceLabel, onClose }: ClauseViewerP
           )}
         </div>
 
-        <footer className="border-t border-hairline px-5 py-3 text-[11px] leading-relaxed text-muted-ink">
-          {citation.authority} · {citation.paragraph} ·{" "}
-          <a
-            href={citation.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-12 items-center underline underline-offset-4"
-          >
-            Official source
-          </a>
-        </footer>
+        {citation && (
+          <footer className="border-t border-hairline px-5 py-3 text-[11px] leading-relaxed text-muted-ink">
+            {citation.authority} · {citation.paragraph} ·{" "}
+            <a
+              href={citation.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-12 items-center underline underline-offset-4"
+            >
+              Official source
+            </a>
+          </footer>
+        )}
       </motion.section>
     </motion.div>
   );

@@ -10,7 +10,7 @@ import { calculateLoan, formatINR, formatTenure } from "@/lib/math";
 import { computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
 import { toApiLoanInputs } from "@/lib/loan-api";
 import { toLoanResult } from "@/lib/m8-adapters";
-import { MOTION_TRANSITION } from "@/lib/motion";
+import { expandMotion, pressMotion, riseChild } from "@/lib/motion-presets";
 import { SAMPLE_LABEL, SAMPLE_OFFER, SAMPLE_OFFER_B } from "@/lib/sample-offer";
 
 interface OfferValues {
@@ -60,6 +60,7 @@ export function KfsDiffPanel({ onClose }: KfsDiffPanelProps) {
     right: ReturnType<typeof toLoanResult> | null;
   }>({ left: null, right: null });
 
+  const reduceMotion = useReducedMotion();
   const localLeft = React.useMemo(() => calculateLoan(toInputs(left)), [left]);
   const localRight = React.useMemo(() => calculateLoan(toInputs(right)), [right]);
 
@@ -97,21 +98,24 @@ export function KfsDiffPanel({ onClose }: KfsDiffPanelProps) {
 
   return (
     <div className="relative space-y-8">
-      <button
+      <motion.button
         type="button"
         onClick={onClose}
         aria-label="Close comparison"
+        {...pressMotion(reduceMotion)}
         className="absolute top-0 right-0 z-10 inline-flex size-12 shrink-0 items-center justify-center rounded-full border border-hairline bg-surface text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
       >
         <X className="size-[18px]" aria-hidden="true" />
-      </button>
+      </motion.button>
 
-      <KfsDiffSummary
-        left={leftResult}
-        right={rightResult}
-        leftLabel="Offer A"
-        rightLabel="Offer B"
-      />
+      <motion.div variants={riseChild(reduceMotion)} initial="initial" animate="animate">
+        <KfsDiffSummary
+          left={leftResult}
+          right={rightResult}
+          leftLabel="Offer A"
+          rightLabel="Offer B"
+        />
+      </motion.div>
 
       <section
         aria-labelledby="diff-inputs-heading"
@@ -180,7 +184,6 @@ function OfferEditor({
   sample: boolean;
 }) {
   const reduceMotion = useReducedMotion();
-  const transition = reduceMotion ? { duration: 0 } : MOTION_TRANSITION;
 
   const update = <K extends keyof OfferValues>(key: K, value: OfferValues[K]) => {
     onChange({ ...offer, [key]: value });
@@ -193,12 +196,13 @@ function OfferEditor({
 
   return (
     <section className="surface-card overflow-hidden">
-      <button
+      <motion.button
         id={`${id}-trigger`}
         type="button"
         aria-expanded={open}
         aria-controls={`${id}-panel`}
         onClick={onToggle}
+        {...pressMotion(reduceMotion)}
         className="flex min-h-[76px] w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-sandbox focus-visible:outline-none sm:px-6"
       >
         <span className="min-w-0">
@@ -220,7 +224,7 @@ function OfferEditor({
             aria-hidden="true"
           />
         </span>
-      </button>
+      </motion.button>
 
       <AnimatePresence initial={false}>
         {open && (
@@ -228,10 +232,7 @@ function OfferEditor({
             id={`${id}-panel`}
             role="region"
             aria-labelledby={`${id}-trigger`}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={transition}
+            {...expandMotion(reduceMotion)}
             className="overflow-hidden"
           >
             <div className="border-t border-divider p-5 sm:p-6">

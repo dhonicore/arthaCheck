@@ -57,3 +57,20 @@ describe("digital PDF extraction and clause citation regression", () => {
     expect(box!.height).toBeGreaterThan(0);
   });
 });
+
+describe("scan upload fast path", () => {
+  it("encodes multi-megabyte uploads identically in chunks", async () => {
+    const { fileToBase64 } = await import("./image-pii");
+    const bytes = new Uint8Array(200_000);
+    for (let i = 0; i < bytes.length; i += 1) bytes[i] = i % 251;
+    const file = new File([bytes as BlobPart], "scan.png", { type: "image/png" });
+    const encoded = await fileToBase64(file);
+    expect(Buffer.from(encoded, "base64")).toEqual(Buffer.from(bytes));
+  });
+
+  it("warms the pdf engine without throwing", async () => {
+    const { warmPdfEngine } = await import("./pdf-text");
+    expect(() => warmPdfEngine()).not.toThrow();
+    expect(() => warmPdfEngine()).not.toThrow();
+  });
+});
