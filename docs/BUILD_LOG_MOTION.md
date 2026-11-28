@@ -83,6 +83,20 @@ Decimal EMIs no longer cause a 422 — the boundary rounds half-up before `/fina
 - Backend: `pytest -q` — 67 tests PASS (includes `test_m8_extraction_grounding.py`).
 - Live Gemini check: PASS (`gemini-3.5-flash-lite`, PII not sent).
 
+## Production deployment (release)
+
+Release commit: `58401611ca94055a9e3cc75de68666159e9f97e8` — `fix: reconcile deductions against disclosed fees; complete motion push`. Pushed to `origin/rebuild/arthacheck-v2` (fast-forward from `8716749`, nothing lost). Local and remote commit hashes match.
+
+- Production/integration branch: `rebuild/arthacheck-v2` (pinned by root `render.yaml`; Vercel imports this branch per `docs/DEPLOYMENT.md`).
+- Render backend (FastAPI): https://arthacheck-backend.onrender.com — **live**, `GET /api/health` → HTTP 200 `{"status":"ok"}`. `GET /api/data/status` → `supabase_configured: true`. `GET /api/data/schemes` → four scheme rules. CORS headers present (`access-control-allow-credentials`, `access-control-allow-methods`). Auto-deploys on push to `rebuild/arthacheck-v2`.
+- Vercel frontend (Next.js): production domain **not available** — `docs/DEPLOYMENT.md` records it as a placeholder ("no real domain was provided, so none is invented") and this workspace did not independently verify the live URL. No Vercel CLI/auth access is available, so the hosted frontend **could not be verified**. Frontend auto-deploys on push to `rebuild/arthacheck-v2` if the Vercel–GitHub integration is connected.
+- Gemini: production `GEMINI_MODEL` remains `gemini-3.5-flash` per `docs/DEPLOYMENT.md` §2; the client retries 404/503/timeout across `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview`. No secret committed; `GEMINI_API_KEY`, `SUPABASE_*` and `CORS_ORIGINS` are Render/Vercel dashboard env vars (`sync: false`), not in Git.
+- No new features, no redesign, no merge into `main`. No raw uploads or `.env` committed.
+
+Rollback procedure (`docs/DEPLOYMENT.md` §6):
+- Frontend: Vercel **Deployments → Promote to Production** on a previous deployment.
+- Backend: Render **Deploy → rollback** to a previous build.
+
 ### Live Gemini extraction consistency (6 runs, external Axis Bank KFS PDF)
 
 All 6 independent live Gemini extractions returned identical, correct values:
