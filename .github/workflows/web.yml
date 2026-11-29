@@ -28,6 +28,11 @@ jobs:
       - name: Install dependencies (reproducible)
         run: npm ci
 
+      - name: Generate Next.js route types
+        # layout.tsx uses the generated LayoutProps<"/"> type; next-env.d.ts
+        # is git-ignored, so a fresh checkout must generate it first.
+        run: npx next typegen
+
       - name: Lint
         run: npm run lint
 
