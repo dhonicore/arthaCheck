@@ -7,7 +7,7 @@
 3. `docs/references/ArthaCheck redesign.pdf` and `.html` — visual authority for Screens 1–3 (entry, receipt, KFS Diff).
 4. `docs/PREMIUM_UI_GUIDE.md` — engineering workflow only (stack, three passes, Playwright loop).
 
-**Precedence rule:** the product and UI/UX specifications override the generic examples in the premium guide. The reference redesign overrides the superseded V2 "Calm Clarity"/Inter/indigo visual system. `docs/PRODUCT_DESIGN.md`, `BUILD_PLAN.md` and `README.md` describe the V1 app and yield wherever they conflict. No feature in the product spec may be removed to simplify the redesign.
+**Precedence rule:** the product and UI/UX specifications override the generic examples in the premium guide. The reference redesign overrides the superseded V2 "Calm Clarity"/Inter/indigo visual system. The V1 design and plan documents were removed from the tree during the repository-hygiene pass (see `CHANGELOG.md`; history remains in Git) and yield wherever they conflict. No feature in the product spec may be removed to simplify the redesign.
 
 ---
 

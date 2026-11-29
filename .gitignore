@@ -5,7 +5,6 @@ dist/
 coverage/
 
 # Local runtime data (SQLite database, WAL sidecars)
-/server/data/
 *.db
 *.db-shm
 *.db-wal
@@ -23,10 +22,8 @@ uploads/
 credentials.json
 credentials*.json
 
-# Personal PDFs (a fictional sample under client/public may be committed later)
+# Personal PDFs (only the synthetic fixture below is committed)
 *.pdf
-!client/public/
-!client/public/*.pdf
 !web/public/sample-kfs.pdf
 
 # Logs and OS files
@@ -36,7 +33,16 @@ credentials*.json
 # Local agent/harness state — never part of the application
 .agents/
 .codex/
+.impeccable/
 .playwright-mcp/
-/artifacts/
-client/.impeccable/
+web/.playwright-mcp/
 skills-lock.json
+
+# Generated Playwright/visual evidence — kept locally, never committed.
+# Regenerate with web/scripts/verify-*.mjs.
+/artifacts/
+web/artifacts/
+backend/artifacts/
+docs/references/
+*.tmp.mjs
+web/e2e-kfs.tmp.mjs

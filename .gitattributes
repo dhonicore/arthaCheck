@@ -1,0 +1,15 @@
+# GitHub Linguist overrides — keep the language bar representative.
+#
+# Generated motion-evidence HTML reports embed base64 screenshots and would
+# otherwise dominate the language statistics. They are no longer committed,
+# but if one is ever added again it must not count as code.
+
+*.html linguist-documentation
+
+# Vendored web-assembly OCR runtime (kept intentionally for offline OCR).
+web/public/tesseract/** linguist-vendored
+web/public/tesseract-core/** linguist-vendored
+
+# Verification harnesses and committed fixtures are support files, not product.
+web/scripts/*.mjs linguist-documentation
+docs/** linguist-documentation

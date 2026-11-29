@@ -5,14 +5,27 @@ They implement `docs/PRODUCT_SPEC.md`, `docs/UI_UX_SPEC.md` and `docs/PREMIUM_UI
 
 ## 0. Source of truth and precedence
 
-- Before **any** planning, design or UI work, read `DESIGN.md`, `docs/PRODUCT_SPEC.md`, `docs/UI_UX_SPEC.md`, and `docs/BUILD_PLAN_V2.md` (this file's companion).
+- Before **any** planning, design or UI work, read `DESIGN.md`, `docs/PRODUCT_SPEC.md`, `docs/UI_UX_SPEC.md`, and the historical build plan `docs/history/BUILD_PLAN_V2.md`.
 - The **product and UI/UX specifications override generic examples** in `docs/PREMIUM_UI_GUIDE.md` (dark palette, Geist font, Linear/Vercel look, blue accent, 3-column grids, two-scheme comparison example).
-- `docs/PRODUCT_DESIGN.md`, the old `BUILD_PLAN.md` and `README.md` describe the superseded V1 app. Where they conflict with the V2 specs, **the V2 specs win**. Never reintroduce V1 limitations (local SQLite/Express as the target stack, regex-only KFS parsing, 15-scheme general catalogue, "no Tailwind" rule).
-- The V2 application lives in `web/` (Next.js frontend) and `backend/` (FastAPI backend); there is no `rebuild/` directory in this checkout. Work on the current enhancement branch (currently `enhancement/apr-card-motion`, tracking `origin/enhancement/apr-card-motion`) unless explicitly instructed otherwise. Do not merge into `main` or `rebuild/arthacheck-v2` without explicit instruction. Do not commit automatically; do not implement application features until directed.
+- The superseded V1 prototype (`client/`, `server/`) was removed from the tree
+  during the repository-hygiene pass; its history remains in Git. Never
+  reintroduce V1 limitations (local SQLite/Express as the target stack,
+  regex-only KFS parsing, 15-scheme general catalogue, "no Tailwind" rule).
+- The production application lives in `web/` (Next.js frontend) and `backend/`
+  (FastAPI backend). Generated Playwright evidence (`web/artifacts/`,
+  `backend/artifacts/`) is git-ignored — keep it local, never commit it.
+  Curated screenshots live in `docs/screenshots/` (synthetic data only).
+  `docs/README.md` indexes the documentation by purpose.
+- Work on the current branch (`chore/repository-hygiene`, tracking the
+  production branch `rebuild/arthacheck-v2`) unless explicitly instructed
+  otherwise. Do not merge into `main` or `rebuild/arthacheck-v2` without
+  explicit instruction. Do not commit automatically; do not implement
+  application features until directed. CI (`.github/workflows/`) must stay
+  green; it requires no live secrets.
 
 ## 1. Scope integrity — no feature removal or substitution
 
-- Every feature in `docs/PRODUCT_SPEC.md` and `docs/UI_UX_SPEC.md` is in scope. `BUILD_PLAN_V2.md` maps each one to a milestone with acceptance criteria.
+- Every feature in `docs/PRODUCT_SPEC.md` and `docs/UI_UX_SPEC.md` is in scope. `docs/history/BUILD_PLAN_V2.md` maps each one to a milestone with acceptance criteria.
 - Optional-labelled items are still specified: **KFS Diff Mode**, **Obsidian mode**, **10%-pay-drop shock mode** must appear in the plan and cannot be silently dropped. The UI spec explicitly exposes the KFS Diff entry point, so it is not optional in the UI.
 - Where the two specs differ in detail, implement the **union**: e.g. the government credit matcher compares all four schemes (PM Mudra, PMEGP, PM SVANidhi, PMAY), even though the UI guide example names only two.
 - No "simplification" may remove an entry path, a red-flag family, a survival state, a slider, a trigger condition, an action module or a language.
@@ -45,7 +58,10 @@ Do not skip passes or merge them into one mega-prompt. Guide-only extras (e.g. `
 
 - After **each** pass, and before marking any screen done, run Playwright and **inspect** screenshots of the affected route at **1440px** and **390px**.
 - Check: horizontal overflow, spacing rhythm, contrast, touch-target sizes, long labels, zero/error/loading states, and that tabular numerals do not jitter during slider drags.
-- Fix every finding, re-capture, and record evidence paths in the build log. A screen without 1440px + 390px evidence is not complete.
+- Fix every finding and re-capture. Generated evidence stays local
+  (`web/artifacts/` is git-ignored); only curated synthetic-data screenshots
+  in `docs/screenshots/` are committed. A screen without 1440px + 390px
+  evidence is not complete.
 - Wire `@playwright/mcp` into the agent's `opencode.json` when configuring the environment; the check protocol above applies regardless of tooling.
 
 ## 6. Behavior, safety and verification gates
@@ -57,8 +73,20 @@ Do not skip passes or merge them into one mega-prompt. Guide-only extras (e.g. `
 - PII never reaches external LLM APIs; raw uploads auto-delete; shared verdict images hide exact salary.
 - Motion respects `prefers-reduced-motion`.
 
-## 7. Working agreement
+## 7. Repository hygiene (applies to every change)
 
-- Keep changes scoped to the current milestone in `BUILD_PLAN_V2.md`; report conflicts and missing requirements instead of guessing.
+- Keep the tree production-clean: no generated evidence, scratch scripts,
+  local agent state or personal documents in version control. Check
+  `.gitignore` and `CONTRIBUTING.md` when in doubt.
+- The vendored Tesseract WASM assets under `web/public/tesseract*/` are
+  intentional (offline OCR) — do not remove or relocate them without a
+  migration that keeps OCR working.
+- Deployment wiring is frozen: Vercel Root Directory `web/`, Render
+  `rootDir: backend`. Do not change deployment branches or the GitHub default
+  branch without explicit instruction.
+
+## 8. Working agreement
+
+- Keep changes scoped to the current milestone in `docs/history/BUILD_PLAN_V2.md`; report conflicts and missing requirements instead of guessing.
 - Do not modify specs silently. If a spec is ambiguous, record the ambiguity in the build log and implement the interpretation that preserves the most specified behavior.
 - Do not commit unless explicitly asked.

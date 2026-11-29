@@ -153,7 +153,7 @@ No confirmed critical/high vulnerability in the production runtime remains after
 - Targeted security tests: `backend/tests/test_security.py` **20 tests PASS**.
 - Backend: `pytest -q` exit 0, **90 tests pass**. Pydantic `model_fields` deprecation warnings are non-failing.
 - Frontend: `npm test` **24 files / 120 tests PASS**; `npm run lint` PASS; `npm run typecheck` PASS; `npm run build` PASS.
-- Browser: final security CSP/workflow report PASS (`/tmp/opencode/security-browser-report.json`); motion report PASS (`web/artifacts/motion/report.json`, 47/47).
+- Browser: final security CSP/workflow report PASS (report kept locally, git-ignored — regenerate with `web/scripts/verify-*.mjs`); motion report PASS (47/47; evidence kept locally for the same reason).
 - Dependency: `pip-audit 2.10.1` clean; `npm audit --omit=dev` clean; full `npm audit` dev-only advisories documented.
 - No production load testing, destructive testing, secret exposure, raw upload commit, merge, or deploy.
 

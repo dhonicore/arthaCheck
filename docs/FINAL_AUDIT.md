@@ -2,7 +2,7 @@
 
 **Branch:** `rebuild/arthacheck-v2` · **Audit date:** 2026-11-26 · **Deployment:** 26 November 2026 — Render and Vercel (operator-reported). Committed and pushed to `origin/rebuild/arthacheck-v2`; never merged into `main`.
 
-This document audits every acceptance criterion in `BUILD_PLAN_V2.md` against the committed milestone evidence and the M9 end-to-end run. External services with no configured credentials are reported as **PARTIAL**, never PASS.
+This document audits every acceptance criterion in `docs/history/BUILD_PLAN_V2.md` against the committed milestone evidence and the M9 end-to-end run. External services with no configured credentials are reported as **PARTIAL**, never PASS.
 
 ## 1. Acceptance criteria
 

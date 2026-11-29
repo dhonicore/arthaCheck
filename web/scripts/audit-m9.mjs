@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
@@ -6,7 +7,16 @@ const base = process.argv.find((arg) => arg.startsWith("--base="))?.split("=")[1
 const passArg = process.argv.find((arg) => arg.startsWith("--pass="));
 const passes = passArg ? [passArg.split("=")[1]] : ["pass1", "pass2", "pass3"];
 const OUT = resolve("artifacts/m9");
-const SCAN = resolve("artifacts/m9/fixture-scan.png");
+// Local-only scanned-KFS fixture (git-ignored; generate with
+// `backend/scripts/make_sample_scan.py`, which writes the m8 copy).
+const SCAN = [resolve("artifacts/m9/fixture-scan.png"), resolve("artifacts/m8/fixture-scan.png")].find((p) =>
+  existsSync(p),
+);
+if (!SCAN) {
+  throw new Error(
+    "Missing local scan fixture. Run `cd backend && .venv/bin/python scripts/make_sample_scan.py` first (writes web/artifacts/m8/fixture-scan.png).",
+  );
+}
 const PDF = resolve("public/sample-kfs.pdf");
 const PII_INJECTION =
   "PAN: ABCDE1234F Aadhaar: 1234 5678 9012 Phone: 98765 43210. " +

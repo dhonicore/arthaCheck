@@ -1,6 +1,6 @@
 # ArthaCheck V2 — Financial Contract (M7)
 
-**Authority:** `docs/PRODUCT_SPEC.md` §5 and `BUILD_PLAN_V2.md` AC-M7.1–M7.5. This is an implementation contract, not a new product spec.
+**Authority:** `docs/PRODUCT_SPEC.md` §5 and `docs/history/BUILD_PLAN_V2.md` AC-M7.1–M7.5. This is an implementation contract, not a new product spec.
 
 ## Units
 
@@ -16,8 +16,8 @@ Known boundary: a KFS may quote EMI with paise (e.g. ₹4,848.66). Field review 
 the exact figure for confirmation, but the Python engine stays whole-rupee: the client
 rounds half-up at the `/finance/compute` boundary (₹4,849) so golden vectors remain valid.
 The resulting APR (19.0581%) differs slightly from the exact-paise local solve (19.0509%);
-both read ≈19.05% at one decimal. Measured on the external Axis Bank KFS fixture; see
-`docs/BUILD_LOG_MOTION.md`.
+both read ≈19.05% at one decimal. Measured on the external Axis Bank KFS fixture; recorded in the consolidated
+audit (`docs/FINAL_AUDIT.md`; per-milestone build logs remain in Git history).
 
 ## Rounding
 
