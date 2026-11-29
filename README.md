@@ -182,4 +182,6 @@ operations guides and reference material. Contributor workflow:
   `render.yaml` blueprint (`rootDir: backend`).
 
 Full procedure, secrets handling, rollback and verification:
-[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) .
+
+:) thank you
