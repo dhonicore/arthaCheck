@@ -1,53 +1,44 @@
-# ArthaCheck — Borrower-First Loan Auditor & Cashflow Survival Simulator
+# ArthaCheck
 
-ArthaCheck helps borrowers understand what a loan **really** costs and whether the
-EMI survives a bad month — before they sign. Two screens, zero friction:
+A web application that helps people understand loans before taking them.
 
-1. **Loan X-Ray** — true cost on the cash actually received (True APR), RBI
-   red-flag audit with PDF citations, and side-by-side KFS comparison.
-2. **Pocket Reality** — FOIR debt-load meter, 3-state monthly survival
-   (planned / real-world / shock), a live stress sandbox, and contextual next
-   steps (negotiation message, government scheme comparison, shareable verdict).
-
-**Live demo:** https://arthacheck.vercel.app
+[Try it here](https://arthacheck.vercel.app)
 
 ![Loan X-Ray with sample figures](docs/screenshots/loan-xray-sample.png)
 ![Loan truth receipt](docs/screenshots/loan-truth-receipt.png)
 ![Pocket Reality budget screen](docs/screenshots/pocket-reality-budget.png)
 
-> Screenshots use the built-in synthetic sample offer (₹1,00,000 · ₹5,000 EMI ·
-> 24 months). No personal data.
+> Screenshots use the built-in synthetic sample offer. No personal data.
 
----
+## The problem
 
-## Problem
+Suppose you take a loan of ₹1,00,000 and agree to pay ₹5,000 every month for two years.
 
-Loan offers quote an advertised rate on the sanctioned amount, while processing
-fees, GST, insurance and stamp duty quietly shrink the cash a borrower actually
-receives. Paper budgets assume nothing goes wrong, so a single emergency can
-bounce an EMI and damage a CIBIL score. ArthaCheck closes both gaps with
-auditable math, not advice.
+The lender deducts ₹5,200 in fees and other charges. You receive ₹94,800, but you still have to repay ₹1,20,000.
 
-## Capabilities
+So what is the actual cost of this loan? Is there anything in the loan document that you should know about? Can you still afford the EMI if your income drops?
 
-- **True APR receipt** — net disbursal, total payback, haircut bar and the
-  rupee impact of every deduction.
-- **RBI red-flag audit** — hardcoded checks (quote-validity window, cooling-off
-  disclosure, unstated charges) plus strict-schema LLM clause review; every flag
-  carries a clause quote, rupee impact and a working "See in PDF" citation.
-- **KFS Diff** — compare two offers side by side.
-- **FOIR meter + 3-state survival** — Safe / Tight / Danger thresholds with
-  planned, real-world (+15% UPI drift) and shock-month projections.
-- **Stress sandbox** — income/expense sliders with presets
-  (Bike Repair ₹3k · Medical ₹5k · Festival ₹8k), plus a 10%-pay-drop mode.
-- **Contextual actions** — negotiation message, four-scheme government credit
-  comparison (PM Mudra, PMEGP, PM SVANidhi, PMAY), shareable verdict card.
-- **Privacy-first ingestion** — PDF.js rendering with bounding-box citations and
-  a local-first PII scrubber (name, PAN, Aadhaar, phone, account number) that
-  strips identifiers **in the browser, before any network call**.
+These are the questions ArthaCheck tries to answer.
 
-All financial arithmetic is deterministic Python. AI only reads, extracts,
-explains and translates — never computes.
+## How it works
+
+You can upload a loan document, paste a loan offer or enter the numbers manually.
+
+The application reads the document, extracts the important information and lets you verify it against the original document. It then calculates the actual borrowing cost, checks for potentially problematic loan conditions and helps you understand how the loan affects your monthly finances.
+
+AI is used to understand the document. Financial calculations are performed using mathematical functions written in Python and TypeScript, not by an AI model.
+
+Two screens cover the two questions. **Loan X-Ray** shows a receipt (sanctioned amount, cash in hand, deducted amount, total payback, true rate), checks the document against a fixed set of rules, and can compare two offers side by side. **Pocket Reality** takes salary, bills and existing EMIs, then shows whether the EMI fits: FOIR (the share of income already committed to EMIs), month-end balances for a planned, a real-world and a shock month, and sliders to simulate an income dip or a surprise bill.
+
+## Reading versus calculating
+
+These are deliberately separate.
+
+**Reading the document** happens mostly in the browser. Digital PDFs are opened with PDF.js locally, word by word, so every finding can point back to its highlighted line. Photos and screenshots go through OCR in the browser, and regions containing detected personal details are blacked out before anything leaves the device. A text scrubber removes detected patterns (PAN, Aadhaar, phone and account-number shapes) from pasted and extracted text — it catches what matches its patterns, which is not the same as guaranteed anonymization, so the server runs the same checks again before any external call.
+
+An AI model (Gemini) is used only to read clauses into a fixed format with a confidence label. If no API key is configured, the app reports that semantic review is unavailable instead of guessing.
+
+**Calculating** is done by plain Python functions with no AI involved. They are tested against fixed golden vectors. The browser carries a mirrored copy of the same logic in TypeScript, used only as a labelled fallback when the backend is unreachable.
 
 ## Architecture
 
@@ -72,14 +63,7 @@ explains and translates — never computes.
 | Document AI | `backend/app/services/{ingestion,regulatory,gemini,pii}.py` | PyMuPDF/pdfplumber coordinates, RBI checks, strict Gemini structured output |
 | Data (optional) | `backend/supabase/migrations/`, `backend/app/services/data_store.py` | Anonymized benchmarks, sourced scheme rules, expiring sanitized snapshots |
 
-## Technology stack
-
-- **Frontend:** Next.js 16, React 19, TypeScript, Tailwind CSS, shadcn/ui,
-  `motion/react`, Tesseract.js (vendored WASM under `web/public/` for offline OCR)
-- **Backend:** Python 3.14, FastAPI, Pydantic, PyMuPDF, pdfplumber,
-  google-genai (Gemini structured outputs), Supabase/PostgreSQL (optional)
-- **Verification:** Vitest (web) + pytest + hypothesis (backend), Playwright
-  evidence harnesses under `web/scripts/verify-*.mjs`
+Next.js serves the two interactive screens and deploys to Vercel. TypeScript catches type errors early and lets the browser carry the checked fallback copy of the finance logic. FastAPI plus Pydantic gives a small Python API where every request is validated (whole rupees, no strings or missing fields) before any calculation runs. PyMuPDF and pdfplumber locate words inside PDFs on the server side, which is what backs citations for uploaded documents. Supabase is optional and stores only benchmarks, scheme rules and expiring snapshots.
 
 ## Quick start
 
@@ -129,6 +113,8 @@ Every variable, default and failure mode is documented in
 
 ```bash
 cd web
+npm ci
+npx next typegen   # generate route types first on a clean checkout
 npm run typecheck   # tsc --noEmit, clean
 npm run lint        # eslint, clean
 npm test            # 122 tests across 25 files, passing
@@ -146,19 +132,33 @@ motion and trust passes.
 
 ## Privacy & security
 
-- PII is scrubbed locally in the browser before any upload; the backend
-  defence-in-depth scrubber re-checks server-side.
-- Gemini receives only sanitized text plus a redacted image, with the document
-  explicitly delimited as untrusted data.
-- Raw uploads auto-delete; shared verdict images never show salary figures.
+- Personal details are scrubbed in the browser before any upload, and the
+  backend re-checks server-side. The scrubber removes detected patterns; it
+  cannot guarantee every identifier is caught, so raw document text is never
+  stored and external calls receive only sanitized material.
+- Uploaded files are processed in memory and never saved to disk. The only
+  thing ever stored is sanitized snapshots (Supabase, when configured), which
+  expire automatically.
+- Shared verdict images never show salary figures.
 - Security policy and reporting: [`SECURITY.md`](SECURITY.md). Latest review:
   [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md).
 
 ## Known limitations
 
-- Gemini structured output is live-verified with `GEMINI_MODEL=gemini-3.5-flash`
-  (plus the `-lite` fallback). Without a key the app reports
+- The configured model is `gemini-3.5-flash-lite` (see `backend/.env.example`
+  and `render.yaml`), with automatic fallback across Flash-Lite models within
+  the attempt budget when the preferred model is unavailable. Live-verified
+  with `gemini-3.5-flash-lite`. Without a key the app reports
   `semantic_unavailable`; no result is simulated.
+- Scanned documents depend on OCR quality: poor photos give poor word boxes,
+  and citation highlights are only as accurate as the OCR coordinates. If
+  local OCR cannot start, the upload is refused rather than sent raw.
+- All money is whole rupees — paise are not modelled. An EMI quoted with
+  paise (e.g. ₹4,848.66) is rounded half-up at the compute boundary, so the
+  displayed APR can differ slightly from an exact-paise calculation.
+- A shock-month shortfall is a simulation, not a missed payment. Lenders
+  report actual missed payments to credit bureaus, and that record is what
+  can lower a score.
 - Hosted Hindi/Kannada/Tamil TTS needs a provider endpoint; device voice is
   the labelled fallback.
 - The data layer is optional at runtime and never stores raw documents.
