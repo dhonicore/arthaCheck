@@ -8,7 +8,7 @@ import { pressMotion } from "@/lib/motion-presets";
 import { Textarea } from "@/components/ui/textarea";
 import { scrubPii } from "@/lib/pii-scrubber";
 import { extractPdfText, warmPdfEngine } from "@/lib/pdf-text";
-import { fileToBase64, redactImagePii } from "@/lib/image-pii";
+import { fileToBase64, redactImagePii, warmOcrEngine } from "@/lib/image-pii";
 import { SAMPLE_KFS_TEXT } from "@/lib/sample-kfs";
 import type { OcrSpan, SourceType } from "@/lib/m8-types";
 
@@ -278,8 +278,14 @@ export function ScanOfferTab({
         aria-label="Drop KFS PDF, WhatsApp screenshot, or paste loan SMS"
         aria-describedby="dropzone-formats"
         aria-disabled={isBusy || undefined}
-        onPointerEnter={warmPdfEngine}
-        onFocus={warmPdfEngine}
+        onPointerEnter={() => {
+          warmPdfEngine();
+          warmOcrEngine();
+        }}
+        onFocus={() => {
+          warmPdfEngine();
+          warmOcrEngine();
+        }}
         onDragOver={(event) => {
           if (isBusy) return;
           event.preventDefault();

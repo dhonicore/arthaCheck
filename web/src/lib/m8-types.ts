@@ -21,12 +21,21 @@ export interface OcrSpan {
   height: number;
 }
 
+export interface DerivedComponent {
+  field: string;
+  value: number | null;
+  quote: string | null;
+}
+
 export interface FieldSource {
   source_type: SourceType;
   quote: string | null;
   page: number | null;
   box: BoundingBox | null;
   coordinate_reliable: boolean;
+  /** Calculated totals are labelled derived with supporting components. */
+  derivation?: "verbatim" | "derived";
+  derived_from?: DerivedComponent[] | null;
 }
 
 export interface ExtractedField {

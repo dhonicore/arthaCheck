@@ -143,6 +143,31 @@ export function formatReviewValue(name: ReviewFieldName, value: number | null): 
   return `₹${value.toLocaleString("en-IN")}`;
 }
 
+/** Label for one derived-total component. Fee vocabulary comes from the
+ * backend DerivedComponent; only presentation lives here. */
+export function derivedComponentLabel(field: string): string {
+  if (field === "processing_fee_gst") return "GST (18% of processing fee)";
+  if (field === "net_disbursement") return "Net disbursed";
+  if (field in FIELD_LABELS) return FIELD_LABELS[field as ReviewFieldName];
+  return field.replace(/_/g, " ");
+}
+
+/** Value formatting for derived components (tenure/months never appear here). */
+export function formatComponentValue(field: string, value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return "—";
+  if (field === "advertised_rate") return `${value}%`;
+  if (field === "tenure") return `${value} months`;
+  return `₹${value.toLocaleString("en-IN")}`;
+}
+
+/** A derived source lists the evidence it was calculated from. */
+export function derivedComponents(
+  source: { derivation?: string; derived_from?: Array<{ field: string; value: number | null; quote: string | null }> | null } | null | undefined,
+): Array<{ field: string; value: number | null; quote: string | null }> {
+  if (!source || source.derivation !== "derived") return [];
+  return (source.derived_from ?? []).filter((c) => c.value !== null);
+}
+
 export function draftForField(field: ExtractedField | undefined): string {
   return field?.value === null || field?.value === undefined ? "" : String(field.value);
 }

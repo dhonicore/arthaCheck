@@ -8,7 +8,10 @@ import { confirmAuditApi } from "@/lib/api-client";
 import { pressMotion, riseChild, staggerParent } from "@/lib/motion-presets";
 import {
   citationTargetFromField,
+  derivedComponentLabel,
+  derivedComponents,
   draftForField,
+  formatComponentValue,
   formatReviewValue,
   hasEditedDraft,
   parseReviewInput,
@@ -54,6 +57,7 @@ export function FieldReviewWorkspace({
 
   const selectedField = fieldsByName[selected];
   const selectedTarget = citationTargetFromField(selected, selectedField, sourceType);
+  const selectedComponents = derivedComponents(selectedField?.source);
 
   const confirm = async () => {
     setError(null);
@@ -183,6 +187,17 @@ export function FieldReviewWorkspace({
                           className="h-12 rounded-[12px] border-border-strong bg-surface px-3 text-[15px] tabular-figures focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15"
                         />
                         <div className="min-w-0 sm:w-[44%]">
+                          {derivedComponents(field?.source).length > 0 ? (
+                            <button
+                              type="button"
+                              data-testid={`field-source-${name}`}
+                              onClick={() => setSelected(name)}
+                              className="inline-flex min-h-12 w-full items-center gap-1.5 rounded-[12px] px-1 text-left text-[11px] font-medium text-ink underline decoration-hairline underline-offset-4 hover:decoration-ink focus-visible:outline-none"
+                            >
+                              <FileText className="size-3.5 shrink-0" aria-hidden="true" />
+                              <span className="truncate">View components</span>
+                            </button>
+                          ) : (
                           <button
                             type="button"
                             data-testid={`field-source-${name}`}
@@ -202,9 +217,32 @@ export function FieldReviewWorkspace({
                               </span>
                             ) : null}
                           </button>
+                          )}
+                          {derivedComponents(field?.source).length > 0 ? (
+                            <ul className="mt-1 space-y-0.5" aria-label="Derived total components">
+                              {derivedComponents(field?.source).map((component) => (
+                                <li
+                                  key={component.field}
+                                  className="flex items-baseline justify-between gap-2 text-[11px] text-muted-ink"
+                                >
+                                  <span
+                                    className="min-w-0 flex-1 truncate"
+                                    title={component.quote ?? undefined}
+                                  >
+                                    {derivedComponentLabel(component.field)}
+                                    {component.quote ? ` — “${component.quote}”` : ""}
+                                  </span>
+                                  <span className="tabular-figures shrink-0 text-label">
+                                    {formatComponentValue(component.field, component.value)}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
                           <p className="truncate text-[11px] text-muted-ink" title={target.clauseQuote || undefined}>
                             {target.clauseQuote ? `“${target.clauseQuote}”` : "No source quote was captured."}
                           </p>
+                          )}
                         </div>
                       </div>
                       <p className="mt-1 text-[11px] text-muted-ink">
@@ -233,24 +271,50 @@ export function FieldReviewWorkspace({
                 ? `Page ${selectedField.source.page}`
                 : "No page was captured"}
             </p>
-            <blockquote className="mt-4 border-l-2 border-ink/20 pl-4 font-serif text-[17px] leading-[1.4] text-ink">
-              {selectedTarget.clauseQuote
-                ? `“${selectedTarget.clauseQuote}”`
-                : "No exact quote was captured for this field."}
-            </blockquote>
-            <motion.button
-              type="button"
-              onClick={() => onOpenCitation(selectedTarget)}
-              {...pressMotion(reduceMotion)}
-              className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-ink px-4 text-[13px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
-            >
-              Highlight in document
-            </motion.button>
-            <p className="mt-3 text-[11px] leading-relaxed text-muted-ink">
-              {selectedTarget.clauseQuote
-                ? "Opens the attached offer with the cited clause marked. Pasted offers show the quote only."
-                : "This field has no source quote to highlight."}
-            </p>
+            {selectedComponents.length > 0 ? (
+              <>
+                <p className="eyebrow mt-4">Derived total</p>
+                <p className="mt-2 text-[12px] leading-relaxed text-label">
+                  Calculated from these items — there is no single line to highlight:
+                </p>
+                <ul className="mt-2 space-y-1.5">
+                  {selectedComponents.map((component) => (
+                    <li key={component.field} className="text-[12px] leading-relaxed text-label">
+                      <span className="tabular-figures font-medium text-ink">
+                        {formatComponentValue(component.field, component.value)}
+                      </span>{" "}
+                      {derivedComponentLabel(component.field)}
+                      {component.quote ? (
+                        <span className="block truncate text-[11px] text-muted-ink" title={component.quote}>
+                          “{component.quote}”
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <>
+                <blockquote className="mt-4 border-l-2 border-ink/20 pl-4 font-serif text-[17px] leading-[1.4] text-ink">
+                  {selectedTarget.clauseQuote
+                    ? `“${selectedTarget.clauseQuote}”`
+                    : "No exact quote was captured for this field."}
+                </blockquote>
+                <motion.button
+                  type="button"
+                  onClick={() => onOpenCitation(selectedTarget)}
+                  {...pressMotion(reduceMotion)}
+                  className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-ink px-4 text-[13px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+                >
+                  Highlight in document
+                </motion.button>
+                <p className="mt-3 text-[11px] leading-relaxed text-muted-ink">
+                  {selectedTarget.clauseQuote
+                    ? "Opens the attached offer with the cited clause marked. Pasted offers show the quote only."
+                    : "This field has no source quote to highlight."}
+                </p>
+              </>
+            )}
           </div>
         </aside>
       </div>
