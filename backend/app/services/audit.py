@@ -8,7 +8,9 @@ fabricated. Uploaded bytes are held in memory only and never written to disk.
 from __future__ import annotations
 
 import base64
+import math
 import re
+import time
 from dataclasses import dataclass
 
 from app.schemas.finance import FinanceComputeRequest, FinanceComputeResponse, LoanInput, SchemeInput, SurvivalInput
@@ -16,10 +18,12 @@ from app.schemas.ingestion import (
     AuditRequest,
     AuditResponse,
     BoundingBox,
+    DerivedComponent,
     ExtractedFieldSchema,
     ExtractedFieldsBundle,
     FieldSource,
     GeminiAuditOutput,
+    GeminiBoxOutput,
     OcrSpan,
     GeminiFlagOutput,
     RuleCheckSchema,
@@ -32,6 +36,7 @@ from app.services.ingestion import DocumentExtraction, TextSpan, extract_digital
 from app.services.pii import scrub_pii
 from app.services.regulatory import deterministic_checks, deterministic_flags, merge_flags
 from app.services.rounding import round_half_up
+from app.services.telemetry import PipelineTelemetry
 
 MONEY = re.compile(r"(?:Rs\.?|₹)\s*([\d,]+(?:\.\d+)?)", re.IGNORECASE)
 CURRENCY_VALUE = re.compile(r"(?:rs\.?|₹|inr)\s*([\d,]+(?:\.\d+)?)", re.IGNORECASE)
@@ -45,6 +50,97 @@ FIELD_NAMES = (
 
 def _normalise_text(value: str) -> str:
     return " ".join(value.replace("\u2019", "'").split()).strip().lower()
+
+
+_BOX_EPS = 1e-9
+_ADDEND_FIELDS = frozenset(
+    {"processing_fee", "processing_fee_gst", "bundled_insurance", "stamp_duty", "other_charges"}
+)
+
+
+def _page_count_of(spans: tuple[TextSpan, ...]) -> int | None:
+    """Known document length from local extraction, or None when unknown."""
+    pages = [span.page for span in spans if span.page and span.page >= 1]
+    return max(pages) if pages else None
+
+
+def _valid_page(page: int | None, page_count: int | None) -> tuple[int | None, int]:
+    """Clamp a model/client page number against known metadata.
+
+    Returns (page_or_None, dropped_count). Page numbers below 1 are already
+    rejected by the schema; only the upper bound is checked here.
+    """
+    if page is None:
+        return None, 0
+    if page_count is not None and page > page_count:
+        return None, 1
+    return page, 0
+
+
+def _valid_normalized_box(
+    box: GeminiBoxOutput | None, page: int | None, page_count: int | None
+) -> tuple[BoundingBox | None, int, int, int | None]:
+    """Validate a model-supplied 0-1 image box.
+
+    Returns (box_or_None, boxes_dropped, pages_dropped, valid_page_or_None).
+    Invalid geometry is dropped and must never produce a trusted highlight.
+    """
+    page, pages_dropped = _valid_page(page, page_count)
+    if box is None:
+        return None, 0, pages_dropped, page
+    try:
+        x, y, width, height = (float(box.x), float(box.y), float(box.width), float(box.height))
+    except (TypeError, ValueError):
+        return None, 1, pages_dropped, page
+    if (
+        not all(math.isfinite(v) for v in (x, y, width, height))
+        or width <= 0
+        or height <= 0
+        or x < 0
+        or y < 0
+        or x + width > 1.0 + _BOX_EPS
+        or y + height > 1.0 + _BOX_EPS
+    ):
+        return None, 1, pages_dropped, page
+    return (
+        BoundingBox(page=page or 1, x=x, y=y, width=width, height=height, space="normalized"),
+        0,
+        pages_dropped,
+        page,
+    )
+
+
+def _derived_components_support(value: int | float, components: list[DerivedComponent]) -> bool:
+    """A derived total is supported when its evidence reconstructs it.
+
+    Either the fee addends sum to the value, or a principal/net-disbursement
+    pair explains it as principal minus net. Anything else is unsupported.
+    """
+    target = float(value)
+    addends = [c for c in components if c.field in _ADDEND_FIELDS and c.value is not None]
+    if addends and abs(sum(float(c.value) for c in addends) - target) < 0.011:  # type: ignore[arg-type]
+        return True
+    by_field = {c.field: c for c in components if c.value is not None}
+    principal = by_field.get("principal")
+    net = by_field.get("net_disbursement")
+    if principal is not None and net is not None:
+        try:
+            if abs(float(principal.value) - float(net.value) - target) < 0.011:  # type: ignore[arg-type]
+                return True
+        except (TypeError, ValueError):
+            return False
+    return False
+
+
+def _value_supported(value: int | float | None, source: FieldSource | None) -> bool:
+    """A shown value is supported by a verbatim quote or by derived evidence."""
+    if value is None:
+        return True
+    if source is None:
+        return False
+    if source.derivation == "derived":
+        return bool(source.derived_from) and _derived_components_support(value, source.derived_from)
+    return _grounded_in_quote(value, source.quote)
 
 
 def find_ocr_box(spans: list[OcrSpan], quote: str) -> BoundingBox | None:
@@ -74,12 +170,21 @@ def find_ocr_box(spans: list[OcrSpan], quote: str) -> BoundingBox | None:
             break
     if not matched:
         return None
+    x = min(span.x for span in matched)
+    y = min(span.y for span in matched)
+    width = max(span.x + span.width for span in matched) - x
+    height = max(span.y + span.height for span in matched) - y
+    if not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0 and width > 0 and height > 0
+            and x + width <= 1.0 + _BOX_EPS and y + height <= 1.0 + _BOX_EPS):
+        # Client OCR boxes are schema-bounded, but a union outside the image
+        # frame must never become a highlight.
+        return None
     return BoundingBox(
         page=1,
-        x=min(span.x for span in matched),
-        y=min(span.y for span in matched),
-        width=max(span.x + span.width for span in matched) - min(span.x for span in matched),
-        height=max(span.y + span.height for span in matched) - min(span.y for span in matched),
+        x=x,
+        y=y,
+        width=width,
+        height=height,
         space="normalized",
     )
 
@@ -112,6 +217,7 @@ def _attach_ocr_boxes(
 class AuditOutcome:
     response: AuditResponse
     failure_reason: str | None
+    telemetry: PipelineTelemetry | None = None
 
 
 def _line_for(pattern: re.Pattern[str], text: str) -> str | None:
@@ -176,9 +282,16 @@ def _labelled_value(
     return None, None
 
 
-def _source(quote: str | None, page: int | None, spans: tuple[TextSpan, ...], source_type: str) -> FieldSource:
+def _source(
+    quote: str | None,
+    page: int | None,
+    spans: tuple[TextSpan, ...],
+    source_type: str,
+    page_count: int | None = None,
+) -> FieldSource:
     from app.services.ingestion import find_quote_source
 
+    page, _ = _valid_page(page, page_count)
     if quote and spans:
         located = find_quote_source(spans, quote)
         if located.box is not None:
@@ -191,6 +304,81 @@ def _source(quote: str | None, page: int | None, spans: tuple[TextSpan, ...], so
     )
 
 
+def _deduction_components(
+    processing: int | float | None,
+    processing_quote: str | None,
+    insurance: int | float | None,
+    insurance_quote: str | None,
+    stamp: int | float | None,
+    stamp_quote: str | None,
+    other: int | float | None,
+    other_quote: str | None,
+) -> tuple[list[DerivedComponent], int | float]:
+    """Fee evidence plus their GST-inclusive sum. Zero rows are evidence too."""
+    from app.services.loan_math import gst_for
+
+    components: list[DerivedComponent] = []
+    if processing is not None:
+        components.append(DerivedComponent(field="processing_fee", value=processing, quote=processing_quote))
+        gst = gst_for(int(processing))
+        if gst:
+            components.append(DerivedComponent(field="processing_fee_gst", value=gst, quote=None))
+    if insurance is not None:
+        components.append(DerivedComponent(field="bundled_insurance", value=insurance, quote=insurance_quote))
+    if stamp is not None:
+        components.append(DerivedComponent(field="stamp_duty", value=stamp, quote=stamp_quote))
+    if other is not None:
+        components.append(DerivedComponent(field="other_charges", value=other, quote=other_quote))
+    total = sum(float(c.value) for c in components if c.value is not None)
+    return components, total
+
+
+def _deductions_source(
+    value: int | float | None,
+    text: str,
+    components: list[DerivedComponent],
+    spans: tuple[TextSpan, ...],
+    source_type: str,
+    page_count: int | None = None,
+) -> FieldSource:
+    """Attribute a deductions total honestly: a matching total line is quoted
+    verbatim; otherwise the total is labelled derived with its fee evidence.
+    A calculated figure is never attributed to a single misleading fee quote.
+    """
+    if value is None:
+        return _source(None, None, spans, source_type, page_count)
+    for line in text.splitlines():
+        if re.search(r"deduction|fees and charges", line, re.IGNORECASE) and _grounded_in_quote(value, line):
+            stripped = line.strip()
+            if spans:
+                from app.services.ingestion import find_quote_source
+
+                located = find_quote_source(spans, stripped)
+                if located.box is not None:
+                    return located
+            return FieldSource(
+                source_type=source_type,  # type: ignore[arg-type]
+                quote=stripped,
+                coordinate_reliable=False,
+            )
+    if components and _derived_components_support(value, components):
+        return FieldSource(
+            source_type=source_type,  # type: ignore[arg-type]
+            quote=None,
+            page=None,
+            box=None,
+            coordinate_reliable=False,
+            derivation="derived",
+            derived_from=components,
+        )
+    first_quote = next((c.quote for c in components if c.quote), None)
+    return FieldSource(
+        source_type=source_type,  # type: ignore[arg-type]
+        quote=first_quote,
+        coordinate_reliable=False,
+    )
+
+
 def _field(
     value: int | float | None,
     quote: str | None,
@@ -198,13 +386,14 @@ def _field(
     spans: tuple[TextSpan, ...],
     source_type: str,
     confidence: str = "verify",
+    page_count: int | None = None,
 ) -> ExtractedFieldSchema:
     if value is None:
         confidence = "verify"
     return ExtractedFieldSchema(
         value=value,
         confidence=confidence,  # type: ignore[arg-type]
-        source=_source(quote, page, spans, source_type),
+        source=_source(quote, page, spans, source_type, page_count),
     )
 
 
@@ -225,27 +414,33 @@ def _deterministic_fields(
     other_quote, other = _labelled_value(text, r"(?:other charges|other fees)")
     rate_quote, advertised = _labelled_value(text, r"(?:rate of interest|interest rate)", PERCENT)
 
-    from app.services.loan_math import gst_for
+    page_count = _page_count_of(spans)
 
     deductions = None
-    deductions_quote = processing_quote or insurance_quote
+    deduction_components: list[DerivedComponent] = []
     if any(value is not None for value in (processing, insurance, stamp, other)):
-        deductions = (processing or 0) + gst_for(int(processing or 0)) + (insurance or 0) + (stamp or 0) + (other or 0)
-        for line in text.splitlines():
-            if re.search(r"deduction|fees and charges", line, re.IGNORECASE) and _grounded_in_quote(deductions, line):
-                deductions_quote = line.strip()
-                break
+        deduction_components, fee_total = _deduction_components(
+            processing, processing_quote, insurance, insurance_quote,
+            stamp, stamp_quote, other, other_quote,
+        )
+        deductions = fee_total
 
     return ExtractedFieldsBundle(
-        principal=_field(principal, principal_quote, None, spans, source_type, high),
-        emi=_field(emi, emi_quote, None, spans, source_type, high),
-        tenure=_field(tenure, tenure_quote, None, spans, source_type, high),
-        deductions=_field(deductions, deductions_quote, None, spans, source_type, high),
-        processing_fee=_field(processing, processing_quote, None, spans, source_type, high),
-        bundled_insurance=_field(insurance, insurance_quote, None, spans, source_type, high),
-        stamp_duty=_field(stamp, stamp_quote, None, spans, source_type, high),
-        other_charges=_field(other, other_quote, None, spans, source_type, high),
-        advertised_rate=_field(advertised, rate_quote, None, spans, source_type),
+        principal=_field(principal, principal_quote, None, spans, source_type, high, page_count),
+        emi=_field(emi, emi_quote, None, spans, source_type, high, page_count),
+        tenure=_field(tenure, tenure_quote, None, spans, source_type, high, page_count),
+        deductions=ExtractedFieldSchema(
+            value=deductions,
+            confidence="verify" if deductions is None else high,  # type: ignore[arg-type]
+            source=_deductions_source(
+                deductions, text, deduction_components, spans, source_type, page_count
+            ),
+        ),
+        processing_fee=_field(processing, processing_quote, None, spans, source_type, high, page_count),
+        bundled_insurance=_field(insurance, insurance_quote, None, spans, source_type, high, page_count),
+        stamp_duty=_field(stamp, stamp_quote, None, spans, source_type, high, page_count),
+        other_charges=_field(other, other_quote, None, spans, source_type, high, page_count),
+        advertised_rate=_field(advertised, rate_quote, None, spans, source_type, page_count=page_count),
     )
 
 
@@ -268,36 +463,67 @@ def _merge_gemini_fields(
     ai: GeminiAuditOutput | None,
     spans: tuple[TextSpan, ...],
     source_type: str,
-) -> ExtractedFieldsBundle:
+    page_count: int | None = None,
+) -> tuple[ExtractedFieldsBundle, list[str], int]:
+    """Merge one AI response over deterministic fields.
+
+    Returns (bundle, rejected_unsupported_values, invalid_pages_dropped).
+    A missing or ungrounded AI figure is never shown as confidently
+    extracted; a locally supported figure may stand in, but still needs a
+    tap before it is treated as confirmed. Derivation evidence survives the
+    stand-in path instead of being flattened to a bare value.
+    """
     if ai is None:
-        return base
+        return base, [], 0
+    if page_count is None:
+        page_count = _page_count_of(spans)
     updates: dict[str, ExtractedFieldSchema] = {}
+    rejected: list[str] = []
+    pages_dropped = 0
     for name, output in ai.fields.items():
         quote = output.quote
         confidence = output.confidence
+        valid_page, dropped = _valid_page(output.page, page_count)
+        pages_dropped += dropped
         if source_type == "digital_pdf_text" and spans and not quote:
             confidence = "verify"  # no source quote → cannot be high confidence
         if output.value is None or not _grounded_in_quote(output.value, quote):
+            if output.value is not None:
+                # A proposed-but-ungrounded figure is dropped and counted; a
+                # plain missing value is tracked as missing, not rejected.
+                rejected.append(name)
             # A missing or ungrounded figure is never shown as confidently
-            # extracted. A locally labelled figure may stand in, but still
+            # extracted. A locally supported figure may stand in, but still
             # needs a tap before it is treated as confirmed.
             local = getattr(base, name, None)
-            if local is not None and local.value is not None and _grounded_in_quote(
-                local.value, local.source.quote if local.source else None
+            local_source = local.source if local is not None else None
+            if (
+                local is not None
+                and local.value is not None
+                and _value_supported(local.value, local_source)
             ):
-                updates[name] = _field(
-                    local.value, local.source.quote, output.page, spans, source_type, "verify"
+                updates[name] = local.model_copy(
+                    update={
+                        "confidence": "verify",
+                        "source": (
+                            local_source.model_copy(update={"page": valid_page})
+                            if local_source is not None
+                            else _source(None, valid_page, spans, source_type, page_count)
+                        ),
+                    }
                 )
             else:
-                updates[name] = _field(None, quote, output.page, spans, source_type, "verify")
+                updates[name] = _field(None, quote, valid_page, spans, source_type, "verify", page_count)
             continue
-        updates[name] = _field(output.value, quote, output.page, spans, source_type, confidence)
-    return base.model_copy(update=updates)
+        updates[name] = _field(output.value, quote, valid_page, spans, source_type, confidence, page_count)
+    return base.model_copy(update=updates), rejected, pages_dropped
 
 
 def _reconcile_deductions(
     fields: ExtractedFieldsBundle,
     text: str,
+    spans: tuple[TextSpan, ...] = (),
+    source_type: str = "pasted_text",
 ) -> ExtractedFieldsBundle:
     """Reconcile deductions against disclosed fee line items and net disbursement.
 
@@ -306,40 +532,80 @@ def _reconcile_deductions(
     disclosed, principal minus net disbursement. A contradictory figure is never
     marked confident: it is replaced with the reconciled total and flagged for
     user confirmation so the math can never be built on a mismatched figure.
+    The source is rebuilt at the same time: a matching total line is quoted
+    verbatim, otherwise the total is labelled derived with its fee evidence —
+    a stale quote from a contradicted figure is never kept.
     """
-    from app.services.loan_math import gst_for
-
+    page_count = _page_count_of(spans)
     proc = fields.processing_fee.value
     if proc is None:
         return fields  # cannot build the disclosed-fee total
-    expected_from_fees = (
-        (proc or 0)
-        + gst_for(int(proc or 0))
-        + (fields.bundled_insurance.value or 0)
-        + (fields.stamp_duty.value or 0)
-        + (fields.other_charges.value or 0)
+    fee_components, expected_from_fees = _deduction_components(
+        proc,
+        fields.processing_fee.source.quote if fields.processing_fee.source else None,
+        fields.bundled_insurance.value,
+        fields.bundled_insurance.source.quote if fields.bundled_insurance.source else None,
+        fields.stamp_duty.value,
+        fields.stamp_duty.source.quote if fields.stamp_duty.source else None,
+        fields.other_charges.value,
+        fields.other_charges.source.quote if fields.other_charges.source else None,
     )
 
     expected_from_net = None
+    net_components: list[DerivedComponent] = []
     principal = fields.principal.value
     if principal is not None:
-        _, net_disb = _labelled_value(text, r"net disburs(?:ed|al|ment)")
+        net_quote, net_disb = _labelled_value(text, r"net disburs(?:ed|al|ment)")
         if net_disb is not None:
             expected_from_net = principal - net_disb
+            net_components = [
+                DerivedComponent(
+                    field="principal",
+                    value=principal,
+                    quote=fields.principal.source.quote if fields.principal.source else None,
+                ),
+                DerivedComponent(field="net_disbursement", value=net_disb, quote=net_quote),
+            ]
 
     candidates = [c for c in (expected_from_fees, expected_from_net) if c is not None]
     if not candidates:
         return fields  # nothing authoritative to reconcile against
 
     current = fields.deductions.value
+    current_source = fields.deductions.source
     if current is not None and any(abs(current - c) < 0.011 for c in candidates):
-        return fields  # consistent with disclosed fees or net disbursement
+        # Consistent value, but the inherited source may still misattribute it
+        # (e.g. a contradicted AI quote kept by the merge). Rebuild honestly.
+        if _value_supported(current, current_source):
+            return fields  # consistent with disclosed fees or net disbursement
+        if abs(current - expected_from_fees) < 0.011:
+            evidence: list[DerivedComponent] = fee_components
+        else:
+            evidence = net_components
+        return fields.model_copy(
+            update={
+                "deductions": fields.deductions.model_copy(
+                    update={
+                        "confidence": "verify",
+                        "source": _deductions_source(
+                            current, text, evidence, spans, source_type, page_count
+                        ),
+                    }
+                )
+            }
+        )
 
     # Contradictory or missing: use the disclosed-fee total and require confirmation.
     return fields.model_copy(
         update={
             "deductions": fields.deductions.model_copy(
-                update={"value": expected_from_fees, "confidence": "verify"}
+                update={
+                    "value": expected_from_fees,
+                    "confidence": "verify",
+                    "source": _deductions_source(
+                        expected_from_fees, text, fee_components, spans, source_type, page_count
+                    ),
+                }
             )
         }
     )
@@ -358,27 +624,41 @@ def _semantic_flags(
     ai: GeminiAuditOutput | None,
     spans: tuple[TextSpan, ...],
     source_type: str,
-) -> list[SemanticFlagSchema]:
+    page_count: int | None = None,
+) -> tuple[list[SemanticFlagSchema], int, int]:
+    """Build semantic flags. Returns (flags, invalid_boxes_dropped, invalid_pages_dropped).
+
+    A model-supplied box that fails geometry validation is dropped and never
+    becomes a highlight; only coordinates matched to local text stay reliable.
+    """
     if ai is None:
-        return []
+        return [], 0, 0
+    if page_count is None:
+        page_count = _page_count_of(spans)
     flags: list[SemanticFlagSchema] = []
+    boxes_dropped = 0
+    pages_dropped = 0
     for index, item in enumerate(ai.flags):
         impact, impact_label = _validated_impact(item.rupee_impact, item.clause_quote)
         box: BoundingBox | None = None
         from_spans = False
-        located = _source(item.clause_quote, item.page, spans, source_type)
+        located = _source(item.clause_quote, item.page, spans, source_type, page_count)
         if located.box is not None:
             box = located.box
             from_spans = True
         elif item.box is not None:
-            box = BoundingBox(
-                page=item.page or 1,
-                x=item.box.x,
-                y=item.box.y,
-                width=item.box.width,
-                height=item.box.height,
-                space="normalized",
+            validated, box_dropped, page_dropped, valid_page = _valid_normalized_box(
+                item.box, item.page, page_count
             )
+            boxes_dropped += box_dropped
+            pages_dropped += page_dropped
+            if validated is not None:
+                box = validated
+        else:
+            # No span match and no model box: _source already clamped the page
+            # silently, so count the drop here from the visible difference.
+            if item.page is not None and located.page is None:
+                pages_dropped += 1
         flags.append(
             SemanticFlagSchema(
                 id=f"semantic-{item.family}-{index + 1}",
@@ -395,7 +675,7 @@ def _semantic_flags(
                 source=FieldSource(
                     source_type=source_type,
                     quote=item.clause_quote,
-                    page=item.page,
+                    page=located.page,
                     box=box,
                     # Only PDF text coordinates are reliable; image boxes are approximate.
                     coordinate_reliable=from_spans,
@@ -403,7 +683,7 @@ def _semantic_flags(
                 detection="gemini_semantic",
             )
         )
-    return flags
+    return flags, boxes_dropped, pages_dropped
 
 
 def finance_from_fields(
@@ -454,7 +734,9 @@ def run_audit(
     scheme: SchemeInput | None = None,
 ) -> AuditOutcome:
     """Build the merged audit response. Caller supplies the Gemini client."""
+    t_overall = time.perf_counter()
     scrubbing = scrub_pii(request.text)
+    t_scrub = time.perf_counter()
     spans: tuple[TextSpan, ...] = ()
     extraction: DocumentExtraction | None = None
     source_type = request.source_type
@@ -466,6 +748,7 @@ def run_audit(
             source_type = "digital_pdf_text"
         except Exception:  # noqa: BLE001 - keep the sanitized text path usable
             extraction = None
+    t_extract = time.perf_counter()
 
     image_bytes: bytes | None = None
     if request.redacted_image_base64:
@@ -474,6 +757,8 @@ def run_audit(
         except ValueError:
             image_bytes = None
             source_type = "pasted_text"
+
+    page_count = _page_count_of(spans) or (1 if source_type == "redacted_image" else None)
 
     fields = _deterministic_fields(scrubbing.text, spans, source_type)
     checks: list[RuleCheckSchema] = deterministic_checks(scrubbing.text)
@@ -485,10 +770,12 @@ def run_audit(
         emi=int(fields.emi.value or 0),
         source_type=source_type,
     )
+    t_deterministic = time.perf_counter()
 
     ai: GeminiAuditOutput | None = None
     ai_status = "semantic_unavailable"
     notes: list[str] = []
+    t_ai = t_deterministic
     if client.configured():
         try:
             ai = client.generate_audit(
@@ -504,14 +791,30 @@ def run_audit(
             else:
                 ai_status = "semantic_failed"
                 notes.append(f"Semantic audit unavailable: {failure.reason}. Deterministic checks still ran.")
+        t_ai = time.perf_counter()
     else:
         notes.append("GEMINI_API_KEY is not configured; no semantic result was generated or simulated.")
 
-    fields = _merge_gemini_fields(fields, ai, spans, source_type)
-    fields = _reconcile_deductions(fields, scrubbing.text)
-    semantic = _semantic_flags(ai, spans, source_type)
+    pre_merge_deductions = fields.deductions.value
+    fields, merge_rejected, merge_pages_dropped = _merge_gemini_fields(
+        fields, ai, spans, source_type, page_count
+    )
+    fields = _reconcile_deductions(fields, scrubbing.text, spans, source_type)
+    rejected = list(merge_rejected)
+    if (
+        ai is not None
+        and pre_merge_deductions is not None
+        and fields.deductions.value is not None
+        and abs(float(pre_merge_deductions) - float(fields.deductions.value)) >= 0.011
+    ):
+        # A contradicted merged total was replaced by the reconciled total.
+        rejected.append("deductions")
+    semantic, semantic_boxes_dropped, semantic_pages_dropped = _semantic_flags(
+        ai, spans, source_type, page_count
+    )
     flags = merge_flags(deterministic, semantic)
     _attach_ocr_boxes(fields, flags, request.ocr_spans)
+    t_merge = time.perf_counter()
 
     finance = finance_from_fields(fields, survival, scheme) if fields.math_ready else None
     categories = list(dict.fromkeys([*scrubbing.categories, *request.client_scrub_categories]))
@@ -547,4 +850,27 @@ def run_audit(
         ai_status=ai_status,  # type: ignore[arg-type]
         notes=notes,
     )
-    return AuditOutcome(response, None if ai_status == "semantic_complete" else ai_status)
+    inference = getattr(client, "last_telemetry", None)
+    if ai is not None and inference is not None:
+        # Missing means absent or explicitly null — either way the pipeline
+        # ran without an AI figure for that field.
+        inference.missing_ai_fields = [
+            name
+            for name in FIELD_NAMES
+            if name not in ai.fields or ai.fields[name].value is None
+        ]
+    telemetry = PipelineTelemetry(
+        scrub_ms=(t_scrub - t_overall) * 1000,
+        extract_ms=(t_extract - t_scrub) * 1000,
+        deterministic_ms=(t_deterministic - t_extract) * 1000,
+        ai_ms=(t_ai - t_deterministic) * 1000,
+        merge_ms=(t_merge - t_ai) * 1000,
+        ai_status=ai_status,
+        page_count=page_count,
+        missing_ai_fields=list(inference.missing_ai_fields) if inference is not None else [],
+        rejected_unsupported_values=rejected,
+        invalid_pages_dropped=merge_pages_dropped + semantic_pages_dropped,
+        invalid_boxes_dropped=semantic_boxes_dropped,
+        inference=inference,
+    )
+    return AuditOutcome(response, None if ai_status == "semantic_complete" else ai_status, telemetry)

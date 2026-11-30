@@ -60,12 +60,37 @@ class BoundingBox(StrictModel):
     space: Literal["pdf_points", "normalized"]
 
 
+class DerivedComponent(StrictModel):
+    """One supporting component of a derived (calculated, not quoted) value.
+
+    Component quotes are verbatim document text, exactly like FieldSource.quote.
+    """
+
+    field: StrictStr
+    value: StrictInt | StrictFloat | None = None
+    quote: StrictStr | None = None
+
+
 class FieldSource(StrictModel):
     source_type: SourceType
     quote: StrictStr | None = None
     page: Annotated[StrictInt, Field(ge=1)] | None = None
     box: BoundingBox | None = None
     coordinate_reliable: StrictBool = False
+    # A calculated total (currently only deductions) is never attributed to a
+    # misleading verbatim quote: it is labelled derived and lists the fee
+    # components it was summed from. Defaults keep every existing payload valid.
+    derivation: Literal["verbatim", "derived"] = "verbatim"
+    derived_from: list[DerivedComponent] | None = None
+
+    @model_validator(mode="after")
+    def derivation_is_consistent(self) -> "FieldSource":
+        if self.derivation == "derived":
+            if not self.derived_from:
+                raise ValueError("A derived source must list its supporting components")
+        elif self.derived_from is not None:
+            raise ValueError("Only a derived source may list components")
+        return self
 
 
 class ExtractedFieldSchema(StrictModel):

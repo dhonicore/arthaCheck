@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import logging
 from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -18,6 +19,8 @@ from app.services import data_store
 from app.services.data_store import DataStoreUnavailable
 from app.services.finance_service import compute_finance
 from app.services.gemini import GeminiClient, UsageLimitedGeminiClient
+
+logger = logging.getLogger(__name__)
 
 
 def create_app() -> FastAPI:
@@ -73,13 +76,20 @@ def create_app() -> FastAPI:
         response.headers.setdefault("X-Frame-Options", "DENY")
         return response
 
-    gemini = GeminiClient(
-        api_key=settings.gemini_api_key,
-        model=settings.gemini_model,
-        timeout=settings.gemini_timeout_seconds,
-        max_attempts=settings.gemini_max_attempts,
-        total_timeout=settings.gemini_total_timeout_seconds,
-    )
+    # NOTE: the Gemini client is deliberately constructed per request. It holds
+    # only configuration (key reference, model, timeouts); every HTTP attempt
+    # uses a fresh connection. A shared client would also share last_telemetry
+    # and used_model across concurrent requests and mix their measurements.
+    # The AiBudgetLimiter above stays shared: concurrency and quota budgets
+    # must be global to be meaningful.
+    def _gemini_client() -> GeminiClient:
+        return GeminiClient(
+            api_key=settings.gemini_api_key,
+            model=settings.gemini_model,
+            timeout=settings.gemini_timeout_seconds,
+            max_attempts=settings.gemini_max_attempts,
+            total_timeout=settings.gemini_total_timeout_seconds,
+        )
 
     @app.get("/health", response_model=HealthResponse, tags=["system"])
     @app.get(f"{settings.api_prefix}/health", response_model=HealthResponse, tags=["system"])
@@ -137,13 +147,18 @@ def create_app() -> FastAPI:
             settings.trusted_proxy_cidrs,
         )
         budgeted_client = UsageLimitedGeminiClient(
-            gemini,
+            _gemini_client(),
             ai_limiter,
             identity,
             settings.gemini_ai_limit_per_ip_per_minute,
             settings.gemini_ai_limit_global_per_minute,
         )
-        return run_audit(payload, client=budgeted_client, pdf_bytes=pdf_bytes).response
+        outcome = run_audit(payload, client=budgeted_client, pdf_bytes=pdf_bytes)
+        if outcome.telemetry is not None:
+            # Privacy-safe by construction: counts, timings and model names
+            # only — never document text, quotes, PII or credentials.
+            logger.info("audit_telemetry %s", outcome.telemetry.model_dump_json())
+        return outcome.response
 
     @app.get(f"{settings.api_prefix}/data/status", tags=["data"])
     def data_status() -> dict:
