@@ -117,18 +117,34 @@ npm ci
 npx next typegen   # generate route types first on a clean checkout
 npm run typecheck   # tsc --noEmit, clean
 npm run lint        # eslint, clean
-npm test            # 122 tests across 25 files, passing
+npm test            # 141 tests across 28 files, passing
 npm run build       # production build, clean
 
 cd ../backend
-.venv/bin/python -m pytest -q          # 90 tests, passing
+.venv/bin/python -m pytest -q          # 109 tests, passing
 .venv/bin/pip install pip-audit && .venv/bin/pip-audit -r requirements.txt --desc  # no known vulnerabilities
 ```
 
 Representative flows (sample offer → receipt → budget deep-link) are verified
 against the production build with Playwright; `web/scripts/verify-*.mjs`
 harnesses cover KFS Diff headers, privacy labelling, finance consistency,
-motion and trust passes.
+motion, trust passes, lender questions and the downloadable audit summary.
+`web/scripts/bench-*.mjs` and `backend/scripts/bench_pipeline.py` record
+repeatable local latency before/after numbers.
+
+### Measured engineering improvements (synthetic, not live-model accuracy)
+
+The extraction harness (`backend/scripts/eval_extraction.py`, 18 synthetic
+KFS fixtures) scores the deterministic pipeline at 162/162 fields and 10/10
+flags, with every shown value either quoted verbatim or backed by listed
+fee evidence — **these are synthetic-fixture scores, not live-model
+accuracy**, which is intentionally not measured here (the live check is a
+connectivity smoke test only). Browser-measured scan latency on the same
+fixtures: warmed image scans p50 ~810ms vs ~1310ms cold (~38% faster from
+Tesseract worker reuse); PDF scans ~330ms; the audit API itself answers in
+~1ms. Per-audit telemetry (stages, attempts, token use when reported,
+missing and rejected fields) is logged with counts and model names only —
+never document text, quotes, identifiers or keys.
 
 ## Privacy & security
 

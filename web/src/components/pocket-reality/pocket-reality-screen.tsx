@@ -14,6 +14,7 @@ import { toSurvivalResult } from "@/lib/m8-adapters";
 import { financeRequestKey, selectCurrentValue, type KeyedValue } from "@/lib/finance-freshness";
 import type { AuditResponse, BackendLoanResult } from "@/lib/m8-types";
 import { editLoanHref, type AuditFinding } from "@/lib/routes";
+import type { LenderQuestionFinding } from "@/lib/negotiation";
 import {
   calculateSurvival,
   DEFAULT_SURVIVAL_INPUTS,
@@ -224,6 +225,21 @@ export function PocketRealityScreen({
     : selectCurrentValue(localResult, remoteSurvival, financeKey);
   const currentRemoteLoan =
     remoteLoan && remoteLoan.key === financeKey ? remoteLoan.value : null;
+
+  // Rich lender-question evidence comes from the session audit when the user
+  // arrived via Screen 1; the URL-param findings keep direct visits working.
+  const richFindings = React.useMemo<LenderQuestionFinding[]>(
+    () =>
+      sessionAudit
+        ? sessionAudit.flags.map((flag) => ({
+            family: flag.family,
+            status: flag.status,
+            rupeeImpact: flag.rupee_impact ?? null,
+            clauseQuote: flag.clause_quote ?? null,
+          }))
+        : (initialContext.findings ?? []),
+    [sessionAudit, initialContext.findings],
+  );
 
   const previousSurplusRef = React.useRef({
     plannedSurplus: result.plannedSurplus,
@@ -450,10 +466,13 @@ export function PocketRealityScreen({
               deductions: initialContext.deductions,
               apr: initialContext.apr,
               insurancePremium: initialContext.insurancePremium ?? null,
-              findings: initialContext.findings ?? [],
+              findings: richFindings,
             }}
             result={result}
             loanResult={currentRemoteLoan}
+            auditFields={sessionAudit?.fields ?? null}
+            auditFlags={sessionAudit?.flags ?? []}
+            sourceLabel={sessionAudit?.source_label ?? "Loan offer"}
           />
         </motion.div>
       </motion.main>

@@ -21,51 +21,123 @@ interface OcrWord {
   bbox: { x0: number; y0: number; x1: number; y1: number };
 }
 
+/**
+ * One shared Tesseract worker per page session. Worker creation parses the
+ * WASM engine and the language data (~3 MB gzipped); recreating it per scan
+ * puts that cost on the critical path of every scan. The worker is created
+ * lazily, shared across scans and terminated only when the page goes away.
+ * Jobs are serialised: overlapping scans wait their turn instead of racing
+ * inside the single-threaded engine.
+ */
+type OcrWorker = Awaited<ReturnType<typeof createWorker>>;
+
+let sharedWorkerPromise: Promise<OcrWorker> | null = null;
+let jobQueue: Promise<void> = Promise.resolve();
+
+function terminateSharedWorker(): void {
+  const pending = sharedWorkerPromise;
+  sharedWorkerPromise = null;
+  jobQueue = Promise.resolve();
+  if (pending) {
+    void pending.then((worker) => worker.terminate()).catch(() => {
+      // Termination is best-effort cleanup; nothing depends on it.
+    });
+  }
+}
+
+function getSharedWorker(): Promise<OcrWorker> {
+  if (!sharedWorkerPromise) {
+    sharedWorkerPromise = createWorker("eng", 1, {
+      langPath: "/tesseract",
+      gzip: true,
+      cacheMethod: "none",
+      workerPath: "/tesseract/worker.min.js",
+      corePath: "/tesseract-core",
+    }).catch((cause) => {
+      // A failed creation must not poison later scans.
+      if (sharedWorkerPromise) sharedWorkerPromise = null;
+      throw cause;
+    });
+    if (typeof window !== "undefined") {
+      window.addEventListener("pagehide", terminateSharedWorker, { once: true });
+    }
+  }
+  return sharedWorkerPromise;
+}
+
+/**
+ * Intent-based warmup: call on dropzone hover/focus so the first scan reuses
+ * a ready worker instead of paying creation cost mid-scan. Silent by design —
+ * redaction still creates the worker on demand if warmup never ran or failed.
+ */
+export function warmOcrEngine(): void {
+  void getSharedWorker().catch(() => {
+    // Warmup is opportunistic; the scan path reports real failures itself.
+  });
+}
+
+async function runExclusive<T>(job: () => Promise<T>): Promise<T> {
+  const previous = jobQueue;
+  let release: (() => void) | undefined;
+  jobQueue = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await previous;
+  try {
+    return await job();
+  } finally {
+    release?.();
+  }
+}
+
 const PII_WORD =
   /(?:\b[A-Z]{5}[0-9]{4}[A-Z]\b|\b\d{4}[-\s]?\d{4}[-\s]?\d{4}\b|(?:\+91[-\s]?)?(?:\b0)?\b[6-9]\d{4}[-\s]?\d{5}\b|\b\d{9,18}\b)/;
 
 export async function redactImagePii(source: File): Promise<RedactedImage> {
-  const worker = await createWorker("eng", 1, {
-    langPath: "/tesseract",
-    gzip: true,
-    cacheMethod: "none",
-    workerPath: "/tesseract/worker.min.js",
-    corePath: "/tesseract-core",
-  });
+  // Serialised on the shared worker: a second scan waits instead of racing
+  // the engine, and a crashed worker is dropped so the next scan rebuilds it.
+  return runExclusive(async () => {
+    const worker = await getSharedWorker();
 
-  let ocrText = "";
-  let words: OcrWord[] = [];
-  try {
-    const result = await worker.recognize(source, {}, { text: true, blocks: true });
-    const data = result.data as unknown as {
-      text?: string;
-      words?: OcrWord[];
-      blocks?: Array<{
-        paragraphs?: Array<{ lines?: Array<{ words?: OcrWord[] }> }>;
-        lines?: Array<{ words?: OcrWord[] }>;
-      }>;
-    };
-    ocrText = data.text ?? "";
-    const nestedWords = (data.blocks ?? []).flatMap((block) =>
-      [
-        ...(block.paragraphs ?? []).flatMap((paragraph) => paragraph.lines ?? []),
-        ...(block.lines ?? []),
-      ].flatMap((line) => line.words ?? []),
-    );
-    words = (data.words?.length ? data.words : nestedWords)
-      .map((word: OcrWord) => ({
-        text: String(word.text ?? "").trim(),
-        bbox: {
-          x0: Number(word.bbox?.x0 ?? 0),
-          y0: Number(word.bbox?.y0 ?? 0),
-          x1: Number(word.bbox?.x1 ?? 0),
-          y1: Number(word.bbox?.y1 ?? 0),
-        },
-      }))
-      .filter((word) => word.text.length > 0);
-  } finally {
-    await worker.terminate();
-  }
+    let ocrText = "";
+    let words: OcrWord[] = [];
+    try {
+      const result = await worker.recognize(source, {}, { text: true, blocks: true });
+      const data = result.data as unknown as {
+        text?: string;
+        words?: OcrWord[];
+        blocks?: Array<{
+          paragraphs?: Array<{ lines?: Array<{ words?: OcrWord[] }> }>;
+          lines?: Array<{ words?: OcrWord[] }>;
+        }>;
+      };
+      ocrText = data.text ?? "";
+      const nestedWords = (data.blocks ?? []).flatMap((block) =>
+        [
+          ...(block.paragraphs ?? []).flatMap((paragraph) => paragraph.lines ?? []),
+          ...(block.lines ?? []),
+        ].flatMap((line) => line.words ?? []),
+      );
+      words = (data.words?.length ? data.words : nestedWords)
+        .map((word: OcrWord) => ({
+          text: String(word.text ?? "").trim(),
+          bbox: {
+            x0: Number(word.bbox?.x0 ?? 0),
+            y0: Number(word.bbox?.y0 ?? 0),
+            x1: Number(word.bbox?.x1 ?? 0),
+            y1: Number(word.bbox?.y1 ?? 0),
+          },
+        }))
+        .filter((word) => word.text.length > 0);
+    } catch (cause) {
+      // Engine failure (not empty content): drop the worker so the next scan
+      // starts clean instead of reusing a broken engine.
+      if (sharedWorkerPromise) {
+        sharedWorkerPromise = null;
+        void worker.terminate().catch(() => {});
+      }
+      throw cause;
+    }
 
   if (!ocrText.trim()) {
     throw new Error("No text could be read from this image. Try a clearer screenshot or paste the offer text.");
@@ -144,6 +216,7 @@ export async function redactImagePii(source: File): Promise<RedactedImage> {
   } finally {
     URL.revokeObjectURL(imageUrl);
   }
+  });
 }
 
 /** Chunked binary conversion: the naive per-byte concat is ~10x slower

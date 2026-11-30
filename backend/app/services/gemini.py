@@ -22,6 +22,7 @@ from pydantic import ValidationError
 from app.core.rate_limit import AiBudgetLimiter
 from app.schemas.ingestion import GeminiAuditOutput
 from app.services.rbi_citations import RBI_CITATIONS
+from app.services.telemetry import AttemptTelemetry, InferenceTelemetry
 
 FailureReason = Literal[
     "missing_credentials",
@@ -149,6 +150,15 @@ def _gemini_schema(schema: dict) -> dict:
     return schema
 
 
+def _token_count(value: object) -> int | None:
+    """Read an optional usageMetadata counter; anything else stays unknown."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int) and value >= 0:
+        return value
+    return None
+
+
 class GeminiUnavailable(Exception):
     def __init__(self, reason: FailureReason, detail: str = "", status_code: int | None = None) -> None:
         super().__init__(detail or reason)
@@ -176,6 +186,7 @@ class GeminiClient:
         self.max_attempts = max(1, min(4, max_attempts))
         self.total_timeout = max(0.1, total_timeout)
         self.used_model: str | None = None
+        self.last_telemetry: InferenceTelemetry | None = None
 
     def configured(self) -> bool:
         return bool(self.api_key and self.api_key.strip())
@@ -226,24 +237,74 @@ class GeminiClient:
         candidates = list(dict.fromkeys([self.model, *FALLBACK_MODELS]))[: self.max_attempts]
         last_failure: GeminiUnavailable | None = None
         self.used_model: str | None = None
+        self.last_telemetry = None
+        call_started = time.monotonic()
+        attempts: list[AttemptTelemetry] = []
+        usage: dict = {}
+
+        def _telemetry(reason: str | None = None) -> InferenceTelemetry:
+            received = (
+                last_validated_fields
+                if last_validated_fields is not None
+                else ([k for k in last_parsed_fields] if last_parsed_fields is not None else [])
+            )
+            expected = list(RESPONSE_SCHEMA["properties"]["fields"]["properties"])
+            return InferenceTelemetry(
+                attempts=list(attempts),
+                model_used=self.used_model,
+                elapsed_ms=(time.monotonic() - call_started) * 1000,
+                prompt_tokens=_token_count(usage.get("promptTokenCount")),
+                completion_tokens=_token_count(usage.get("candidatesTokenCount")),
+                total_tokens=_token_count(usage.get("totalTokenCount")),
+                ai_fields_expected=len(expected),
+                ai_fields_received=len(received),
+                missing_ai_fields=[name for name in expected if name not in received],
+                fallback_reason=reason,
+            )
+
+        last_validated_fields: list[str] | None = None
+        last_parsed_fields: list[str] | None = None
 
         for model in candidates:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 last_failure = GeminiUnavailable("timeout", "AI request deadline exceeded")
+                attempts.append(
+                    AttemptTelemetry(
+                        model=model,
+                        outcome="deadline_exceeded",
+                        elapsed_ms=(time.monotonic() - call_started) * 1000,
+                    )
+                )
                 break
             request_timeout = min(self.timeout, max(0.001, remaining))
             if on_attempt is not None and not on_attempt():
+                self.last_telemetry = _telemetry("usage_limited")
                 raise GeminiUnavailable("usage_limited", "AI usage limit reached")
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            attempt_started = time.monotonic()
             try:
                 with httpx.Client(timeout=request_timeout, transport=self.transport) as client:
                     response = client.post(url, params={"key": self.api_key}, json=payload)
             except httpx.TimeoutException as cause:
                 last_failure = GeminiUnavailable("timeout", f"Model {model} timed out")
+                attempts.append(
+                    AttemptTelemetry(
+                        model=model,
+                        outcome="timeout",
+                        elapsed_ms=(time.monotonic() - attempt_started) * 1000,
+                    )
+                )
                 continue
             except httpx.RequestError as cause:
                 last_failure = GeminiUnavailable("api_failure", f"Model {model} could not be reached")
+                attempts.append(
+                    AttemptTelemetry(
+                        model=model,
+                        outcome="transport_error",
+                        elapsed_ms=(time.monotonic() - attempt_started) * 1000,
+                    )
+                )
                 continue
 
             if response.status_code != 200:
@@ -259,16 +320,28 @@ class GeminiClient:
                     f"Model {model}: HTTP {response.status_code}: {str(message)[:400]}",
                     response.status_code,
                 )
+                attempts.append(
+                    AttemptTelemetry(
+                        model=model,
+                        outcome="http_error",
+                        status_code=response.status_code,
+                        elapsed_ms=(time.monotonic() - attempt_started) * 1000,
+                    )
+                )
                 # Retry only for availability problems, never for bad credentials
                 # or malformed output.
                 if response.status_code not in (404, 503):
+                    self.last_telemetry = _telemetry(last_failure.reason)
                     raise last_failure
                 continue
 
             try:
                 body = response.json()
                 raw = body["candidates"][0]["content"]["parts"][0]["text"]
+                if isinstance(body, dict) and isinstance(body.get("usageMetadata"), dict):
+                    usage = body["usageMetadata"]
             except (KeyError, IndexError, TypeError, ValueError) as cause:
+                self.last_telemetry = _telemetry("empty_response")
                 raise GeminiUnavailable("empty_response", "The AI service returned no structured text") from cause
 
             raw = raw.strip()
@@ -278,12 +351,29 @@ class GeminiClient:
                     raw = raw[4:]
             try:
                 parsed = json.loads(raw)
+                last_parsed_fields = list(parsed.get("fields", {})) if isinstance(parsed, dict) else []
                 validated = GeminiAuditOutput.model_validate(parsed)
+                last_validated_fields = list(validated.fields)
             except (json.JSONDecodeError, ValidationError) as cause:
+                attempts.append(
+                    AttemptTelemetry(
+                        model=model,
+                        outcome="invalid_output",
+                        elapsed_ms=(time.monotonic() - attempt_started) * 1000,
+                    )
+                )
+                self.last_telemetry = _telemetry("invalid_output")
                 raise GeminiUnavailable("invalid_output", "The AI output failed strict schema validation") from cause
+            attempts.append(
+                AttemptTelemetry(
+                    model=model, outcome="ok", elapsed_ms=(time.monotonic() - attempt_started) * 1000
+                )
+            )
             self.used_model = model
+            self.last_telemetry = _telemetry()
             return validated
 
+        self.last_telemetry = _telemetry(last_failure.reason if last_failure else "api_failure")
         raise last_failure or GeminiUnavailable("api_failure", "No available Gemini model")
 
 
@@ -304,6 +394,7 @@ class UsageLimitedGeminiClient:
         self._global_limit = global_limit
         self._window_seconds = window_seconds
         self.used_model: str | None = None
+        self.last_telemetry: InferenceTelemetry | None = None
         self._first_attempt = True
 
     def configured(self) -> bool:
@@ -341,6 +432,10 @@ class UsageLimitedGeminiClient:
                 on_attempt=self._attempt_allowed,
             )
             self.used_model = self._client.used_model
+            self.last_telemetry = self._client.last_telemetry
             return output
+        except GeminiUnavailable:
+            self.last_telemetry = self._client.last_telemetry
+            raise
         finally:
             self._limiter.release()
