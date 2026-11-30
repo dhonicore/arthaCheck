@@ -4,12 +4,13 @@ import * as React from "react";
 import { buildShareData } from "@/lib/actions";
 import { calculateLoan } from "@/lib/math";
 import { toLoanResult } from "@/lib/m8-adapters";
-import type { BackendLoanResult } from "@/lib/m8-types";
-import type { AuditFinding } from "@/lib/routes";
+import { buildLenderQuestions, type LenderQuestionFinding, type NegotiationInput } from "@/lib/negotiation";
+import type { BackendLoanResult, ExtractedFields, SemanticFlag } from "@/lib/m8-types";
 import type { SurvivalResult } from "@/lib/survival";
 import { FamilyVerdictCard } from "./family-verdict-card";
 import { GovernmentCreditCard } from "./government-credit-card";
 import { NegotiationCard } from "./negotiation-card";
+import { ReportCard } from "./report-card";
 import { SaveInsteadCard } from "./save-instead-card";
 
 export interface ActionLoanContext {
@@ -19,17 +20,23 @@ export interface ActionLoanContext {
   deductions: number | null;
   apr: number | null;
   insurancePremium: number | null;
-  findings: AuditFinding[];
+  findings: LenderQuestionFinding[];
 }
 
 export function ContextualActions({
   context,
   result,
   loanResult,
+  auditFields,
+  auditFlags,
+  sourceLabel,
 }: {
   context: ActionLoanContext;
   result: SurvivalResult;
   loanResult: BackendLoanResult | null;
+  auditFields: ExtractedFields | null;
+  auditFlags: SemanticFlag[];
+  sourceLabel: string;
 }) {
   const loan = React.useMemo(() => {
     if (loanResult) return toLoanResult(loanResult);
@@ -63,7 +70,7 @@ export function ContextualActions({
     [loan?.netCash, loan?.totalInterestAndFees, result.foirZone, result.shockBounceRisk, result.incomeMissing],
   );
 
-  const negotiationInput = React.useMemo(
+  const negotiationInput = React.useMemo<NegotiationInput>(
     () => ({
       findings: context.findings,
       principal: context.principal,
@@ -80,6 +87,28 @@ export function ContextualActions({
       context.deductions,
       context.insurancePremium,
     ],
+  );
+
+  const questions = React.useMemo(() => buildLenderQuestions(negotiationInput), [negotiationInput]);
+
+  const reportInput = React.useMemo(
+    () => ({
+      sourceLabel,
+      generatedAt: new Date().toISOString(),
+      fields: auditFields,
+      fallbackFigures: {
+        principal: context.principal,
+        emi: context.emi,
+        tenure: context.tenure,
+        deductions: context.deductions,
+      },
+      apr: loanResult?.true_apr ?? loan?.trueApr ?? context.apr,
+      netCash: loanResult?.net_cash ?? loan?.netCash ?? null,
+      totalInterestAndFees: loanResult?.total_interest_and_fees ?? loan?.totalInterestAndFees ?? null,
+      flags: auditFlags,
+      questions,
+    }),
+    [sourceLabel, auditFields, auditFlags, questions, context, loanResult, loan],
   );
 
   return (
@@ -99,6 +128,7 @@ export function ContextualActions({
       </header>
 
       <NegotiationCard input={negotiationInput} />
+      <ReportCard input={reportInput} />
       <SaveInsteadCard principal={context.principal} emi={context.emi} />
       <GovernmentCreditCard
         apr={context.apr}
