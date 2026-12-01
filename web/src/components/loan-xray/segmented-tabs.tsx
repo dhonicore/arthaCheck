@@ -29,7 +29,7 @@ export function SegmentedTabs({ value, onChange, children }: SegmentedTabsProps)
     <div className="w-full">
       <div
         role="tablist"
-        aria-label="Loan entry method"
+        aria-label="How you want to start"
         className="mb-5 inline-flex w-auto gap-[2px] rounded-[12px] bg-tab-track p-1"
       >
         <TabButton
@@ -38,7 +38,7 @@ export function SegmentedTabs({ value, onChange, children }: SegmentedTabsProps)
           onClick={() => onChange("scan")}
           ariaControls="panel-scan"
         >
-          Scan offer
+          Upload offer
         </TabButton>
         <TabButton
           id="tab-manual"
@@ -46,7 +46,7 @@ export function SegmentedTabs({ value, onChange, children }: SegmentedTabsProps)
           onClick={() => onChange("manual")}
           ariaControls="panel-manual"
         >
-          Rough numbers
+          Type numbers
         </TabButton>
       </div>
       <AnimatePresence mode="popLayout" initial={false}>

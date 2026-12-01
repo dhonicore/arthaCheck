@@ -44,15 +44,15 @@ export function StressSandbox({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="eyebrow">Live Stress Sandbox</p>
+          <p className="eyebrow">What if something unexpected happens?</p>
           <h2
             id="stress-sandbox-heading"
             className="mt-1 font-serif text-[26px] leading-[1.1] text-ink sm:text-[30px]"
           >
-            What-if stress sliders
+            Try a tougher month
           </h2>
           <p className="mt-1 text-[13px] text-muted-ink">
-            Drag to simulate an income dip or unexpected monthly bill at 60fps.
+            Move a slider to see if the EMI still fits.
           </p>
           {/* Mobile proximity readout: while dragging, results update here so the
               thumb and its outcome stay on one screen. Static text (no tween) for
@@ -105,7 +105,7 @@ export function StressSandbox({
         <div className="rounded-[16px] border border-hairline bg-surface p-4 sm:p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <label htmlFor="slider-income-change" className="text-[13px] font-medium text-label">
-              Income Change
+              Pay change
             </label>
             <span
               data-testid="income-change-readout"
@@ -149,7 +149,7 @@ export function StressSandbox({
               htmlFor="slider-unexpected-expense"
               className="text-[13px] font-medium text-label"
             >
-              Unexpected Monthly Expense
+              Extra expense this month
             </label>
             <span
               data-testid="unexpected-expense-readout"

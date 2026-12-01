@@ -49,7 +49,7 @@ describe("finance engine note hydration parity", () => {
   it("loan-xray SSR first render shows the pending note, not a claimed source", () => {
     const html = renderToString(React.createElement(LoanXRayScreen));
     expect(html).toContain("data-testid=\"finance-engine-note\"");
-    expect(html).toContain("Preparing calculation");
+    expect(html).toContain("Add 3 numbers to see your cost");
     expect(html).not.toContain("Figures calculated by the Python engine");
   });
 

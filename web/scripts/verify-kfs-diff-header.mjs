@@ -61,11 +61,11 @@ for (const viewport of VIEWPORTS) {
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
 
   await record(page, viewport, "01-initial-load");
-  await page.getByRole("tab", { name: "Rough Numbers" }).click();
+  await page.getByRole("tab", { name: /Rough Numbers|Type numbers/ }).click();
   await record(page, viewport, "02-tab-rough-numbers");
-  await page.getByRole("tab", { name: "Scan Loan Offer" }).click();
+  await page.getByRole("tab", { name: /Scan Loan Offer|Upload offer/ }).click();
   await record(page, viewport, "03-tab-scan");
-  await page.getByRole("button", { name: /Compare 2 offers side-by-side/i }).click();
+  await page.getByRole("button", { name: /Compare (2 offers side-by-side|two loans)/i }).click();
   await record(page, viewport, "04-diff-open");
   await page.getByRole("button", { name: "Offer A" }).click();
   await record(page, viewport, "05-offer-a-expanded");

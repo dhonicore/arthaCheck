@@ -40,13 +40,13 @@ export function FoirMeterCard({ result, instant = false }: FoirMeterCardProps) {
         <div>
           <p id="foir-meter-heading" className="eyebrow">
             <JargonTooltip
-              term="FOIR"
-              explanation={`Your ${formatINR(result.existingEmis)} existing EMI plus ${formatINR(result.newEmi)} new EMI is ${result.incomeMissing ? "undefined" : `${result.foir.toFixed(1)}%`} of your ${result.incomeMissing ? "—" : formatINR(result.effectiveSalary)} take-home pay.`}
+              term="Share of pay for loans"
+              explanation={`Your ${formatINR(result.existingEmis)} existing EMI plus ${formatINR(result.newEmi)} new EMI is ${result.incomeMissing ? "unknown" : `${result.foir.toFixed(1)}%`} of your ${result.incomeMissing ? "—" : formatINR(result.effectiveSalary)} take-home pay. Technical name: FOIR.`}
             />{" "}
-            Debt-Load Meter
+            Debt load
           </p>
           <p className="mt-1 text-[13px] text-muted-ink">
-            Fixed Obligation to Income Ratio — total EMIs as a share of net monthly salary.
+            Total EMIs as a share of take-home pay.
           </p>
         </div>
 

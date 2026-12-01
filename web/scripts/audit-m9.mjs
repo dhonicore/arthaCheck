@@ -104,7 +104,7 @@ for (const pass of passes) {
       await page.goto(`${base}/?edit=1&emi=5000&principal=100000&tenure=24&deductions=5200`, { waitUntil: "networkidle" });
       await page.waitForTimeout(700);
       await record(pass, viewport, "02-manual-filled", page, bodies);
-      const receipt = page.getByRole("button", { name: "See full receipt" });
+      const receipt = page.getByRole("button", { name: /See (full receipt|what you pay)/ });
       if (await receipt.count()) {
         await receipt.first().click();
         await page.waitForTimeout(400);
@@ -118,7 +118,7 @@ for (const pass of passes) {
       const bodies = [];
       const { context, page } = await fresh(viewport, bodies);
       await page.goto(base, { waitUntil: "networkidle" });
-      await page.getByRole("button", { name: "Compare two offers side-by-side (KFS Diff)" }).click();
+      await page.getByRole("button", { name: /Compare two (offers side-by-side \(KFS Diff\)|loans)/ }).click();
       await page.waitForTimeout(700);
       await record(pass, viewport, "03-kfs-diff", page, bodies);
       await context.close();

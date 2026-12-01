@@ -99,7 +99,7 @@ for (const viewport of VIEWPORTS) {
 
   await page.getByTestId("verification-card").waitFor({ timeout: 30_000 });
   await page.getByTestId("toggle-findings").click();
-  await page.getByText("RBI Red-Flag Audit").waitFor({ timeout: 30_000 });
+  await page.getByText(/RBI Red-Flag Audit|Loan conditions to check/).waitFor({ timeout: 30_000 });
   await page.unroute("**/api/backend/audit");
 
   const pasted = await diagnose(page);
@@ -158,7 +158,7 @@ for (const viewport of VIEWPORTS) {
   });
   await page.getByTestId("verification-card").waitFor({ timeout: 30_000 });
   await page.getByTestId("toggle-findings").click();
-  await page.getByText("RBI Red-Flag Audit").waitFor({ timeout: 30_000 });
+  await page.getByText(/RBI Red-Flag Audit|Loan conditions to check/).waitFor({ timeout: 30_000 });
   page.off("request", countRequest);
   await check(
     `double click submits one audit (${viewport.name})`,

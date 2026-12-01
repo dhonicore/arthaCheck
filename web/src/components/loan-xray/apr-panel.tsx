@@ -100,9 +100,10 @@ export function AprPanel({
               className="text-[12px] font-medium leading-4 uppercase tracking-[0.12em] text-apr-muted"
             >
               <JargonTooltip
-                term="True APR"
-                explanation={`On ${fieldsReady ? formatINR(inputs.principal) : "—"} sanctioned, ${fieldsReady && result ? formatINR(result.netCash) : "—"} reaches your bank. ${fieldsReady ? formatINR(inputs.emi) : "—"} a month for ${fieldsReady ? inputs.tenure : "—"} months makes the annual cost ${aprKnown ? `${result?.trueApr?.toFixed(1)}%` : "—"} on that cash.`}
+                term="Actual yearly cost (APR)"
+                explanation={`On ${fieldsReady ? formatINR(inputs.principal) : "—"} sanctioned, ${fieldsReady && result ? formatINR(result.netCash) : "—"} reaches your bank. ${fieldsReady ? formatINR(inputs.emi) : "—"} a month for ${fieldsReady ? inputs.tenure : "—"} months makes the annual cost ${aprKnown ? `${result?.trueApr?.toFixed(1)}%` : "—"} on that cash. Technical name: True APR.`}
               />
+              <span className="sr-only">Technical name: True APR</span>
             </p>
 
             <div className="mt-2.5 mb-3.5 flex items-baseline gap-1.5 sm:mt-3.5 sm:mb-[18px]">
@@ -142,8 +143,8 @@ export function AprPanel({
                 role="img"
                 aria-label={
                   barVisible
-                    ? `Cash credited ${barRatios.creditedPercent} percent, upfront deductions ${barRatios.deductionsPercent} percent`
-                    : "Haircut bar unavailable until valid loan figures are entered"
+                    ? `Money received ${barRatios.creditedPercent} percent, taken upfront ${barRatios.deductionsPercent} percent`
+                    : "Cost breakdown appears once valid loan figures are entered"
                 }
                 className="flex h-2 w-full gap-[3px] overflow-hidden rounded-full bg-light/[0.08]"
               >
@@ -165,8 +166,8 @@ export function AprPanel({
                 )}
               </div>
               <div className="mt-2.5 flex items-center justify-between text-[13px] text-apr-muted sm:mt-3">
-                <span>Reaches your bank</span>
-                <span>Deducted</span>
+                <span>Stays with you</span>
+                <span>Taken upfront</span>
               </div>
             </div>
 
@@ -180,7 +181,7 @@ export function AprPanel({
                   >
                     <dl className="mt-7 grid grid-cols-2 gap-4 border-t border-white/10 pt-6">
                       <div className="min-w-0">
-                        <dt className="text-[12px] text-apr-muted">Cash in hand</dt>
+                        <dt className="text-[12px] text-apr-muted">Money you actually receive</dt>
                         <dd className="mt-1.5 truncate text-[20px] font-medium text-light">
                           {fieldsReady && result ? (
                             <AnimatedFigure value={result.netCash} formatter={formatINR} />
@@ -190,7 +191,7 @@ export function AprPanel({
                         </dd>
                       </div>
                       <div className="min-w-0">
-                        <dt className="text-[12px] text-apr-muted">You pay back</dt>
+                        <dt className="text-[12px] text-apr-muted">Total you pay back</dt>
                         <dd className="mt-1.5 truncate text-[20px] font-medium text-light">
                           {fieldsReady && result ? (
                             <AnimatedFigure value={result.totalPayback} formatter={formatINR} />
@@ -209,7 +210,7 @@ export function AprPanel({
                       {...pressMotion(reduceMotion)}
                       className="mt-7 flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-light text-[15px] font-medium text-light-ink transition-colors hover:bg-light-hover focus-visible:border-light focus-visible:ring-2 focus-visible:ring-light/30 disabled:cursor-not-allowed disabled:opacity-45"
                     >
-                      See full receipt
+                      See what you pay
                       <ArrowRight className="size-4" aria-hidden="true" />
                     </motion.button>
                   </motion.div>

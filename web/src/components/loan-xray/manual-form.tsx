@@ -88,10 +88,10 @@ export function ManualForm({ values, onChange, onClearSample, sampleLoaded }: Ma
         </div>
         <RateInput
           id="manual-advertised-rate"
-          label="Advertised rate"
+          label="Rate you were told"
           value={values.advertisedRate}
           onChange={(value) => onChange("advertisedRate", value)}
-          helper="Optional"
+          helper="From the offer, if shown"
         />
       </div>
 

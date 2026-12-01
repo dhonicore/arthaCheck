@@ -27,10 +27,10 @@ describe("kfs diff summary", () => {
   // HTML; CSS shows exactly one per viewport. Assert one per variant, each
   // placed on the cheaper offer's side.
   function badgePlacements(html: string): { header: string | null; row: string | null } {
-    const header = html.slice(html.indexOf("sm:grid"), html.indexOf("True APR"));
+    const header = html.slice(html.indexOf("sm:grid"), html.indexOf("Actual yearly cost"));
     const headBadgeAfterA = header.indexOf("Lower APR") > header.indexOf("Offer A");
     const headBadgeAfterB = header.indexOf("Lower APR") > header.indexOf("Offer B");
-    const rowSection = html.slice(html.indexOf("True APR"));
+    const rowSection = html.slice(html.indexOf("Actual yearly cost"));
     return {
       header: !header.includes("Lower APR") ? null : headBadgeAfterB ? "right" : headBadgeAfterA ? "left" : null,
       row: rowSection.includes("Lower APR") ? "present" : null,

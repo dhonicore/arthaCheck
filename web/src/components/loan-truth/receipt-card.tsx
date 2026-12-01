@@ -58,14 +58,16 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
 
       <div className="surface-card divide-y divide-divider px-5 py-1.5 sm:px-7">
         <motion.div layout={!reduceMotion} className="flex items-baseline justify-between gap-4 py-4">
-          <p className="text-[14px] text-muted-ink">Sanctioned</p>
+          <p className="text-[14px] text-muted-ink">
+            Loan amount <span className="text-[12px] text-muted-ink">(sanctioned)</span>
+          </p>
           <p className="tabular-figures text-[16px] font-medium text-ink sm:text-[17px]">
             {value(inputs.principal)}
           </p>
         </motion.div>
 
         <motion.div layout={!reduceMotion} className="flex items-baseline justify-between gap-4 py-4">
-          <p className="text-[14px] text-muted-ink">Cash in hand</p>
+          <p className="text-[14px] text-muted-ink">Money you actually receive</p>
           <p
             className={`tabular-figures text-[16px] font-medium sm:text-[17px] ${
               fieldsReady && result && result.netCash > 0 ? "text-mint-ink" : "text-muted-ink"
@@ -80,7 +82,7 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
         </motion.div>
 
         <motion.div layout={!reduceMotion} className="flex items-baseline justify-between gap-4 py-4">
-          <p className="text-[14px] text-muted-ink">Deducted upfront</p>
+          <p className="text-[14px] text-muted-ink">Taken upfront</p>
           <p
             className={`tabular-figures text-[16px] font-medium sm:text-[17px] ${
               fieldsReady && inputs.deductions > 0 ? "text-amber-ink" : "text-ink"
@@ -95,7 +97,7 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
         </motion.div>
 
         <motion.div layout={!reduceMotion} className="flex items-baseline justify-between gap-4 py-4">
-          <p className="text-[14px] text-muted-ink">You pay back</p>
+          <p className="text-[14px] text-muted-ink">Total you pay back</p>
           <p className="tabular-figures text-[16px] font-medium text-ink sm:text-[17px]">
             {result ? (
               <AnimatedFigure value={result.totalPayback} formatter={formatINR} />
@@ -148,7 +150,7 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
                 animate="animate"
               >
                 <motion.p variants={riseChild(reduceMotion)} className="text-[12px] leading-relaxed text-muted-ink">
-                  Optional detail. The total above uses the upfront deductions you entered.
+                  Optional detail. The total above stays the same.
                 </motion.p>
 
                 <motion.div variants={riseChild(reduceMotion)} className="grid gap-4 sm:grid-cols-2">

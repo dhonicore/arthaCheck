@@ -11,6 +11,7 @@ import { formatINR } from "@/lib/math";
 import { computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
 import { loadAuditSession } from "@/lib/audit-session";
 import { toSurvivalResult } from "@/lib/m8-adapters";
+import { JourneyNav } from "@/components/journey/journey-nav";
 import { financeRequestKey, selectCurrentValue, type KeyedValue } from "@/lib/finance-freshness";
 import type { AuditResponse, BackendLoanResult } from "@/lib/m8-types";
 import { editLoanHref, type AuditFinding } from "@/lib/routes";
@@ -364,6 +365,7 @@ export function PocketRealityScreen({
         initial="initial"
         animate="animate"
       >
+        <JourneyNav current={3} hasLoan={Number.isFinite(newEmi) && newEmi > 0} hrefForStep={(step) => step === 3 ? null : step < 3 ? editHref : null} />
         {/* Pinned Context Header Pill */}
         <motion.div
           data-testid="context-header-pill"
@@ -373,16 +375,16 @@ export function PocketRealityScreen({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="size-2 shrink-0 rounded-full bg-mint" aria-hidden="true" />
             <p className="tabular-figures text-[13px] font-medium text-ink sm:text-[14px]">
-              Testing New Loan: {formatINR(newEmi)} / mo EMI
+              Testing {formatINR(newEmi)} / mo
             </p>
             {initialContext.principal !== null && initialContext.principal > 0 && (
               <span className="tabular-figures text-[12px] text-muted-ink">
-                · Sanctioned {formatINR(initialContext.principal)}
+                · Loan {formatINR(initialContext.principal)}
               </span>
             )}
             {initialContext.apr !== null && Number.isFinite(initialContext.apr) && (
               <span className="tabular-figures text-[12px] text-amber-ink">
-                · True APR {initialContext.apr.toFixed(1)}%
+                · Yearly cost {initialContext.apr.toFixed(1)}% <span className="text-muted-ink">(APR)</span>
               </span>
             )}
           </div>
@@ -412,13 +414,12 @@ export function PocketRealityScreen({
 
         {/* Screen 2 Editorial Header */}
         <motion.header variants={riseChild(reduceMotion)} className="mt-6 max-w-[780px]">
-          <p className="eyebrow">Screen 2 · Pocket Reality &amp; Live Stress Sandbox</p>
+          <p className="eyebrow">Can you afford this loan?</p>
           <h1 className="display-heading mt-1 font-serif text-[40px] leading-[1.04] text-ink sm:text-[54px]">
-            Will your household survive a <em className="italic">bad month</em>?
+            Will a <em className="italic">bad month</em> still work?
           </h1>
           <p className="mt-2.5 max-w-[620px] text-[15px] leading-relaxed text-muted-ink sm:text-[16px]">
-            Paper budgets assume nothing goes wrong. Model your real-world UPI spend and an
-            emergency shock before committing to {formatINR(newEmi)}/mo.
+            Test this {formatINR(newEmi)}/mo EMI against real spending and a small emergency first.
           </p>
         </motion.header>
 

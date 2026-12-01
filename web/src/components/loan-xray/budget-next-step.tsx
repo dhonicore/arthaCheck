@@ -33,8 +33,8 @@ export function BudgetNextStep({
       : null;
   const label =
     emi !== null
-      ? `Check if my monthly budget can handle ${formatINR(emi)}/mo`
-      : "Check if my monthly budget can handle this EMI";
+      ? `Can my budget handle ${formatINR(emi)}/mo?`
+      : "Can my budget handle this EMI?";
 
   if (href) {
     return (

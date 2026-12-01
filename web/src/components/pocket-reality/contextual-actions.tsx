@@ -128,16 +128,15 @@ export function ContextualActions({
   return (
     <section aria-labelledby="contextual-actions-heading" className="mt-12 space-y-6">
       <header className="max-w-[760px]">
-        <p className="eyebrow">Contextual exit options</p>
+        <p className="eyebrow">What should you do next</p>
         <h2
           id="contextual-actions-heading"
           className="mt-1 font-serif text-[32px] leading-[1.06] text-ink sm:text-[40px]"
         >
-          What you can do <em className="italic">next</em>
+          Small steps <em className="italic">before you sign</em>
         </h2>
         <p className="mt-2 text-[14px] leading-relaxed text-muted-ink">
-          These modules appear only when your loan figures, audit findings or stress test actually
-          support them. Nothing here is an eligibility decision or an offer.
+          Only what fits your situation is shown. Nothing here promises approval or an offer.
         </p>
         <nav aria-label="Next steps" className="mt-4 flex flex-wrap gap-2">
           {jumpLinks.map((link) => (

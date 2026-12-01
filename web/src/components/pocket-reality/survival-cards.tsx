@@ -34,10 +34,10 @@ export function SurvivalCards({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p id="survival-cards-heading" className="eyebrow">
-            3-State Monthly Cashflow Survival
+            What is left each month
           </p>
           <p className="mt-1 text-[13px] text-muted-ink">
-            What actually remains at month-end across paper, real-world and emergency months.
+            Your plan, real life, and a tough month.
           </p>
         </div>
 
@@ -100,8 +100,8 @@ export function SurvivalCards({
           className="surface-card flex flex-col justify-between p-5"
         >
           <div>
-            <h3 className="text-[14px] font-semibold text-ink">Planned Month</h3>
-            <p className="mt-1 text-[12px] text-muted-ink">Your ideal paper budget</p>
+            <h3 className="text-[14px] font-semibold text-ink">Good month</h3>
+            <p className="mt-1 text-[12px] text-muted-ink">If spending goes as planned</p>
 
             <div className="mt-4 flex flex-wrap items-baseline gap-2">
               <AnimatedFigure
@@ -142,10 +142,10 @@ export function SurvivalCards({
         >
           <div>
             <h3 className="text-[14px] font-semibold text-ink">
-              Real-World Month (+15% UPI Spend)
+              Usual month
             </h3>
             <p className="mt-1 text-[12px] text-muted-ink">
-              Accounts for untracked daily micro-expenses
+              With everyday small spends included
             </p>
 
             <div className="mt-4 flex flex-wrap items-baseline gap-2">
@@ -184,13 +184,13 @@ export function SurvivalCards({
           <div>
             <h3 className="text-[14px] font-semibold text-ink">
               {result.shockMode === "pay_drop_10"
-                ? "Shock Month (10% Pay Drop)"
-                : "Shock Month (₹5,000 Emergency)"}
+                ? "Tough month (less pay)"
+                : "Tough month (emergency)"}
             </h3>
             <p className="mt-1 text-[12px] text-label">
               {result.shockMode === "pay_drop_10"
-                ? `Models a 10% pay drop (−${formatINR(result.shockBuffer)}/mo)`
-                : "Models a sudden ₹5,000 emergency"}
+                ? `With 10% less pay (−${formatINR(result.shockBuffer)}/mo)`
+                : "With a sudden ₹5,000 expense"}
             </p>
 
             <div className="mt-4 flex flex-wrap items-baseline gap-2">

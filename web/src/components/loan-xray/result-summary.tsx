@@ -59,20 +59,20 @@ export function KfsDiffSummary({
   const metrics: Metric[] = [
     {
       key: "apr",
-      label: "True APR",
+      label: "Actual yearly cost (APR)",
       left: displayPercent(left.trueApr),
       right: displayPercent(right.trueApr),
       lower: comparison.lowerApr,
     },
     {
       key: "cost",
-      label: "Interest + fees per ₹100",
+      label: "Extra cost per ₹100",
       left: formatCostPerHundred(comparison.left.costPerHundred),
       right: formatCostPerHundred(comparison.right.costPerHundred),
     },
     {
       key: "cash",
-      label: "Cash in hand",
+      label: "Money you actually receive",
       left: formatINR(left.netCash),
       right: formatINR(right.netCash),
     },
@@ -84,7 +84,7 @@ export function KfsDiffSummary({
     },
     {
       key: "foreclosure",
-      label: "Foreclosure penalty",
+      label: "Cost to close early",
       left: formatINR(left.foreclosurePenalty),
       right: formatINR(right.foreclosurePenalty),
     },
@@ -97,7 +97,7 @@ export function KfsDiffSummary({
       </p>
 
       <header className="max-w-[760px]">
-        <p className="eyebrow">KFS Diff</p>
+        <p className="eyebrow">Compare two loans <span className="normal-case tracking-normal">· KFS Diff</span></p>
         <h2
           id="comparison-heading"
           className="mt-0.5 font-serif text-[40px] leading-[1.05] tracking-[-0.02em] text-ink sm:text-[52px]"
@@ -216,8 +216,8 @@ export function KfsDiffSummary({
       </div>
 
       <p className="max-w-[680px] text-[12px] leading-[1.6] text-muted-ink">
-        APR is the annualised monthly rate on the cash you actually receive. Cash in hand and total
-        payback are shown for context, not ranked.
+        Yearly cost is counted on the money you actually receive. The other two rows are for context,
+        not ranking.
       </p>
     </section>
   );
