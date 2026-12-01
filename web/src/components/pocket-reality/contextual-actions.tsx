@@ -1,13 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { buildShareData } from "@/lib/actions";
+import { buildShareData, monthsToSaveForPurchase, shouldShowSaveInstead } from "@/lib/actions";
 import { calculateLoan } from "@/lib/math";
 import { toLoanResult } from "@/lib/m8-adapters";
 import { buildLenderQuestions, type LenderQuestionFinding, type NegotiationInput } from "@/lib/negotiation";
 import { shouldShowGovtMatcher } from "@/lib/schemes";
 import type { BackendLoanResult, ExtractedFields, SemanticFlag } from "@/lib/m8-types";
 import type { SurvivalResult } from "@/lib/survival";
+import { Disclosure } from "@/components/ui/disclosure";
 import { FamilyVerdictCard } from "./family-verdict-card";
 import { GovernmentCreditCard } from "./government-credit-card";
 import { NegotiationCard } from "./negotiation-card";
@@ -112,57 +113,81 @@ export function ContextualActions({
     [sourceLabel, auditFields, auditFlags, questions, context, loanResult, loan],
   );
 
-  // Slim jump index: one dominant message ("what next") with thumb-reachable
-  // anchors. Links render only for modules actually mounted below, so no
-  // dead anchors. Native anchor scroll; no JS animation to interrupt.
-  const jumpLinks = [
-    ...(questions.length > 0
-      ? [{ href: "#negotiation-heading", label: "Message the lender" }]
-      : []),
-    ...(shouldShowGovtMatcher({ apr: context.apr, foirZone: result.foirZone })
-      ? [{ href: "#govt-matcher-heading", label: "Compare schemes" }]
-      : []),
-    { href: "#family-verdict-heading", label: "Share the verdict" },
-  ];
+  const govtVisible = shouldShowGovtMatcher({ apr: context.apr, foirZone: result.foirZone });
+  const saveInsteadVisible =
+    context.principal !== null &&
+    shouldShowSaveInstead(context.principal) &&
+    monthsToSaveForPurchase(context.principal, context.emi) !== null;
+  const talkVisible = questions.length > 0;
+  const exploreVisible = govtVisible || saveInsteadVisible;
+
+  // Each intention reveals its content on demand; the first relevant group
+  // starts open so lender questions are never buried when they exist.
+  const defaultGroup = talkVisible ? "talk" : exploreVisible ? "explore" : "share";
 
   return (
-    <section aria-labelledby="contextual-actions-heading" className="mt-12 space-y-6">
-      <header className="max-w-[760px]">
-        <p className="eyebrow">Contextual exit options</p>
+    <section aria-labelledby="contextual-actions-heading" className="mt-8 space-y-4">
+      <header className="max-w-[640px]">
+        <p className="eyebrow">What should you do next</p>
         <h2
           id="contextual-actions-heading"
-          className="mt-1 font-serif text-[32px] leading-[1.06] text-ink sm:text-[40px]"
+          className="mt-1 font-serif text-[30px] leading-[1.08] text-ink sm:text-[36px]"
         >
-          What you can do <em className="italic">next</em>
+          Three ways <em className="italic">forward</em>
         </h2>
         <p className="mt-2 text-[14px] leading-relaxed text-muted-ink">
-          These modules appear only when your loan figures, audit findings or stress test actually
-          support them. Nothing here is an eligibility decision or an offer.
+          Each opens only what fits your situation. Nothing here promises approval or an offer.
         </p>
-        <nav aria-label="Next steps" className="mt-4 flex flex-wrap gap-2">
-          {jumpLinks.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="inline-flex min-h-12 items-center rounded-pill border border-hairline bg-surface px-4 text-[12px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
-            >
-              {link.label} ↓
-            </a>
-          ))}
-        </nav>
       </header>
 
-      <NegotiationCard input={negotiationInput} />
-      <ReportCard input={reportInput} />
-      <SaveInsteadCard principal={context.principal} emi={context.emi} />
-      <GovernmentCreditCard
-        apr={context.apr}
-        foirZone={result.foirZone}
-        principal={context.principal}
-        tenure={context.tenure}
-        totalInterestAndFees={loan?.totalInterestAndFees ?? null}
-      />
-      <FamilyVerdictCard data={shareData} />
+      {talkVisible && (
+        <Disclosure
+          id="next-talk"
+          title="Talk to your lender"
+          meta={`${questions.length} question${questions.length === 1 ? "" : "s"} to ask`}
+          defaultOpen={defaultGroup === "talk"}
+        >
+          <NegotiationCard input={negotiationInput} />
+        </Disclosure>
+      )}
+
+      {exploreVisible && (
+        <Disclosure
+          id="next-options"
+          title="Explore other options"
+          meta={
+            govtVisible && saveInsteadVisible
+              ? "Schemes and saving instead"
+              : govtVisible
+                ? "Government credit schemes"
+                : "Saving instead of borrowing"
+          }
+          defaultOpen={defaultGroup === "explore"}
+        >
+          <div className="space-y-4">
+            <GovernmentCreditCard
+              apr={context.apr}
+              foirZone={result.foirZone}
+              principal={context.principal}
+              tenure={context.tenure}
+              totalInterestAndFees={loan?.totalInterestAndFees ?? null}
+            />
+            <SaveInsteadCard principal={context.principal} emi={context.emi} />
+          </div>
+        </Disclosure>
+      )}
+
+      <Disclosure
+        id="next-share"
+        title="Save or share"
+        meta="Report, image and audio"
+        defaultOpen={defaultGroup === "share"}
+      >
+        <div className="space-y-4">
+          <ReportCard input={reportInput} />
+          <FamilyVerdictCard data={shareData} />
+        </div>
+      </Disclosure>
     </section>
   );
 }

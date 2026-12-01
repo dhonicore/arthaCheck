@@ -48,9 +48,12 @@ describe("finance engine note hydration parity", () => {
 
   it("loan-xray SSR first render shows the pending note, not a claimed source", () => {
     const html = renderToString(React.createElement(LoanXRayScreen));
-    expect(html).toContain("data-testid=\"finance-engine-note\"");
-    expect(html).toContain("Preparing calculation");
+    // The landing screen carries no engine-status line: the only honest
+    // pre-input state is the empty cost placeholder.
+    expect(html).not.toContain("data-testid=\"finance-engine-note\"");
+    expect(html).toContain("Know your loan.");
     expect(html).not.toContain("Figures calculated by the Python engine");
+    expect(html).not.toContain("Preparing calculation");
   });
 
   it("budget screen never reads session storage during render", () => {

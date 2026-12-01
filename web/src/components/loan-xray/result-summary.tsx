@@ -55,6 +55,17 @@ export function KfsDiffSummary({
     left: leftLabel,
     right: rightLabel,
   });
+  const lowerPay: "left" | "right" =
+    left.totalPayback <= right.totalPayback ? "left" : "right";
+  const lowerPayLabel = lowerPay === "left" ? leftLabel : rightLabel;
+  const lowerAprLabel =
+    comparison.lowerApr === null
+      ? null
+      : comparison.lowerApr === "left"
+        ? leftLabel
+        : rightLabel;
+  const splitVerdict =
+    comparison.lowerApr !== null && comparison.lowerApr !== lowerPay;
 
   const metrics: Metric[] = [
     {
@@ -163,7 +174,7 @@ export function KfsDiffSummary({
           return (
             <div
               key={metric.key}
-              className="grid gap-3 border-t border-divider px-5 py-5 sm:grid-cols-[1.6fr_1fr_1fr] sm:items-center sm:gap-0 sm:px-8 sm:py-[18px]"
+              className="grid gap-3 border-t border-divider px-5 py-4 sm:grid-cols-[1.6fr_1fr_1fr] sm:items-center sm:gap-0 sm:px-8 sm:py-4"
             >
               <p className="text-left text-[14px] font-normal text-label sm:text-[16px]">{metric.label}</p>
 
@@ -216,8 +227,18 @@ export function KfsDiffSummary({
       </div>
 
       <p className="max-w-[680px] text-[12px] leading-[1.6] text-muted-ink">
-        APR is the annualised monthly rate on the cash you actually receive. Cash in hand and total
-        payback are shown for context, not ranked.
+        {splitVerdict && lowerAprLabel ? (
+          <>
+            {lowerAprLabel} has the lower yearly rate, but {lowerPayLabel} asks for less overall —
+            a longer tenure can mean a smaller rate with a bigger total. Cash in hand and total
+            payback are shown for context, not ranked.
+          </>
+        ) : (
+          <>
+            APR is the annualised monthly rate on the cash you actually receive. Cash in hand and
+            total payback are shown for context, not ranked.
+          </>
+        )}
       </p>
     </section>
   );

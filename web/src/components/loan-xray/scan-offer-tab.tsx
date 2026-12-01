@@ -2,14 +2,13 @@
 
 import * as React from "react";
 import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from "motion/react";
-import { Upload, FileText, AlertCircle, Check, Columns2, ShieldCheck } from "lucide-react";
+import { Upload, FileText, AlertCircle, Check, Columns2, ShieldCheck, MessageCircle, Pencil } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { checkPopMotion, dropAnticipation, iconSwapMotion, pressMotion } from "@/lib/motion-presets";
 import { Textarea } from "@/components/ui/textarea";
 import { scrubPii } from "@/lib/pii-scrubber";
 import { extractPdfText, warmPdfEngine } from "@/lib/pdf-text";
 import { fileToBase64, redactImagePii, warmOcrEngine } from "@/lib/image-pii";
-import { SAMPLE_KFS_TEXT } from "@/lib/sample-kfs";
 import type { OcrSpan, SourceType } from "@/lib/m8-types";
 
 const CHECKLIST = [
@@ -24,9 +23,14 @@ const CHECKLIST = [
 // current genuine phase, derived from extraction + scrub + audit flags.
 
 type ProcessStageState = "done" | "active" | "pending";
+export type LandingAltPanel = "paste" | "manual" | null;
 
 interface ScanOfferTabProps {
   busy?: boolean;
+  altOpen: LandingAltPanel;
+  onAltOpenChange: (panel: LandingAltPanel) => void;
+  /** Manual entry form owned by the parent (values live outside this component). */
+  manualForm: React.ReactNode;
   onOpenDiff: () => void;
   onTrySample: () => void;
   onScrubStateChange?: (active: boolean) => void;
@@ -40,19 +44,42 @@ interface ScanOfferTabProps {
   ) => void;
 }
 
-async function loadSampleKfsFile(): Promise<File | null> {
-  try {
-    const response = await fetch("/sample-kfs.pdf");
-    if (!response.ok) return null;
-    const blob = await response.blob();
-    return new File([blob], "sample-kfs.pdf", { type: "application/pdf" });
-  } catch {
-    return null;
-  }
+/** Disclosure panel that stays mounted (preserving typed/pasted input) while
+ *  animating open and closed. `inert` keeps closed content out of keyboard
+ *  order; motion is instant under prefers-reduced-motion. */
+function AltPanel({
+  open,
+  id,
+  labelledBy,
+  children,
+}: {
+  open: boolean;
+  id: string;
+  labelledBy: string;
+  children: React.ReactNode;
+}) {
+  const reduceMotion = useReducedMotion();
+  return (
+    <motion.div
+      id={id}
+      role="region"
+      aria-labelledby={labelledBy}
+      initial={false}
+      animate={open ? { height: "auto", opacity: 1 } : { height: 0, opacity: 0 }}
+      transition={reduceMotion ? { duration: 0 } : { duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
+      style={{ overflow: "hidden" }}
+      inert={!open}
+    >
+      <div className="pt-3">{children}</div>
+    </motion.div>
+  );
 }
 
 export function ScanOfferTab({
   busy = false,
+  altOpen,
+  onAltOpenChange,
+  manualForm,
   onOpenDiff,
   onTrySample,
   onScrubStateChange,
@@ -241,21 +268,8 @@ export function ScanOfferTab({
     startScan(checked.text, "Pasted offer", null, "pasted_text");
   };
 
-  const handleAuditSample = async () => {
-    if (isBusy || submitLockRef.current) return;
-    submitLockRef.current = true;
-    setError(null);
-    const checked = scrubPii(SAMPLE_KFS_TEXT);
-    setScrubbed(checked);
-    setScrubSource("paste");
-    setFile(null);
-    setFileTextExtracted(false);
-    onScrubStateChange?.(true);
-    // The sample is an explicit demo document. Real pasted offers never fall
-    // back to it; they show quote-only evidence instead.
-    const sampleFile = await loadSampleKfsFile();
-    submitScan(checked.text, "Sample KFS (fictional)", sampleFile, "pasted_text");
-  };
+  const toggleAlt = (panel: Exclude<LandingAltPanel, null>) =>
+    onAltOpenChange(altOpen === panel ? null : panel);
 
   const renderScrubStatus = (result: ReturnType<typeof scrubPii>, source: "file" | "paste" | null) => {
     if (uploadStatus) return uploadStatus;
@@ -271,6 +285,15 @@ export function ScanOfferTab({
     return `Masked ${result.redactions.join(", ")} on this device — detected patterns redacted, not guaranteed anonymization. Only the sanitized copy is sent for audit; raw text stays here. This check cannot catch every personal detail.`;
   };
 
+  const statusText =
+    phase === "extracting"
+      ? "Reading your document on this device…"
+      : phase === "auditing"
+        ? "Checking the sanitized terms…"
+        : scrubbed
+          ? "Redacted on this device — only sanitized text was sent."
+          : null;
+
   return (
     <motion.div
       data-testid="scan-offer"
@@ -278,13 +301,13 @@ export function ScanOfferTab({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={quickTransition}
-      className="surface-card space-y-6 p-5 sm:p-8"
+      className="surface-card space-y-5 p-5 sm:p-7"
     >
       <LayoutGroup id="scan-surface-morph">
       <motion.div
         role="button"
         tabIndex={isBusy ? -1 : 0}
-        aria-label="Drop KFS PDF, WhatsApp screenshot, or paste loan SMS"
+        aria-label="Upload your loan offer: KFS PDF, screenshot or photo"
         aria-describedby="dropzone-formats"
         aria-disabled={isBusy || undefined}
         onPointerEnter={() => {
@@ -321,7 +344,7 @@ export function ScanOfferTab({
         {...dropAnticipation(reduceMotion, isDragging)}
         whileHover={reduceMotion ? undefined : { scale: 1.008 }}
         whileTap={reduceMotion ? undefined : { scale: 0.99 }}
-        className={`flex min-h-[188px] flex-col items-start gap-4 rounded-[16px] border border-dashed px-5 py-7 text-left outline-none focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 sm:flex-row sm:items-center sm:gap-5 sm:px-7 ${
+        className={`flex min-h-[188px] flex-col items-center gap-4 rounded-[16px] border border-dashed px-5 py-8 text-center outline-none focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 sm:gap-5 sm:px-7 ${
           isBusy
             ? "cursor-not-allowed border-border-strong bg-field opacity-60"
             : isDragging
@@ -332,7 +355,7 @@ export function ScanOfferTab({
         <motion.div
           animate={reduceMotion ? {} : { y: isDragging ? -2 : 0, scale: isDragging ? 1.08 : 1 }}
           transition={quickTransition}
-          className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-sandbox text-ink"
+          className="flex size-14 shrink-0 items-center justify-center rounded-[16px] bg-sandbox text-ink"
         >
           <AnimatePresence mode="wait" initial={false}>
             <motion.span
@@ -351,27 +374,30 @@ export function ScanOfferTab({
               className="flex items-center justify-center"
             >
               {phase === "extracting" ? (
-                <FileText className="size-5" aria-hidden="true" />
+                <FileText className="size-6" aria-hidden="true" />
               ) : phase === "auditing" ? (
-                <ShieldCheck className="size-5" aria-hidden="true" />
+                <ShieldCheck className="size-6" aria-hidden="true" />
               ) : scrubbed ? (
-                <Check className="size-5" aria-hidden="true" />
+                <Check className="size-6" aria-hidden="true" />
               ) : (
-                <Upload className="size-5" aria-hidden="true" />
+                <Upload className="size-6" aria-hidden="true" />
               )}
             </motion.span>
           </AnimatePresence>
         </motion.div>
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <p className="text-[18px] font-medium leading-snug text-ink sm:text-[20px]">
-            Drop KFS PDF, WhatsApp screenshot, or paste loan SMS.
+        <div className="min-w-0 max-w-[420px] space-y-1.5">
+          <p className="text-[20px] font-medium leading-snug text-ink sm:text-[22px]">
+            Upload your loan offer
           </p>
           <p id="dropzone-formats" className="text-[12px] leading-relaxed text-muted-ink">
-            PDF, PNG, JPG · up to 10 MB · Redacted on this device before audit
+            KFS PDF, screenshot or photo · up to 10 MB
           </p>
         </div>
-        <span aria-hidden="true" className="hidden shrink-0 text-[13px] font-medium text-ink sm:block">
-          {extracting ? "Reading document…" : busy ? "Analyzing…" : "Choose file →"}
+        <span
+          aria-hidden="true"
+          className="inline-flex h-[52px] shrink-0 items-center justify-center rounded-[14px] bg-ink px-7 text-[15px] font-medium text-on-ink"
+        >
+          {extracting ? "Reading document…" : busy ? "Analyzing…" : "Choose document"}
         </span>
         <Input
           id="offer-upload"
@@ -383,6 +409,8 @@ export function ScanOfferTab({
         />
       </motion.div>
 
+      {/* Single genuine processing indicator. Detail stays one disclosure
+          away; nothing is simulated and phases follow the real lifecycle. */}
       <AnimatePresence initial={false}>
         {(processing || (scrubbed && !isBusy)) && (
           <motion.div
@@ -401,17 +429,13 @@ export function ScanOfferTab({
             <div className="flex items-center gap-2.5">
               <span
                 aria-hidden="true"
-                className={`size-2 shrink-0 rounded-full ${phase === "auditing" ? "bg-amber" : phase === "extracting" ? "bg-mint" : "bg-mint"} ${reduceMotion || phase === "idle" ? "" : "animate-pulse"}`}
+                className={`size-2 shrink-0 rounded-full ${phase === "auditing" ? "bg-amber" : "bg-mint"} ${reduceMotion || phase === "idle" ? "" : "animate-pulse"}`}
               />
-              <p className="text-[14px] font-medium text-ink">
-                {phase === "extracting"
-                  ? "Reading document…"
-                  : phase === "auditing"
-                    ? "Checking sanitized terms…"
-                    : "Redacted on this device"}
+              <p className="min-w-0 flex-1 text-[14px] font-medium text-ink">
+                {statusText}
               </p>
               {submitLabel && (
-                <span className="min-w-0 truncate text-[12px] text-muted-ink">
+                <span className="min-w-0 max-w-[40%] truncate text-[12px] text-muted-ink">
                   {submitLabel}
                 </span>
               )}
@@ -432,83 +456,142 @@ export function ScanOfferTab({
                 )}
               </div>
             )}
-            <ol className="mt-3 space-y-2">
-              {CHECKLIST.map((stage, index) => {
-                const state = processing
-                  ? stageState(index)
-                  : index === 0 && scrubbed
-                    ? "done"
-                    : "pending";
-                return (
-                  <li
-                    key={stage}
-                    data-testid={`scan-stage-${index}`}
-                    data-state={state}
-                    className={`flex items-center gap-2.5 text-[13px] ${
-                      state === "done"
-                        ? "font-medium text-ink"
-                        : state === "active"
-                          ? "text-ink"
-                          : "text-muted-ink"
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] ${
+            <details className="group mt-3 border-t border-divider pt-3">
+              <summary className="inline-flex min-h-12 cursor-pointer items-center text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 hover:decoration-ink focus-visible:outline-none">
+                What happens to your document
+              </summary>
+              <ol className="mt-2 space-y-2">
+                {CHECKLIST.map((stage, index) => {
+                  const state = processing
+                    ? stageState(index)
+                    : index === 0 && scrubbed
+                      ? "done"
+                      : "pending";
+                  return (
+                    <li
+                      key={stage}
+                      data-testid={`scan-stage-${index}`}
+                      data-state={state}
+                      className={`flex items-center gap-2.5 text-[13px] ${
                         state === "done"
-                          ? "bg-mint text-light-ink"
+                          ? "font-medium text-ink"
                           : state === "active"
-                            ? "bg-amber text-light-ink"
-                            : "border border-border-strong bg-surface text-muted-ink"
+                            ? "text-ink"
+                            : "text-muted-ink"
                       }`}
                     >
-                      {state === "done" ? (
-                        <Check className="size-3" aria-hidden="true" />
-                      ) : state === "active" ? (
-                        <span
-                          className={`size-1.5 rounded-full bg-light-ink ${reduceMotion ? "" : "animate-pulse"}`}
-                        />
-                      ) : (
-                        index + 1
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1">{stage}</span>
-                    {state === "active" && (
-                      <span className="shrink-0 rounded-pill border border-hairline bg-sandbox px-2 py-0.5 text-[10px] font-medium tracking-[0.06em] text-muted-ink uppercase">
-                        In progress
+                      <span
+                        aria-hidden="true"
+                        className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] ${
+                          state === "done"
+                            ? "bg-mint text-light-ink"
+                            : state === "active"
+                              ? "bg-amber text-light-ink"
+                              : "border border-border-strong bg-surface text-muted-ink"
+                        }`}
+                      >
+                        {state === "done" ? (
+                          <Check className="size-3" aria-hidden="true" />
+                        ) : state === "active" ? (
+                          <span
+                            className={`size-1.5 rounded-full bg-light-ink ${reduceMotion ? "" : "animate-pulse"}`}
+                          />
+                        ) : (
+                          index + 1
+                        )}
                       </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-            {scrubbed && (
-              <p className="mt-3 text-[12px] leading-relaxed text-muted-ink">
-                {renderScrubStatus(scrubbed, scrubSource)}{" "}
-                {processing
-                  ? "Steps follow the real read and audit — nothing is simulated."
-                  : "Only the sanitized copy is eligible for audit."}
-              </p>
-            )}
-            {file && (
-              <div className="mt-3 flex flex-wrap items-center gap-2.5 border-t border-divider pt-3">
-                <FileText className="size-4 shrink-0 text-muted-ink" aria-hidden="true" />
-                <span className="break-all text-[13px] font-medium text-ink">{file.name}</span>
-                <span className="rounded-pill border border-hairline bg-surface px-2.5 py-0.5 text-[10.5px] font-medium tracking-[0.08em] text-muted-ink uppercase">
-                  {fileTextExtracted ? "Text checked locally" : "Filename checked"}
-                </span>
-              </div>
-            )}
+                      <span className="min-w-0 flex-1">{stage}</span>
+                      {state === "active" && (
+                        <span className="shrink-0 rounded-pill border border-hairline bg-sandbox px-2 py-0.5 text-[10px] font-medium tracking-[0.06em] text-muted-ink uppercase">
+                          In progress
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+              {scrubbed && (
+                <p className="mt-3 text-[12px] leading-relaxed text-muted-ink">
+                  {renderScrubStatus(scrubbed, scrubSource)}{" "}
+                  {processing
+                    ? "Steps follow the real read and audit — nothing is simulated."
+                    : "Only the sanitized copy is eligible for audit."}
+                </p>
+              )}
+              {file && (
+                <div className="mt-3 flex flex-wrap items-center gap-2.5 border-t border-divider pt-3">
+                  <FileText className="size-4 shrink-0 text-muted-ink" aria-hidden="true" />
+                  <span className="break-all text-[13px] font-medium text-ink">{file.name}</span>
+                  <span className="rounded-pill border border-hairline bg-surface px-2.5 py-0.5 text-[10.5px] font-medium tracking-[0.08em] text-muted-ink uppercase">
+                    {fileTextExtracted ? "Text checked locally" : "Filename checked"}
+                  </span>
+                </div>
+              )}
+            </details>
           </motion.div>
         )}
       </AnimatePresence>
       </LayoutGroup>
 
-      <div className="space-y-3 border-t border-hairline pt-6">
+      <AnimatePresence initial={false}>
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={quickTransition}
+            role="alert"
+            className="flex items-start gap-2 rounded-[12px] border border-danger-border bg-shock-tint px-4 py-3 text-[13px] leading-relaxed text-danger"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            {error}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Secondary paths: revealed on selection, never competing with upload. */}
+      <div className="grid gap-2 border-t border-hairline pt-4 sm:grid-cols-2" role="group" aria-label="Other ways to start">
+        <motion.button
+          type="button"
+          id="alt-paste-trigger"
+          aria-expanded={altOpen === "paste"}
+          aria-controls="alt-paste-panel"
+          onClick={() => toggleAlt("paste")}
+          disabled={isBusy}
+          {...pressMotion(reduceMotion)}
+          className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-[14px] border px-4 text-[14px] font-medium transition-colors focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 ${
+            altOpen === "paste"
+              ? "border-ink bg-ink text-on-ink"
+              : "border-hairline bg-surface text-ink hover:bg-sandbox"
+          }`}
+        >
+          <MessageCircle className="size-4 shrink-0" aria-hidden="true" />
+          Paste a message
+        </motion.button>
+        <motion.button
+          type="button"
+          id="alt-manual-trigger"
+          aria-expanded={altOpen === "manual"}
+          aria-controls="alt-manual-panel"
+          onClick={() => toggleAlt("manual")}
+          disabled={isBusy}
+          {...pressMotion(reduceMotion)}
+          className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-[14px] border px-4 text-[14px] font-medium transition-colors focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 ${
+            altOpen === "manual"
+              ? "border-ink bg-ink text-on-ink"
+              : "border-hairline bg-surface text-ink hover:bg-sandbox"
+          }`}
+        >
+          <Pencil className="size-4 shrink-0" aria-hidden="true" />
+          Enter manually
+        </motion.button>
+      </div>
+
+      <AltPanel open={altOpen === "paste"} id="alt-paste-panel" labelledBy="alt-paste-trigger">
         <label htmlFor="offer-paste" className="block text-[13px] font-medium text-label">
-          Or paste the agent pitch
+          Paste the loan SMS or agent message
         </label>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-start">
           <Textarea
             id="offer-paste"
             rows={3}
@@ -539,61 +622,43 @@ export function ScanOfferTab({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 4 }}
               transition={quickTransition}
-              className="text-[12px] leading-relaxed text-muted-ink"
+              className="mt-2 text-[12px] leading-relaxed text-muted-ink"
             >
               Pasted offer received · {pasted.trim().length} characters — ready to
               analyze.
             </motion.p>
           )}
         </AnimatePresence>
-      </div>
+      </AltPanel>
 
-      <div className="flex flex-col gap-3 border-t border-hairline pt-4 sm:flex-row sm:items-center sm:justify-between">
+      <AltPanel open={altOpen === "manual"} id="alt-manual-panel" labelledBy="alt-manual-trigger">
+        {manualForm}
+      </AltPanel>
+
+      <div className="flex flex-col gap-1 border-t border-hairline pt-3 sm:flex-row sm:items-center sm:justify-between">
+        <button
+          type="button"
+          onClick={onTrySample}
+          disabled={isBusy}
+          className="inline-flex min-h-12 items-center self-start rounded-[10px] px-2 text-left text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          Try an example
+        </button>
         <button
           type="button"
           onClick={onOpenDiff}
-          className="inline-flex min-h-12 items-center gap-2 self-start text-left text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none"
+          className="inline-flex min-h-12 items-center gap-2 self-start text-left text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none sm:self-auto"
         >
           <Columns2 className="size-4 shrink-0" aria-hidden="true" />
-          <span>Compare two offers side-by-side (KFS Diff)</span>
+          <span>Compare two loans</span>
         </button>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <button
-            type="button"
-            onClick={onTrySample}
-            disabled={isBusy}
-            className="inline-flex min-h-12 items-center self-start rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:self-auto"
-          >
-            Try a sample offer
-          </button>
-          <motion.button
-            type="button"
-            onClick={() => void handleAuditSample()}
-            disabled={isBusy}
-            {...pressMotion(reduceMotion)}
-            className="inline-flex min-h-12 items-center gap-2 self-start rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:self-auto"
-          >
-            <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
-            {busy ? "Analyzing…" : "Audit a sample KFS"}
-          </motion.button>
-        </div>
       </div>
 
-      <AnimatePresence initial={false}>
-        {error && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={quickTransition}
-            role="alert"
-            className="flex items-start gap-2 rounded-[12px] border border-danger-border bg-shock-tint px-4 py-3 text-[13px] leading-relaxed text-danger"
-          >
-            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            {error}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <p className="border-t border-hairline pt-3 text-[12px] leading-relaxed text-muted-ink">
+        {scrubbed
+          ? "Redaction ran on this device — only the sanitized copy was sent. Typed numbers never leave this browser."
+          : "Documents are read and redacted on this device. Only sanitized text is ever sent for analysis; typed numbers never leave this browser."}
+      </p>
     </motion.div>
   );
 }

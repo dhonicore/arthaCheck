@@ -10,6 +10,9 @@ function render(busy: boolean): string {
   return renderToString(
     React.createElement(ScanOfferTab, {
       busy,
+      altOpen: null,
+      onAltOpenChange: () => undefined,
+      manualForm: React.createElement("div", null, "Manual form"),
       onOpenDiff: () => undefined,
       onTrySample: () => undefined,
       onAudit: () => undefined,
@@ -21,7 +24,9 @@ describe("scan offer processing feedback", () => {
   it("idle shows the analyze action with no processing card", () => {
     const html = render(false);
     expect(html).toContain("Analyze offer");
-    expect(html).toContain("Drop KFS PDF, WhatsApp screenshot, or paste loan SMS.");
+    expect(html).toContain("Upload your loan offer");
+    expect(html).toContain("Choose document");
+    expect(html).toContain("Compare two loans");
     expect(html).not.toContain("scan-processing-status");
     expect(html).not.toContain("Analyzing…");
   });

@@ -34,10 +34,10 @@ export function SurvivalCards({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p id="survival-cards-heading" className="eyebrow">
-            3-State Monthly Cashflow Survival
+            Good, usual and tough months
           </p>
           <p className="mt-1 text-[13px] text-muted-ink">
-            What actually remains at month-end across paper, real-world and emergency months.
+            Your plan, real life with small spends, and a month with an emergency.
           </p>
         </div>
 

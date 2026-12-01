@@ -125,38 +125,25 @@ async function recordScenario(name, width, height, actions, { reducedMotion = fa
 }
 
 try {
-  // 1. Tab crossfade + sliding indicator (desktop, light).
-  await recordScenario("01-tab-switch", 1440, 900, async (page) => {
+  // 1. Disclosure expand/collapse (desktop, light): secondary paths reveal
+  // with animated height; closed panels stay inert for keyboard users.
+  await recordScenario("01-disclosure", 1440, 900, async (page) => {
     await page.goto(base, { waitUntil: "networkidle" });
-    await page.getByRole("tab", { name: "Rough numbers" }).click();
-    const opacity = await sampleFrames(page, `() => { const el = document.querySelector('#panel-manual')?.parentElement; return el ? getComputedStyle(el).opacity : null; }`, 450);
-    const mid = midOpacity(opacity);
-    check("tab panel crossfades through mid-flight opacity", mid.length >= 2, `mid=${mid.slice(0, 4).join(",")}`);
-    await page.getByRole("tab", { name: "Scan offer" }).click();
-    await page.waitForTimeout(400);
-    const leftsPromise = page.evaluate(() => new Promise((resolve) => {
-      const values = [];
-      const start = performance.now();
-      const tick = () => {
-        const el = document.querySelector('[data-testid="tab-indicator"]');
-        values.push(el ? el.getBoundingClientRect().left : null);
-        if (performance.now() - start < 450) requestAnimationFrame(tick);
-        else resolve(values);
-      };
-      requestAnimationFrame(tick);
-    }));
-    await page.getByRole("tab", { name: "Rough numbers" }).click();
-    const lefts = distinct(await leftsPromise).filter((v) => typeof v === "number");
-    const travel = lefts.length ? Math.max(...lefts) - Math.min(...lefts) : 0;
-    check("tab indicator slides continuously", lefts.length >= 3 && travel > 4, `frames=${lefts.length} travel=${travel.toFixed(1)}px`);
-    check("tab switch leaves one interactive panel", (await page.locator('[role="tabpanel"]').count()) <= 1);
+    await page.getByRole("button", { name: "Enter manually" }).click();
+    const heights = distinct(await sampleFrames(page, `() => { const el = document.querySelector('#alt-manual-panel'); return el ? Math.round(el.getBoundingClientRect().height) : null; }`, 500)).filter((v) => typeof v === "number");
+    check("manual panel expands through intermediate heights", heights.length >= 3, `frames=${heights.length}`);
+    check("closed paste panel is inert", (await page.locator("#alt-paste-panel[inert]").count()) === 1);
+    await page.getByRole("button", { name: "Paste a message" }).click();
+    const pasteHeights = distinct(await sampleFrames(page, `() => { const el = document.querySelector('#alt-paste-panel'); return el ? Math.round(el.getBoundingClientRect().height) : null; }`, 500)).filter((v) => typeof v === "number");
+    check("paste panel expands through intermediate heights", pasteHeights.length >= 3, `frames=${pasteHeights.length}`);
+    check("collapsed manual panel leaves keyboard order", (await page.locator("#alt-manual-panel[inert]").count()) === 1);
   });
 
   // 2. Screen transition, breakdown expand, figure tween, layout stability.
   await recordScenario("02-receipt-flow", 1440, 900, async (page, scenario) => {
     await page.goto(base, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Try a sample offer" }).click();
-    await page.getByTestId("see-full-receipt").waitFor();
+    await page.getByRole("button", { name: /Try a sample offer|Try an example/ }).click();
+    await page.getByTestId("entry-see-cost").waitFor();
     const before = await page.locator("main").last().evaluate((el) => el.getBoundingClientRect().top);
     const opacitySampling = page.evaluate(() => new Promise((resolve) => {
       const values = [];
@@ -169,7 +156,7 @@ try {
       };
       requestAnimationFrame(tick);
     }));
-    await page.getByTestId("see-full-receipt").click({ force: true });
+    await page.getByTestId("entry-see-cost").click({ force: true });
     const mid = midOpacity(await opacitySampling);
     check("screen transition crossfades", mid.length >= 2, `mid=${mid.slice(0, 4).join(",")}`);
     await page.waitForTimeout(350);
@@ -187,6 +174,8 @@ try {
   // 3. Button press feedback sampled across the press, not one frame.
   await recordScenario("03-press", 1440, 900, async (page) => {
     await page.goto(base, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Paste a message" }).click();
+    await page.waitForTimeout(450);
     const btn = page.getByTestId("analyze-offer");
     const box = await btn.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -202,7 +191,9 @@ try {
   });
 
   // 4. Real document audit: analysis -> findings -> drawer open/close -> receipt.
-  await recordScenario("04-drawer", 1440, 900, async (page, scenario) => {
+  // Requires a live backend; skipped in backend-less environments.
+  const SKIP_BACKEND = process.env.SKIP_BACKEND === "1";
+  if (!SKIP_BACKEND) await recordScenario("04-drawer", 1440, 900, async (page, scenario) => {
     await page.goto(base, { waitUntil: "networkidle" });
     await page.locator("#offer-upload").setInputFiles("public/sample-kfs.pdf");
     await page.getByTestId("verification-card").waitFor({ timeout: 60_000 });
@@ -267,10 +258,11 @@ try {
   // 5. Budget entrance + slider figure tween.
   await recordScenario("05-budget", 1440, 900, async (page) => {
     await page.goto(`${base}/budget?emi=5000&principal=100000&tenure=24&deductions=5200&apr=23.7`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /How much of your pay goes to loans/ }).click();
     await page.getByTestId("foir-legend").waitFor();
     const pill = page.getByTestId("context-header-pill");
     check("budget sections settle visible", (await pill.evaluate((el) => getComputedStyle(el).opacity)) === "1");
-    const slider = page.getByRole("slider", { name: "Income Change" });
+    const slider = page.getByRole("slider", { name: /Income Change|Pay change/ });
     const readings = page.evaluate(() => new Promise((resolve) => {
       const values = [];
       const start = performance.now();
@@ -291,13 +283,13 @@ try {
   // 6. Reduced motion: tab, screen and drawer all settle instantly.
   await recordScenario("06-reduced-motion", 1440, 900, async (page) => {
     await page.goto(base, { waitUntil: "networkidle" });
-    await page.getByRole("tab", { name: "Rough numbers" }).click();
-    const panel = distinct(await sampleFrames(page, `() => { const el = document.querySelector('#panel-manual')?.parentElement; return el ? getComputedStyle(el).opacity : null; }`, 400));
-    check("reduced motion skips panel animation", panel.length === 1 && panel[0] === "1", panel.join(","));
-    await page.getByRole("tab", { name: "Scan offer" }).click();
+    await page.getByRole("button", { name: /Enter manually/ }).click();
+    const panel = distinct(await sampleFrames(page, `() => { const el = document.querySelector('#alt-manual-panel'); return el ? Math.round(el.getBoundingClientRect().height) : null; }`, 400));
+    check("reduced motion skips panel animation", panel.length === 1, panel.join(","));
+    await page.getByRole("button", { name: /Paste a message/ }).click();
     await page.waitForTimeout(250);
-    await page.getByRole("button", { name: "Try a sample offer" }).click();
-    await page.getByTestId("see-full-receipt").waitFor();
+    await page.getByRole("button", { name: /Try a sample offer|Try an example/ }).click();
+    await page.getByTestId("entry-see-cost").waitFor();
     const sampling = page.evaluate(() => new Promise((resolve) => {
       const values = [];
       const start = performance.now();
@@ -309,7 +301,7 @@ try {
       };
       requestAnimationFrame(tick);
     }));
-    await page.getByTestId("see-full-receipt").click({ force: true });
+    await page.getByTestId("entry-see-cost").click({ force: true });
     const screens = distinct(await sampling);
     check("reduced motion skips screen crossfade", screens.every((v) => v === "1"), screens.join(","));
   }, { reducedMotion: true });
@@ -317,9 +309,9 @@ try {
   // 7. Mobile receipt flow.
   await recordScenario("07-mobile", 390, 844, async (page) => {
     await page.goto(base, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Try a sample offer" }).click();
-    await page.getByTestId("see-full-receipt").waitFor();
-    await page.getByTestId("see-full-receipt").click({ force: true });
+    await page.getByRole("button", { name: /Try a sample offer|Try an example/ }).click();
+    await page.getByTestId("entry-see-cost").waitFor();
+    await page.getByTestId("entry-see-cost").click({ force: true });
     await page.getByText("See the breakdown").click({ force: true });
     await page.waitForTimeout(600);
   });
@@ -342,20 +334,21 @@ try {
     await toggle.click();
     check("theme icon animates between states", distinct(await iconFrames).some((v) => v && !v.startsWith("1|none")));
     check("dark theme applied", (await page.locator("html").getAttribute("data-theme")) === "dark");
-    await page.getByRole("tab", { name: "Rough numbers" }).click();
+    await page.getByRole("button", { name: /Rough numbers|Enter manually/ }).click();
     await page.waitForTimeout(350);
-    await page.getByRole("tab", { name: "Scan offer" }).click();
+    await page.getByRole("button", { name: /Scan offer|Paste a message/ }).click();
     await page.waitForTimeout(350);
-    await page.getByRole("button", { name: "Try a sample offer" }).click();
-    await page.getByTestId("see-full-receipt").waitFor();
-    await page.getByTestId("see-full-receipt").click({ force: true });
+    await page.getByRole("button", { name: /Try a sample offer|Try an example/ }).click();
+    await page.getByTestId("entry-see-cost").waitFor();
+    await page.getByTestId("entry-see-cost").click({ force: true });
     await page.getByText("See the breakdown").click({ force: true });
     await page.waitForTimeout(400);
     scenario.theme = await page.locator("html").getAttribute("data-theme");
   }, { theme: "dark" });
 
   // 9. Mobile dark drawer open/close with touch-target diagnostics.
-  await recordScenario("09-mobile-dark-drawer", 390, 844, async (page) => {
+  // Requires a live backend; skipped in backend-less environments.
+  if (!SKIP_BACKEND) await recordScenario("09-mobile-dark-drawer", 390, 844, async (page) => {
     await page.goto(base, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Switch to dark mode" }).click();
     await page.locator("#offer-upload").setInputFiles("public/sample-kfs.pdf");

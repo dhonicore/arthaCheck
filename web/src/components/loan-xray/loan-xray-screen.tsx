@@ -9,15 +9,13 @@ import {
   screenVariants,
   useReducedMotionSafe,
 } from "@/lib/motion-presets";
-import { PrivacyPill } from "./privacy-pill";
-import { ScanOfferTab } from "./scan-offer-tab";
+import { ScanOfferTab, type LandingAltPanel } from "./scan-offer-tab";
 import { ManualForm, EMPTY_MANUAL_VALUES, SAMPLE_MANUAL_VALUES, type ManualValues } from "./manual-form";
 import { KfsDiffPanel } from "./kfs-diff-panel";
-import { SegmentedTabs, SegmentedPanel } from "./segmented-tabs";
 import { Logomark } from "./logomark";
 import { AprPanel } from "./apr-panel";
-import { MobileResultBar, useOutOfView } from "./mobile-result-bar";
 import { ReceiptCard } from "@/components/loan-truth/receipt-card";
+import { formatINR } from "@/lib/math";
 import { RbiAuditPanel } from "./rbi-audit-panel";
 import { ClauseViewer } from "./clause-viewer";
 import { calculateReceipt, type ReceiptInputs } from "@/lib/receipt";
@@ -43,7 +41,6 @@ import {
 } from "@/lib/motion";
 
 type View = "entry" | "receipt" | "diff" | "audit";
-type EntryTab = "scan" | "manual";
 
 function extractFigure(text: string, pattern: RegExp): number | null {
   const match = pattern.exec(text);
@@ -150,12 +147,87 @@ function ReceiptStickyBar({
   );
 }
 
+/** Loan-conditions summary on the results screen. Purely presentational:
+ *  it reuses the already-computed audit flags so nothing is re-analyzed. */
+function FindingsPreview({
+  flags,
+  onReview,
+}: {
+  flags: { id: string; title: string; status: string; rupeeImpactLabel: string }[];
+  onReview: () => void;
+}) {
+  const reduceMotion = useReducedMotionSafe();
+  if (flags.length === 0) {
+    return (
+      <button
+        type="button"
+        onClick={onReview}
+        className="mt-6 inline-flex min-h-12 items-center gap-1.5 self-start px-1 text-left text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none"
+      >
+        Review the full conditions check →
+      </button>
+    );
+  }
+  const shown = flags.slice(0, 3);
+  return (
+    <section
+      aria-labelledby="findings-preview-heading"
+      className="surface-card mt-6 p-5 sm:p-6"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p id="findings-preview-heading" className="eyebrow">
+            Loan conditions to check
+          </p>
+          <p className="mt-1.5 text-[14px] font-medium text-ink">
+            {flags.length} thing{flags.length === 1 ? "" : "s"} worth verifying in your papers
+          </p>
+        </div>
+        <motion.button
+          type="button"
+          onClick={onReview}
+          {...pressMotion(reduceMotion)}
+          className="inline-flex min-h-12 items-center rounded-[12px] bg-ink px-4 text-[13px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+        >
+          Review all {flags.length} →
+        </motion.button>
+      </div>
+      <ul className="mt-4 space-y-2 border-t border-divider pt-4">
+        {shown.map((flag) => (
+          <li key={flag.id} className="flex items-start gap-2.5 text-[13px] leading-relaxed">
+            <span
+              aria-hidden="true"
+              className={`mt-1.5 size-2 shrink-0 rounded-full ${
+                flag.status === "confirmed"
+                  ? "bg-danger"
+                  : flag.status === "potential"
+                    ? "bg-amber"
+                    : "bg-mint"
+              }`}
+            />
+            <span className="min-w-0 flex-1 text-label">
+              <span className="font-medium text-ink">{flag.title}</span>
+              {flag.rupeeImpactLabel ? (
+                <span className="text-muted-ink"> · {flag.rupeeImpactLabel}</span>
+              ) : null}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {flags.length > shown.length && (
+        <p className="mt-3 text-[12px] text-muted-ink">
+          Plus {flags.length - shown.length} more in the full review.
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function LoanXRayScreen() {
   const [view, setView] = React.useState<View>("entry");
-  const [tab, setTab] = React.useState<EntryTab>("scan");
+  const [altOpen, setAltOpen] = React.useState<LandingAltPanel>(null);
   const [values, setValues] = React.useState<ManualValues>(EMPTY_MANUAL_VALUES);
   const [sampleLoaded, setSampleLoaded] = React.useState(false);
-  const [scrubbedOnce, setScrubbedOnce] = React.useState(false);
   const [auditResponse, setAuditResponse] = React.useState<AuditResponse | null>(null);
   const [auditError, setAuditError] = React.useState<string | null>(null);
   const [auditing, setAuditing] = React.useState(false);
@@ -166,7 +238,7 @@ export function LoanXRayScreen() {
   // SSR-safe initial state: identical on server and client. The authoritative
   // source is only set once the Python computation resolves (or fails) in the
   // effect below, so the first render never claims a source it has not verified.
-  const [financeSource, setFinanceSource] = React.useState<
+  const [, setFinanceSource] = React.useState<
     "pending" | "backend" | "fallback" | "unavailable"
   >("pending");
   const [auditFile, setAuditFile] = React.useState<File | null>(null);
@@ -176,7 +248,6 @@ export function LoanXRayScreen() {
   const [findingsOpen, setFindingsOpen] = React.useState(false);
   const [reviewVersion, setReviewVersion] = React.useState(0);
   const [uncertainRequired, setUncertainRequired] = React.useState<ReviewFieldName[]>([]);
-  const aprRef = React.useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotionSafe();
   // The hero's float/tilt/reflection stay frozen until the shared card lands.
   const [aprTransitionLocked, setAprTransitionLocked] = React.useState(false);
@@ -242,7 +313,6 @@ export function LoanXRayScreen() {
     () => financeRequestKey([inputs.principal, inputs.emi, inputs.tenure, inputs.deductions]),
     [inputs.principal, inputs.emi, inputs.tenure, inputs.deductions],
   );
-  const remoteMatches = Boolean(remoteLoan && remoteLoan.key === loanKey);
   // The verified local engine renders the current inputs immediately. A
   // backend result is promoted only while its request key still matches, so a
   // slower response for older inputs can never replace newer figures.
@@ -255,9 +325,9 @@ export function LoanXRayScreen() {
     [auditResponse, values.deductions],
   );
 
-  // Authoritative figures come from the Python service. Until that response
-  // matches the current inputs, the golden-vector local engine is shown and the
-  // note below says so explicitly.
+  // Authoritative figures come from the Python service. The verified local
+  // engine renders immediately; a backend result is promoted only while its
+  // request key still matches the current inputs.
   React.useEffect(() => {
     if (!verified) return;
     let active = true;
@@ -303,10 +373,6 @@ export function LoanXRayScreen() {
       window.clearTimeout(timer);
     };
   }, [verified, inputs.principal, inputs.emi, inputs.tenure, inputs.deductions]);
-  const mobileBarOutOfView = useOutOfView(
-    aprRef,
-    view === "entry" && tab === "manual" && resultValid,
-  );
 
   React.useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -328,7 +394,7 @@ export function LoanXRayScreen() {
         deductions:
           Number.isFinite(deductions) && deductions >= 0 ? deductions : current.deductions,
       }));
-      setTab("manual");
+      setAltOpen("manual");
       setView("entry");
     });
     return () => window.cancelAnimationFrame(frame);
@@ -345,7 +411,7 @@ export function LoanXRayScreen() {
   const handleTrySample = () => {
     setValues(SAMPLE_MANUAL_VALUES);
     setSampleLoaded(true);
-    setTab("manual");
+    setAltOpen("manual");
     setView("entry");
     window.scrollTo({ top: 0, behavior: "auto" });
   };
@@ -363,7 +429,7 @@ export function LoanXRayScreen() {
   const closeDiff = () => setView("entry");
   const editLoan = () => {
     beginAprTransition();
-    setTab("manual");
+    setAltOpen("manual");
     setView("entry");
   };
 
@@ -477,7 +543,6 @@ export function LoanXRayScreen() {
             </span>
           </div>
           <div className="flex items-center gap-1 sm:gap-2">
-            <PrivacyPill active={scrubbedOnce} />
             <ThemeToggle />
           </div>
         </div>
@@ -493,21 +558,8 @@ export function LoanXRayScreen() {
           animate="animate"
           exit="exit"
           transition={screenTransition(reduceMotion)}
-          className="px-4 pt-5 pb-28 sm:px-12 sm:pt-6 xl:pb-12"
+          className="mx-auto w-full max-w-[700px] px-4 pt-8 pb-20 sm:pt-12"
         >
-          <p data-testid="finance-engine-note" className="mb-3 text-[11px] text-muted-ink">
-            {!verified
-              ? auditResponse && uncertainRequired.length > 0
-                ? "Waiting for you to confirm the three loan figures."
-                : "Preparing calculation…"
-              : remoteMatches && financeSource === "backend"
-                ? "Figures calculated by the Python engine."
-                : financeSource === "fallback"
-                  ? "Local calculation — backend unavailable (golden-vector parity verified)."
-                  : financeSource === "unavailable"
-                    ? "Calculation unavailable — the backend could not be reached."
-                    : "Local calculation — verifying with the Python engine…"}
-          </p>
           {auditError && (
             <div
               role="alert"
@@ -516,82 +568,65 @@ export function LoanXRayScreen() {
               {auditError}
             </div>
           )}
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px] xl:items-start xl:gap-10">
-            <div className="min-w-0 sm:pt-2">
-              <header className="max-w-[760px]">
-                <p className="eyebrow">Loan X-Ray</p>
-                <h1 className="display-heading mt-1 font-serif text-[44px] leading-[1.02] text-ink sm:text-[56px]">
-                  What this loan
-                  <br />
-                  really costs you.
-                </h1>
-                <p className="mt-2.5 max-w-[560px] text-[16px] leading-[1.5] text-muted-ink">
-                  {tab === "scan"
-                    ? "Drop the offer or paste the message. PII is redacted on this device; only sanitized text is audited."
-                    : "Three numbers from the offer are enough to begin."}
-                </p>
-              </header>
+          <header className="max-w-[600px]">
+            <h1 className="display-heading font-serif text-[44px] leading-[1.02] text-ink sm:text-[56px]">
+              Know your loan.
+              <br />
+              Before you sign.
+            </h1>
+            <p className="mt-3 max-w-[560px] text-[16px] leading-[1.5] text-muted-ink">
+              Upload your offer to see what it really costs, spot risky clauses, and check whether
+              the EMI fits your life.
+            </p>
+          </header>
 
-              <div className="mt-7">
-                <SegmentedTabs value={tab} onChange={setTab}>
-                  <SegmentedPanel value="scan" current={tab} id="panel-scan">
-                    <ScanOfferTab
-                      busy={auditing}
-                      onOpenDiff={openDiff}
-                      onTrySample={handleTrySample}
-                      onScrubStateChange={setScrubbedOnce}
-                      onAudit={handleAudit}
-                    />
-                  </SegmentedPanel>
-                  <SegmentedPanel value="manual" current={tab} id="panel-manual">
-                    <ManualForm
-                      values={values}
-                      onChange={handleFieldChange}
-                      onClearSample={handleClearSample}
-                      sampleLoaded={sampleLoaded}
-                    />
-                  </SegmentedPanel>
-                </SegmentedTabs>
-              </div>
-            </div>
-
-            <div ref={aprRef} className="min-w-0 xl:mt-2">
-              <AprPanel
-                result={result}
-                fieldsReady={verified}
-                inputs={inputs}
-                advertisedRate={values.advertisedRate}
-                onOpenReceipt={openReceipt}
-                layoutId={SHARED_APR_LAYOUT_ID}
-                transitionLocked={aprTransitionLocked}
-                onSharedLayoutComplete={unlockAprTransition}
-              />
-            </div>
+          <div className="mt-7">
+            <ScanOfferTab
+              busy={auditing}
+              altOpen={altOpen}
+              onAltOpenChange={setAltOpen}
+              manualForm={
+                <ManualForm
+                  values={values}
+                  onChange={handleFieldChange}
+                  onClearSample={handleClearSample}
+                  sampleLoaded={sampleLoaded}
+                />
+              }
+              onOpenDiff={openDiff}
+              onTrySample={handleTrySample}
+              onAudit={handleAudit}
+            />
           </div>
 
-          <section aria-labelledby="how-it-works" className="mt-12 border-t border-hairline pt-6">
-            <h2 id="how-it-works" className="eyebrow">
-              How it works
-            </h2>
-            <ol className="mt-3 grid gap-2 text-[13px] leading-relaxed text-muted-ink sm:grid-cols-3 sm:gap-6">
-              <li>
-                <span className="font-medium text-ink">1.</span> Enter the loan figures or scan the
-                offer.
-              </li>
-              <li>
-                <span className="font-medium text-ink">2.</span> See the true cost on the cash you
-                actually receive.
-              </li>
-              <li>
-                <span className="font-medium text-ink">3.</span> Check whether the monthly EMI fits
-                your budget.
-              </li>
-            </ol>
-          </section>
-
-          {mobileBarOutOfView && (
-            <MobileResultBar result={result} onTap={openReceipt} />
-          )}
+          <AnimatePresence initial={false}>
+            {verified && resultValid && !auditing && (
+              <motion.div
+                key="entry-continue"
+                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+                transition={reduceMotion ? { duration: 0 } : { duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
+                className="mt-5"
+              >
+                <motion.button
+                  type="button"
+                  data-testid="entry-see-cost"
+                  onClick={openReceipt}
+                  {...pressMotion(reduceMotion)}
+                  className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+                >
+                  See what this costs
+                  <span aria-hidden="true">→</span>
+                </motion.button>
+                <p className="mt-2 text-center text-[12px] leading-relaxed text-muted-ink">
+                  {result && result.trueApr !== null
+                    ? `Your figures are verified — yearly cost ${result.trueApr.toFixed(1)}% on the money you receive.`
+                    : "Your three figures are verified."}
+                </p>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </motion.main>
       )}
 
@@ -603,8 +638,27 @@ export function LoanXRayScreen() {
           animate="animate"
           exit="exit"
           transition={screenTransition(reduceMotion)}
-          className="px-4 pt-2 pb-28 sm:px-12 sm:pt-6 xl:pb-12"
+          className="mx-auto w-full max-w-[1120px] px-4 pt-2 pb-28 sm:px-8 sm:pt-6 xl:pb-12"
         >
+          {verified && result && (
+            <header className="mb-5 max-w-[720px]">
+              <p className="eyebrow">Your loan, in rupees</p>
+              <h1 className="display-heading mt-1 font-serif text-[36px] leading-[1.05] text-ink sm:text-[48px]">
+                {formatINR(result.totalInterestAndFees)} extra for{" "}
+                {formatINR(result.netCash)} in hand.
+              </h1>
+              <p className="mt-2.5 text-[15px] font-medium text-ink">
+                <span className="tabular-figures">{formatINR(inputs.emi)} every month</span>
+                {" for "}
+                {inputs.tenure} months · You pay back{" "}
+                <span className="tabular-figures">{formatINR(result.totalPayback)}</span> in total.
+              </p>
+              <p className="mt-2 max-w-[62ch] text-[13px] leading-relaxed text-muted-ink">
+                The extra is interest plus the {formatINR(inputs.deductions)} taken upfront. The
+                dark card shows the yearly rate on the money you actually receive.
+              </p>
+            </header>
+          )}
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_420px] xl:items-start xl:gap-10">
             <div className="order-2 min-w-0 xl:order-1">
               <ReceiptCard
@@ -629,16 +683,34 @@ export function LoanXRayScreen() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              auditResponse ? setView("audit") : ((setTab("scan"), setView("entry")))
-            }
-            data-testid="audit-cta-link"
-            className="mt-6 inline-flex min-h-12 items-center gap-1.5 self-start px-1 text-left text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none"
-          >
-            {auditResponse ? "See RBI red flags →" : "Run the RBI red-flag audit →"}
-          </button>
+          {auditResponse ? (
+            <FindingsPreview
+              flags={auditResponseFlags(auditResponse)}
+              onReview={() => setView("audit")}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setAltOpen(null);
+                setView("entry");
+              }}
+              data-testid="audit-cta-link"
+              className="mt-6 inline-flex min-h-12 items-center gap-1.5 self-start px-1 text-left text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none"
+            >
+              Check this offer for risks →
+            </button>
+          )}
+
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <button
+              type="button"
+              onClick={openDiff}
+              className="inline-flex min-h-12 items-center self-start rounded-[10px] px-1 text-left text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none"
+            >
+              Compare another offer →
+            </button>
+          </div>
 
           <div
             className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas-tint px-4 pt-3 backdrop-blur-sm xl:hidden"
@@ -664,7 +736,7 @@ export function LoanXRayScreen() {
           animate="animate"
           exit="exit"
           transition={screenTransition(reduceMotion)}
-          className="px-4 pt-5 pb-12 sm:px-12 sm:pt-6"
+          className="mx-auto w-full max-w-[960px] px-4 pt-5 pb-12 sm:px-8 sm:pt-6"
         >
           <KfsDiffPanel onClose={closeDiff} />
         </motion.main>
@@ -678,7 +750,7 @@ export function LoanXRayScreen() {
           animate="animate"
           exit="exit"
           transition={screenTransition(reduceMotion)}
-          className="px-4 pt-5 pb-28 sm:px-12 sm:pt-6 xl:pb-12"
+          className="mx-auto w-full max-w-[1120px] px-4 pt-5 pb-28 sm:px-8 sm:pt-6 xl:pb-12"
         >
           <FieldReviewWorkspace
             key={reviewVersion}
