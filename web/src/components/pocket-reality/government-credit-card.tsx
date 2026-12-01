@@ -1,10 +1,12 @@
 "use client";
 
 import * as React from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowUpRight, Landmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatINR } from "@/lib/math";
 import { shouldShowGovtMatcher, compareSchemes, LOAN_PURPOSE_OPTIONS, type LoanPurpose, type YesNo } from "@/lib/schemes";
+import { expandMotion } from "@/lib/motion-presets";
 import type { FoirZone } from "@/lib/survival";
 
 interface GovernmentCreditCardProps {
@@ -25,6 +27,7 @@ export function GovernmentCreditCard({
   const [purpose, setPurpose] = React.useState<LoanPurpose | null>(null);
   const [newActivity, setNewActivity] = React.useState<YesNo>("yes");
   const [hasDocument, setHasDocument] = React.useState<YesNo>("yes");
+  const reduceMotion = useReducedMotion();
 
   const visible = shouldShowGovtMatcher({ apr, foirZone });
   if (!visible) return null;
@@ -71,7 +74,7 @@ export function GovernmentCreditCard({
     <section
       aria-labelledby="govt-matcher-heading"
       data-testid="govt-matcher"
-      className="surface-card p-5 sm:p-7"
+      className="surface-card scroll-mt-24 p-5 sm:p-7"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -98,7 +101,7 @@ export function GovernmentCreditCard({
             aria-pressed={purpose === option.id}
             data-testid={`govt-purpose-${option.id}`}
             onClick={() => setPurpose(option.id)}
-            className={`min-h-12 rounded-pill px-4 text-[12px] font-medium ${
+            className={`min-h-12 rounded-pill px-4 text-[12px] font-medium transition-transform duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none ${
               purpose === option.id
                 ? "border-ink bg-ink text-on-ink hover:bg-ink-hover"
                 : "border-hairline bg-surface text-ink hover:bg-sandbox"
@@ -109,8 +112,15 @@ export function GovernmentCreditCard({
         ))}
       </div>
 
-      {purpose && (
-        <div className="mt-6 border-t border-divider pt-5">
+      <AnimatePresence initial={false}>
+        {purpose && (
+          <motion.div
+            key="govt-detail"
+            {...expandMotion(reduceMotion)}
+            style={{ transformOrigin: "top center" }}
+            className="overflow-hidden"
+          >
+            <div className="mt-6 border-t border-divider pt-5">
           <p className="eyebrow">Two screening answers</p>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             <YesNoToggle
@@ -196,8 +206,10 @@ export function GovernmentCreditCard({
             This is not an eligibility decision, not an approval and not financial advice — verify the
             scheme&apos;s official conditions before applying.
           </p>
-        </div>
-      )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }
@@ -226,7 +238,7 @@ function YesNoToggle({
             variant="outline"
             aria-pressed={value === answer}
             onClick={() => onChange(answer)}
-            className={`min-h-12 min-w-[72px] rounded-[10px] px-4 text-[12px] ${
+            className={`min-h-12 min-w-[72px] rounded-[10px] px-4 text-[12px] transition-transform duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none ${
               value === answer
                 ? "border-ink bg-ink text-on-ink hover:bg-ink-hover"
                 : "border-hairline bg-surface text-ink hover:bg-field"

@@ -1,9 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Download } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Check, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buildAuditReportText, type AuditReportInput } from "@/lib/audit-report";
+import { iconSwapMotion } from "@/lib/motion-presets";
 
 function downloadTextFile(filename: string, text: string): void {
   const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
@@ -22,6 +24,8 @@ function downloadTextFile(filename: string, text: string): void {
 
 export function ReportCard({ input }: { input: AuditReportInput }) {
   const [status, setStatus] = React.useState("");
+  const [saved, setSaved] = React.useState(false);
+  const reduceMotion = useReducedMotion();
   const text = React.useMemo(() => {
     try {
       return buildAuditReportText(input);
@@ -33,13 +37,16 @@ export function ReportCard({ input }: { input: AuditReportInput }) {
   const download = () => {
     if (!text) {
       setStatus("The summary could not be prepared on this device.");
+      setSaved(false);
       return;
     }
     try {
       downloadTextFile("arthacheck-audit-summary.txt", text);
-      setStatus("Summary saved. It carries no salary, identifiers or raw documents.");
+      setStatus("Download started — check your downloads folder. The file carries no salary, identifiers or raw documents.");
+      setSaved(true);
     } catch {
-      setStatus("The summary could not be saved on this device.");
+      setStatus("The download could not be started on this device.");
+      setSaved(false);
     }
   };
 
@@ -47,7 +54,7 @@ export function ReportCard({ input }: { input: AuditReportInput }) {
     <section
       aria-labelledby="report-heading"
       data-testid="report-card"
-      className="surface-card p-5 sm:p-7"
+      className="surface-card scroll-mt-24 p-5 sm:p-7"
     >
       <p className="eyebrow">Take it with you</p>
       <h2
@@ -69,8 +76,17 @@ export function ReportCard({ input }: { input: AuditReportInput }) {
           data-testid="download-report"
           className="min-h-12 rounded-[14px] bg-ink px-5 text-[13px] text-on-ink hover:bg-ink-hover"
         >
-          <Download className="size-4" aria-hidden="true" />
-          Download .txt summary
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={saved ? "saved" : "download"}
+              {...iconSwapMotion(reduceMotion)}
+              className="flex items-center"
+              aria-hidden="true"
+            >
+              {saved ? <Check className="size-4" /> : <Download className="size-4" />}
+            </motion.span>
+          </AnimatePresence>
+          {saved ? "Started — check your downloads" : "Download .txt summary"}
         </Button>
       </div>
       <p aria-live="polite" className="mt-2 text-[12px] text-muted-ink">

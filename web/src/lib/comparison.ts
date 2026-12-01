@@ -87,7 +87,7 @@ export function compareOffers(
     headline = "Both offers cost about the same.";
   } else {
     higherLabel = lowerApr === "left" ? labels.right : labels.left;
-    headline = `${higherLabel} costs ${(displayedAprGap as number).toFixed(1)} points more.`;
+    headline = `${higherLabel} costs ${(displayedAprGap as number).toFixed(1)} percentage points more.`;
   }
 
   return {

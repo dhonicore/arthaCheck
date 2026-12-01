@@ -1,11 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { motion, useReducedMotion } from "motion/react";
-import { FileText, Pencil } from "lucide-react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import { Check, FileText, Pencil } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { confirmAuditApi } from "@/lib/api-client";
-import { pressMotion, riseChild, staggerParent } from "@/lib/motion-presets";
+import {
+  checkPopMotion,
+  pressMotion,
+  progressFillMotion,
+  riseChild,
+  staggerParent,
+} from "@/lib/motion-presets";
 import {
   citationTargetFromField,
   derivedComponentLabel,
@@ -58,6 +64,13 @@ export function FieldReviewWorkspace({
   const selectedField = fieldsByName[selected];
   const selectedTarget = citationTargetFromField(selected, selectedField, sourceType);
   const selectedComponents = derivedComponents(selectedField?.source);
+
+  // Required-field progress (display only — gating unchanged in confirm()).
+  // A field counts as ready when its draft parses to a number.
+  const requiredReady = REQUIRED_FIELD_NAMES.filter(
+    (name) => parseCorrection(drafts[name] ?? "") !== null,
+  ).length;
+  const requiredTotal = REQUIRED_FIELD_NAMES.length;
 
   const confirm = async () => {
     setError(null);
@@ -120,8 +133,36 @@ export function FieldReviewWorkspace({
             {audit.source_label}
           </span>
         </div>
-        <p className="mt-4 text-[12px] font-medium text-amber-ink">
-          Tap to verify before the math runs. Only the three loan figures can block the calculation.
+        <div
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={requiredTotal}
+          aria-valuenow={requiredReady}
+          aria-label={`${requiredReady} of ${requiredTotal} required figures ready`}
+          className="mt-4"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[12px] font-medium text-amber-ink" aria-live="polite">
+              {requiredReady} of {requiredTotal} required ready — tap to verify before the math runs.
+            </p>
+            <p className="tabular-figures shrink-0 text-[11px] text-muted-ink">
+              {requiredReady}/{requiredTotal}
+            </p>
+          </div>
+          <div
+            aria-hidden="true"
+            className="mt-2 h-1 overflow-hidden rounded-full bg-sandbox"
+          >
+            <motion.div
+              className="h-full w-full origin-left rounded-full bg-mint"
+              initial={false}
+              {...progressFillMotion(reduceMotion, requiredReady / requiredTotal)}
+            />
+          </div>
+        </div>
+        <p className="mt-3 text-[11px] leading-relaxed text-muted-ink">
+          Only the three loan figures can block the calculation. Detected personal data was
+          redacted locally — redaction, not guaranteed anonymization.
         </p>
       </div>
 
@@ -154,7 +195,7 @@ export function FieldReviewWorkspace({
                         </label>
                         <span
                           data-testid={`field-state-${name}`}
-                          className={`rounded-pill px-2 py-0.5 text-[10px] font-medium tracking-[0.02em] ${
+                          className={`inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-[10px] font-medium tracking-[0.02em] ${
                             state === "Verify"
                               ? "bg-amber-tint text-amber-ink"
                               : state === "Confident"
@@ -162,6 +203,18 @@ export function FieldReviewWorkspace({
                                 : "bg-sandbox text-muted-ink"
                           }`}
                         >
+                          {state === "Confident" && !reduceMotion ? (
+                            <motion.span
+                              key={`check-${name}`}
+                              {...checkPopMotion(reduceMotion)}
+                              className="flex items-center"
+                              aria-hidden="true"
+                            >
+                              <Check className="size-2.5" />
+                            </motion.span>
+                          ) : state === "Confident" ? (
+                            <Check className="size-2.5" aria-hidden="true" />
+                          ) : null}
                           {state}
                         </span>
                         {edited && (
@@ -260,7 +313,16 @@ export function FieldReviewWorkspace({
         </div>
 
         <aside className="hidden border-l border-hairline bg-field/40 px-5 py-6 lg:block">
-          <div className="sticky top-6">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={selected}
+              initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -6 }}
+              transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+              style={{ transformOrigin: "top left" }}
+              className="sticky top-6"
+            >
             <h3 className="text-[14px] font-semibold text-ink">Source evidence</h3>
             <p className="mt-1 text-[12px] leading-relaxed text-label">{FIELD_LABELS[selected]}</p>
             <p className="tabular-figures mt-3 font-serif text-[30px] leading-none text-ink">
@@ -295,11 +357,18 @@ export function FieldReviewWorkspace({
               </>
             ) : (
               <>
-                <blockquote className="mt-4 border-l-2 border-ink/20 pl-4 font-serif text-[17px] leading-[1.4] text-ink">
+                <motion.blockquote
+                  key={selectedTarget.clauseQuote ?? "no-quote"}
+                  initial={false}
+                  animate={{ opacity: 1 }}
+                  layout={!reduceMotion}
+                  style={{ transformOrigin: "left center" }}
+                  className="mt-4 border-l-2 border-ink/20 pl-4 font-serif text-[17px] leading-[1.4] text-ink"
+                >
                   {selectedTarget.clauseQuote
                     ? `“${selectedTarget.clauseQuote}”`
                     : "No exact quote was captured for this field."}
-                </blockquote>
+                </motion.blockquote>
                 <motion.button
                   type="button"
                   onClick={() => onOpenCitation(selectedTarget)}
@@ -315,7 +384,8 @@ export function FieldReviewWorkspace({
                 </p>
               </>
             )}
-          </div>
+            </motion.div>
+          </AnimatePresence>
         </aside>
       </div>
 

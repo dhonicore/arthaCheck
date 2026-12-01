@@ -1,8 +1,8 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
-import { pressMotion } from "@/lib/motion-presets";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { expandMotion, pressMotion } from "@/lib/motion-presets";
 import { AnimatedFigure } from "./spring-figure";
 import { AprTiltCard } from "./apr-tilt-card";
 import { JargonTooltip } from "@/components/ui/jargon-tooltip";
@@ -88,9 +88,11 @@ export function AprPanel({
       paused={transitionLocked}
     >
       {({ figureStyle, infoStyle, glareBackground, glareOpacity }) => (
-        <section
+        <motion.section
           aria-labelledby="true-apr-heading"
-          className="dark-card relative overflow-hidden p-7 sm:p-9"
+          layout={!reduceMotion}
+          transition={reduceMotion ? { duration: 0 } : SHARED_APR_SPRING}
+          className={`dark-card relative overflow-hidden ${aprKnown ? "p-7 sm:p-9" : "p-6 sm:p-7"}`}
         >
           <motion.div style={figureStyle} className="will-change-transform">
             <p
@@ -116,7 +118,10 @@ export function AprPanel({
                   <span className="font-serif text-[48px] leading-none text-apr-muted sm:text-[56px]">%</span>
                 </>
               ) : (
-                <span className="font-serif text-[96px] leading-none tracking-[-0.04em] text-apr-muted sm:text-[112px]">
+                <span
+                  aria-label="True APR unavailable"
+                  className="font-serif text-[64px] leading-none tracking-[-0.04em] text-apr-muted sm:text-[72px]"
+                >
                   —
                 </span>
               )}
@@ -166,42 +171,50 @@ export function AprPanel({
             </div>
 
             {variant === "live" && (
-              <>
-                <dl className="mt-7 grid grid-cols-2 gap-4 border-t border-white/10 pt-6">
-                  <div className="min-w-0">
-                    <dt className="text-[12px] text-apr-muted">Cash in hand</dt>
-                    <dd className="mt-1.5 truncate text-[20px] font-medium text-light">
-                      {fieldsReady && result ? (
-                        <AnimatedFigure value={result.netCash} formatter={formatINR} />
-                      ) : (
-                        <span className="tabular-figures">—</span>
-                      )}
-                    </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="text-[12px] text-apr-muted">You pay back</dt>
-                    <dd className="mt-1.5 truncate text-[20px] font-medium text-light">
-                      {fieldsReady && result ? (
-                        <AnimatedFigure value={result.totalPayback} formatter={formatINR} />
-                      ) : (
-                        <span className="tabular-figures">—</span>
-                      )}
-                    </dd>
-                  </div>
-                </dl>
+              <AnimatePresence initial={false}>
+                {aprKnown && (
+                  <motion.div
+                    key="apr-live-metrics"
+                    {...expandMotion(reduceMotion)}
+                    className="overflow-hidden"
+                  >
+                    <dl className="mt-7 grid grid-cols-2 gap-4 border-t border-white/10 pt-6">
+                      <div className="min-w-0">
+                        <dt className="text-[12px] text-apr-muted">Cash in hand</dt>
+                        <dd className="mt-1.5 truncate text-[20px] font-medium text-light">
+                          {fieldsReady && result ? (
+                            <AnimatedFigure value={result.netCash} formatter={formatINR} />
+                          ) : (
+                            <span className="tabular-figures">—</span>
+                          )}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-[12px] text-apr-muted">You pay back</dt>
+                        <dd className="mt-1.5 truncate text-[20px] font-medium text-light">
+                          {fieldsReady && result ? (
+                            <AnimatedFigure value={result.totalPayback} formatter={formatINR} />
+                          ) : (
+                            <span className="tabular-figures">—</span>
+                          )}
+                        </dd>
+                      </div>
+                    </dl>
 
-                <motion.button
-                  type="button"
-                  data-testid="see-full-receipt"
-                  onClick={onOpenReceipt}
-                  disabled={!fieldsReady}
-                  {...pressMotion(reduceMotion)}
-                  className="mt-7 flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-light text-[15px] font-medium text-light-ink transition-colors hover:bg-light-hover focus-visible:border-light focus-visible:ring-2 focus-visible:ring-light/30 disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  See full receipt
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </motion.button>
-              </>
+                    <motion.button
+                      type="button"
+                      data-testid="see-full-receipt"
+                      onClick={onOpenReceipt}
+                      disabled={!fieldsReady}
+                      {...pressMotion(reduceMotion)}
+                      className="mt-7 flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-light text-[15px] font-medium text-light-ink transition-colors hover:bg-light-hover focus-visible:border-light focus-visible:ring-2 focus-visible:ring-light/30 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      See full receipt
+                      <ArrowRight className="size-4" aria-hidden="true" />
+                    </motion.button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             )}
           </motion.div>
 
@@ -210,7 +223,7 @@ export function AprPanel({
             style={{ background: glareBackground, opacity: glareOpacity }}
             className="pointer-events-none absolute inset-0"
           />
-        </section>
+        </motion.section>
       )}
     </AprTiltCard>
   );
@@ -220,6 +233,7 @@ export function AprPanel({
   return (
     <motion.div
       layoutId={layoutId}
+      layout={!reduceMotion}
       data-testid="apr-shared-card"
       className={className}
       style={{ borderRadius: "var(--radius-hero)" }}

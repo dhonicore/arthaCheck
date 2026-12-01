@@ -30,14 +30,13 @@ describe("scan offer processing feedback", () => {
     const html = render(true);
     expect(html).toContain("Analyzing…");
     expect(html).toContain("scan-processing-status");
-    expect(html).toContain("Document received");
-    expect(html).toContain("Extracting text");
-    expect(html).toContain("Checking loan terms");
-    expect(html).toContain("Reviewing clauses");
-    // Honest states only: extraction done, terms active, clauses pending.
+    expect(html).toContain("Extract text locally");
+    expect(html).toContain("Redact detected PII locally");
+    expect(html).toContain("Audit sanitized terms");
+    // Honest states only: extraction + redaction done, audit active.
     expect(html).toContain('data-testid="scan-stage-0" data-state="done"');
+    expect(html).toContain('data-testid="scan-stage-1" data-state="done"');
     expect(html).toContain('data-testid="scan-stage-2" data-state="active"');
-    expect(html).toContain('data-testid="scan-stage-3" data-state="pending"');
     // Duplicate submission stays disabled while processing.
     expect(html).toContain("disabled");
   });

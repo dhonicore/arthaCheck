@@ -14,7 +14,6 @@ import { ScanOfferTab } from "./scan-offer-tab";
 import { ManualForm, EMPTY_MANUAL_VALUES, SAMPLE_MANUAL_VALUES, type ManualValues } from "./manual-form";
 import { KfsDiffPanel } from "./kfs-diff-panel";
 import { SegmentedTabs, SegmentedPanel } from "./segmented-tabs";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Logomark } from "./logomark";
 import { AprPanel } from "./apr-panel";
 import { MobileResultBar, useOutOfView } from "./mobile-result-bar";
@@ -23,7 +22,7 @@ import { RbiAuditPanel } from "./rbi-audit-panel";
 import { ClauseViewer } from "./clause-viewer";
 import { calculateReceipt, type ReceiptInputs } from "@/lib/receipt";
 import { canCalculateLoan, enteredField } from "@/lib/values";
-import { auditBudgetHref } from "@/lib/routes";
+import { auditBudgetHref, budgetRouteHref } from "@/lib/routes";
 import { auditDocumentApi, computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
 import { auditResponseFlags, toLoanResult } from "@/lib/m8-adapters";
 import {
@@ -62,6 +61,94 @@ const AUDIT_FIELD_FOR_MANUAL: Record<keyof ManualValues, ReviewFieldName | null>
   deductions: "deductions",
   advertisedRate: "advertised_rate",
 };
+
+/** Mobile receipt sticky: affordability first, edit second.
+ *  Hides while a breakdown input holds focus so the bar never covers the
+ *  keyboard or an unfocused control beneath it. Interruptible slide. */
+function ReceiptStickyBar({
+  emi,
+  principal,
+  tenure,
+  deductions,
+  apr,
+  onEdit,
+}: {
+  emi: number | null;
+  principal: number | null;
+  tenure: number | null;
+  deductions: number | null;
+  apr: number | null;
+  onEdit: () => void;
+}) {
+  const reduceMotion = useReducedMotionSafe();
+  const [inputFocused, setInputFocused] = React.useState(false);
+
+  React.useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        setInputFocused(true);
+      }
+    };
+    const onFocusOut = () => setInputFocused(false);
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
+
+  const href =
+    emi !== null
+      ? budgetRouteHref(emi, { principal, tenure, deductions, apr })
+      : null;
+  if (inputFocused) return null;
+
+  return (
+    <AnimatePresence initial={false}>
+      {!inputFocused && (
+        <motion.div
+          key="receipt-sticky"
+          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
+          transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
+          className="flex items-center gap-2"
+        >
+          {href ? (
+            <a
+              href={href}
+              data-testid="sticky-budget-cta"
+              className="flex h-[52px] flex-1 items-center justify-center rounded-[14px] bg-ink px-4 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+            >
+              Check affordability →
+            </a>
+          ) : (
+            <span className="flex h-[52px] flex-1 items-center justify-center rounded-[14px] bg-ink/40 px-4 text-[15px] font-medium text-on-ink">
+              Enter loan figures first
+            </span>
+          )}
+          <motion.button
+            type="button"
+            data-testid="edit-loan-bar"
+            onClick={onEdit}
+            {...pressMotion(reduceMotion)}
+            className="flex h-[52px] shrink-0 items-center justify-center rounded-[14px] border border-hairline bg-surface px-5 text-[15px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
+          >
+            Edit loan
+          </motion.button>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
 
 export function LoanXRayScreen() {
   const [view, setView] = React.useState<View>("entry");
@@ -421,20 +508,6 @@ export function LoanXRayScreen() {
                     ? "Calculation unavailable — the backend could not be reached."
                     : "Local calculation — verifying with the Python engine…"}
           </p>
-          {auditing && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="mb-4 rounded-[16px] border border-hairline bg-surface p-5"
-            >
-              <p className="text-[13px] font-medium text-ink">Auditing the sanitized copy…</p>
-              <div className="mt-3 space-y-2">
-                <Skeleton className="h-3 w-2/3" />
-                <Skeleton className="h-3 w-1/2" />
-                <Skeleton className="h-3 w-3/4" />
-              </div>
-            </div>
-          )}
           {auditError && (
             <div
               role="alert"
@@ -454,7 +527,7 @@ export function LoanXRayScreen() {
                 </h1>
                 <p className="mt-2.5 max-w-[560px] text-[16px] leading-[1.5] text-muted-ink">
                   {tab === "scan"
-                    ? "Drop the offer or paste the message. Nothing leaves this device."
+                    ? "Drop the offer or paste the message. PII is redacted on this device; only sanitized text is audited."
                     : "Three numbers from the offer are enough to begin."}
                 </p>
               </header>
@@ -556,30 +629,29 @@ export function LoanXRayScreen() {
             </div>
           </div>
 
-          <motion.button
+          <button
             type="button"
             onClick={() =>
               auditResponse ? setView("audit") : ((setTab("scan"), setView("entry")))
             }
-            {...pressMotion(reduceMotion)}
-            className="mt-6 inline-flex min-h-12 items-center rounded-[12px] border border-hairline bg-surface px-4 text-[13px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
+            data-testid="audit-cta-link"
+            className="mt-6 inline-flex min-h-12 items-center gap-1.5 self-start px-1 text-left text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none"
           >
-            {auditResponse ? "See RBI red flags" : "Run the RBI red-flag audit"}
-          </motion.button>
+            {auditResponse ? "See RBI red flags →" : "Run the RBI red-flag audit →"}
+          </button>
 
           <div
-            className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas-tint px-4 pt-4 backdrop-blur-sm xl:hidden"
-            style={{ paddingBottom: "max(28px, env(safe-area-inset-bottom))" }}
+            className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas-tint px-4 pt-3 backdrop-blur-sm xl:hidden"
+            style={{ paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}
           >
-            <motion.button
-              type="button"
-              data-testid="edit-loan-bar"
-              onClick={editLoan}
-              {...pressMotion(reduceMotion)}
-              className="flex h-[52px] w-full items-center justify-center rounded-[14px] bg-ink text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
-            >
-              Edit loan
-            </motion.button>
+            <ReceiptStickyBar
+              emi={verified ? inputs.emi : null}
+              principal={verified ? inputs.principal : null}
+              tenure={verified ? inputs.tenure : null}
+              deductions={verified ? inputs.deductions : null}
+              apr={result?.trueApr ?? null}
+              onEdit={editLoan}
+            />
           </div>
         </motion.main>
       )}
@@ -635,7 +707,12 @@ export function LoanXRayScreen() {
 
           <AnimatePresence initial={false}>
             {findingsOpen && (
-              <motion.div key="findings" {...expandMotion(reduceMotion)} className="overflow-hidden">
+              <motion.div
+                key="findings"
+                {...expandMotion(reduceMotion)}
+                style={{ transformOrigin: "top center" }}
+                className="overflow-hidden"
+              >
                 <div className="mt-6">
                   <RbiAuditPanel
                     flags={auditResponseFlags(auditResponse)}

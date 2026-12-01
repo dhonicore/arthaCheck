@@ -15,7 +15,7 @@ import {
   type DeductionRow,
   type ReceiptInputs,
 } from "@/lib/receipt";
-import { expandMotion, pressMotion } from "@/lib/motion-presets";
+import { expandMotion, pressMotion, riseChild, staggerParent } from "@/lib/motion-presets";
 
 interface ReceiptCardProps {
   inputs: ReceiptInputs;
@@ -57,14 +57,14 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
       </h2>
 
       <div className="surface-card divide-y divide-divider px-5 py-1.5 sm:px-7">
-        <div className="flex items-baseline justify-between gap-4 py-4">
+        <motion.div layout={!reduceMotion} className="flex items-baseline justify-between gap-4 py-4">
           <p className="text-[14px] text-muted-ink">Sanctioned</p>
           <p className="tabular-figures text-[16px] font-medium text-ink sm:text-[17px]">
             {value(inputs.principal)}
           </p>
-        </div>
+        </motion.div>
 
-        <div className="flex items-baseline justify-between gap-4 py-4">
+        <motion.div layout={!reduceMotion} className="flex items-baseline justify-between gap-4 py-4">
           <p className="text-[14px] text-muted-ink">Cash in hand</p>
           <p
             className={`tabular-figures text-[16px] font-medium sm:text-[17px] ${
@@ -77,9 +77,9 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
               "—"
             )}
           </p>
-        </div>
+        </motion.div>
 
-        <div className="flex items-baseline justify-between gap-4 py-4">
+        <motion.div layout={!reduceMotion} className="flex items-baseline justify-between gap-4 py-4">
           <p className="text-[14px] text-muted-ink">Deducted upfront</p>
           <p
             className={`tabular-figures text-[16px] font-medium sm:text-[17px] ${
@@ -92,9 +92,9 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
                 : formatINR(0)
               : "—"}
           </p>
-        </div>
+        </motion.div>
 
-        <div className="flex items-baseline justify-between gap-4 py-4">
+        <motion.div layout={!reduceMotion} className="flex items-baseline justify-between gap-4 py-4">
           <p className="text-[14px] text-muted-ink">You pay back</p>
           <p className="tabular-figures text-[16px] font-medium text-ink sm:text-[17px]">
             {result ? (
@@ -103,7 +103,7 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
               "—"
             )}
           </p>
-        </div>
+        </motion.div>
       </div>
 
       <div>
@@ -129,14 +129,29 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
             <motion.div
               id="receipt-deductions"
               {...expandMotion(reduceMotion)}
+              style={{ transformOrigin: "top center" }}
               className="overflow-hidden"
             >
-              <div className="surface-card mt-2 space-y-5 p-5 sm:p-7">
-                <p className="text-[12px] leading-relaxed text-muted-ink">
+              <motion.div
+                aria-hidden="true"
+                initial={reduceMotion ? false : { scaleY: 0, opacity: 0 }}
+                animate={{ scaleY: 1, opacity: 1 }}
+                exit={reduceMotion ? { opacity: 0 } : { scaleY: 0, opacity: 0 }}
+                transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+                style={{ transformOrigin: "top center" }}
+                className="mx-auto h-4 w-px bg-hairline"
+              />
+              <motion.div
+                className="surface-card mt-2 space-y-5 p-5 sm:p-7"
+                variants={staggerParent(reduceMotion)}
+                initial="initial"
+                animate="animate"
+              >
+                <motion.p variants={riseChild(reduceMotion)} className="text-[12px] leading-relaxed text-muted-ink">
                   Optional detail. The total above uses the upfront deductions you entered.
-                </p>
+                </motion.p>
 
-                <div className="grid gap-4 sm:grid-cols-2">
+                <motion.div variants={riseChild(reduceMotion)} className="grid gap-4 sm:grid-cols-2">
                   {rows
                     .filter((row) => EDITABLE_KEYS.includes(row.key as DeductionKey))
                     .map((row: DeductionRow) => {
@@ -154,9 +169,9 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
                         />
                       );
                     })}
-                </div>
+                </motion.div>
 
-                <div className="border-t border-divider">
+                <motion.div variants={riseChild(reduceMotion)} className="border-t border-divider">
                   {gstRow && (
                     <div className="flex min-h-[46px] items-center justify-between gap-3 border-b border-divider px-1">
                       <span className="text-[13px] text-muted-ink">{gstRow.label}</span>
@@ -173,21 +188,21 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
                       </span>
                     </div>
                   )}
-                </div>
+                </motion.div>
 
                 {gstRow && gstRow.amount === 0 && (
-                  <p className="text-[12px] leading-relaxed text-placeholder">
+                  <motion.p variants={riseChild(reduceMotion)} className="text-[12px] leading-relaxed text-placeholder">
                     GST is 18% of the processing fee you enter.
-                  </p>
+                  </motion.p>
                 )}
 
                 {overflow > 0 && (
-                  <p role="alert" className="text-[12px] leading-relaxed text-danger">
+                  <motion.p variants={riseChild(reduceMotion)} role="alert" className="text-[12px] leading-relaxed text-danger">
                     Itemised charges exceed the entered deduction total by {formatINR(overflow)}.
                     The receipt still uses the total you entered.
-                  </p>
+                  </motion.p>
                 )}
-              </div>
+              </motion.div>
             </motion.div>
           )}
         </AnimatePresence>
@@ -210,9 +225,9 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
         data-testid="edit-loan"
         onClick={onEdit}
         {...pressMotion(reduceMotion)}
-        className="hidden h-[52px] w-full items-center justify-center rounded-[14px] bg-ink text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none xl:flex"
+        className="hidden h-[52px] w-full items-center justify-center rounded-[14px] border border-hairline bg-surface text-[15px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none xl:flex"
       >
-        Edit loan
+        Edit loan figures
       </motion.button>
     </section>
   );

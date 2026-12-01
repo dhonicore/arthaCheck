@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Download, Pause, Play, Share2 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Check, Download, Pause, Play, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { sharePlainText, type ShareData } from "@/lib/actions";
 import {
@@ -10,11 +11,14 @@ import {
   VERNACULAR_OPTIONS,
   type VernacularId,
 } from "@/lib/vernacular";
+import { iconSwapMotion } from "@/lib/motion-presets";
 
 export function FamilyVerdictCard({ data }: { data: ShareData }) {
   const [activeLanguage, setActiveLanguage] = React.useState<VernacularId | null>(null);
   const [audioState, setAudioState] = React.useState<"idle" | "playing" | "unavailable">("idle");
   const [shareStatus, setShareStatus] = React.useState("");
+  const [shared, setShared] = React.useState(false);
+  const reduceMotion = useReducedMotion();
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
 
   const stopAudio = React.useCallback(() => {
@@ -147,7 +151,8 @@ export function FamilyVerdictCard({ data }: { data: ShareData }) {
 
       if (typeof navigator !== "undefined" && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], text: sharePlainText(data) });
-        setShareStatus("Shared via your device.");
+        setShareStatus("Shared via your device. Salary was never included.");
+        setShared(true);
         return;
       }
 
@@ -159,9 +164,11 @@ export function FamilyVerdictCard({ data }: { data: ShareData }) {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      setShareStatus("Verdict image saved. Salary is not shown.");
+      setShareStatus("Verdict image download started. Salary is not shown.");
+      setShared(true);
     } catch {
       setShareStatus("Could not create the image on this device.");
+      setShared(false);
     }
   };
 
@@ -169,7 +176,7 @@ export function FamilyVerdictCard({ data }: { data: ShareData }) {
     <section
       aria-labelledby="family-verdict-heading"
       data-testid="family-verdict-card"
-      className="surface-card p-5 sm:p-7"
+      className="surface-card scroll-mt-24 p-5 sm:p-7"
     >
       <p className="eyebrow">Family verdict</p>
       <h2
@@ -257,8 +264,17 @@ export function FamilyVerdictCard({ data }: { data: ShareData }) {
           onClick={shareVerdict}
           className="min-h-12 rounded-[14px] bg-ink px-5 text-[13px] text-on-ink hover:bg-ink-hover"
         >
-          <Share2 className="size-4" aria-hidden="true" />
-          Share Verdict Image
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={shared ? "shared" : "share"}
+              {...iconSwapMotion(reduceMotion)}
+              className="flex items-center"
+              aria-hidden="true"
+            >
+              {shared ? <Check className="size-4" /> : <Share2 className="size-4" />}
+            </motion.span>
+          </AnimatePresence>
+          {shared ? "Shared — salary never included" : "Share Verdict Image"}
         </Button>
         <p aria-live="polite" className="mt-2 text-[12px] text-muted-ink">
           {shareStatus || "WhatsApp-ready PNG · shows only Cash in Hand, Total Interest and Safety Rating."}

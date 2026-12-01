@@ -1,6 +1,8 @@
 "use client";
 
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { formatINR, formatPercent, type LoanResult } from "@/lib/math";
+import { checkPopMotion } from "@/lib/motion-presets";
 import {
   compareOffers,
   formatCostPerHundred,
@@ -26,13 +28,20 @@ interface Metric {
   lower?: "left" | "right" | null;
 }
 
-function LowerAprBadge({ className }: { className?: string }) {
+function LowerAprBadge({ side, slot }: { side: "left" | "right"; slot: "head" | "row" }) {
+  const reduceMotion = useReducedMotion();
   return (
-    <span
-      className={`inline-flex items-center rounded-pill bg-mint-tint px-2.5 py-[3px] text-[12px] font-medium text-mint-ink ${className ?? ""}`}
-    >
-      Lower APR
-    </span>
+    <AnimatePresence mode="popLayout" initial={false}>
+      <motion.span
+        key={`lower-apr-${side}`}
+        layoutId={`lower-apr-badge-${slot}`}
+        layout={!reduceMotion}
+        {...checkPopMotion(reduceMotion)}
+        className="inline-flex items-center rounded-pill bg-mint-tint px-2.5 py-[3px] text-[12px] font-medium text-mint-ink"
+      >
+        Lower APR
+      </motion.span>
+    </AnimatePresence>
   );
 }
 
@@ -98,7 +107,10 @@ export function KfsDiffSummary({
           !comparison.sameApr ? (
             <>
               {comparison.higherLabel} costs{" "}
-              <em className="italic">{comparison.displayedAprGap.toFixed(1)} points</em> more.
+              <em className="italic">
+                {comparison.displayedAprGap.toFixed(1)} percentage points
+              </em>{" "}
+              more.
             </>
           ) : (
             comparison.headline
@@ -124,18 +136,22 @@ export function KfsDiffSummary({
       </header>
 
       <div className="surface-card overflow-hidden">
-        <div className="hidden grid-cols-[1.6fr_1fr_1fr] items-center px-8 py-[18px] sm:grid">
+        <div className="hidden grid-cols-[1.6fr_1fr_1fr] items-center gap-0 px-8 py-[18px] sm:grid">
           <span className="sr-only">Metric</span>
-          <span className="flex flex-wrap items-center gap-1 text-[13px] font-medium text-label">
+          <span className="flex flex-wrap items-center gap-1.5 text-left text-[13px] font-medium text-label">
             {leftLabel}
             {comparison.lowerApr === "left" && (
-              <LowerAprBadge className="hidden sm:inline-flex" />
+              <span className="hidden sm:inline-flex">
+                <LowerAprBadge side="left" slot="head" />
+              </span>
             )}
           </span>
-          <span className="flex flex-wrap items-center gap-1 text-[13px] font-medium text-label">
+          <span className="flex flex-wrap items-center gap-1.5 text-left text-[13px] font-medium text-label">
             {rightLabel}
             {comparison.lowerApr === "right" && (
-              <LowerAprBadge className="hidden sm:inline-flex" />
+              <span className="hidden sm:inline-flex">
+                <LowerAprBadge side="right" slot="head" />
+              </span>
             )}
           </span>
         </div>
@@ -149,41 +165,49 @@ export function KfsDiffSummary({
               key={metric.key}
               className="grid gap-3 border-t border-divider px-5 py-5 sm:grid-cols-[1.6fr_1fr_1fr] sm:items-center sm:gap-0 sm:px-8 sm:py-[18px]"
             >
-              <p className="text-[14px] font-normal text-label sm:text-[16px]">{metric.label}</p>
+              <p className="text-left text-[14px] font-normal text-label sm:text-[16px]">{metric.label}</p>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 sm:block">
+              <div className="flex flex-wrap items-center justify-between gap-3 sm:block sm:justify-start">
                 <span className="text-[12px] text-muted-ink sm:hidden">{leftLabel}</span>
-                <span className="flex flex-wrap items-center gap-2">
+                <span className="flex flex-wrap items-center gap-2 text-left">
                   <span
                     className={
                       isApr
-                        ? `font-serif text-[40px] leading-none tracking-[-0.03em] sm:text-[44px] ${
+                        ? `font-serif text-[40px] leading-none tracking-[-0.03em] tabular-nums sm:text-[44px] ${
                             leftLower ? "text-mint-ink" : "text-ink"
                           }`
-                        : "tabular-figures text-[16px] font-normal text-ink"
+                        : "tabular-figures text-left text-[16px] font-normal text-ink"
                     }
                   >
                     {metric.left}
                   </span>
-                  {leftLower && <LowerAprBadge className="sm:hidden" />}
+                  {leftLower && (
+                    <span className="sm:hidden">
+                      <LowerAprBadge side="left" slot="row" />
+                    </span>
+                  )}
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 sm:block">
+              <div className="flex flex-wrap items-center justify-between gap-3 sm:block sm:justify-start">
                 <span className="text-[12px] text-muted-ink sm:hidden">{rightLabel}</span>
-                <span className="flex flex-wrap items-center gap-2">
+                <span className="flex flex-wrap items-center gap-2 text-left">
                   <span
                     className={
                       isApr
-                        ? `font-serif text-[40px] leading-none tracking-[-0.03em] sm:text-[44px] ${
+                        ? `font-serif text-[40px] leading-none tracking-[-0.03em] tabular-nums sm:text-[44px] ${
                             rightLower ? "text-mint-ink" : "text-ink"
                           }`
-                        : "tabular-figures text-[16px] font-normal text-ink"
+                        : "tabular-figures text-left text-[16px] font-normal text-ink"
                     }
                   >
                     {metric.right}
                   </span>
-                  {rightLower && <LowerAprBadge className="sm:hidden" />}
+                  {rightLower && (
+                    <span className="sm:hidden">
+                      <LowerAprBadge side="right" slot="row" />
+                    </span>
+                  )}
                 </span>
               </div>
             </div>

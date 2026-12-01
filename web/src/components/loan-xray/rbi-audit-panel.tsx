@@ -1,8 +1,10 @@
 "use client";
 
+import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, ArrowRight, Check, ShieldAlert } from "lucide-react";
 import { pressMotion, riseChild, staggerParent } from "@/lib/motion-presets";
+import { useReducedMotionSafe } from "@/lib/motion-presets";
 import { Badge } from "@/components/ui/badge";
 import { JargonTooltip } from "@/components/ui/jargon-tooltip";
 import { RbiFlagCard } from "./rbi-flag-card";
@@ -12,9 +14,9 @@ import type { AuditFlag } from "@/lib/rbi-audit";
 import type { RbiCitationId } from "@/lib/rbi-citations";
 
 const CHECKLIST = [
-  "Stripping PAN, Aadhaar & account numbers locally",
-  "Extracting fee structure & APR schedule",
-  "Auditing against RBI KFS borrower protections",
+  "Extract text locally",
+  "Redact detected PII locally",
+  "Audit sanitized terms",
 ] as const;
 
 interface PanelCheck {
@@ -52,6 +54,42 @@ export function RbiAuditPanel({
 }: RbiAuditPanelProps) {
   const ctaLabel = `Check If My Monthly Budget Can Handle ${emi === null ? "this EMI" : `${formatINR(emi)}/mo`} →`;
   const reduceMotion = useReducedMotion();
+  const reduceMotionSafe = useReducedMotionSafe();
+  const [inputFocused, setInputFocused] = React.useState(false);
+
+  // The verification inputs sit above the findings on mobile: yield the
+  // sticky bar while typing so it never covers a control or the keyboard.
+  React.useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        setInputFocused(true);
+      }
+    };
+    const onFocusOut = () => setInputFocused(false);
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
+
+  // Deterministic conclusion from counts only — no new judgment.
+  const confirmedCount = flags.filter((flag) => flag.status === "confirmed").length;
+  const verifyCount =
+    flags.filter((flag) => flag.status === "potential").length +
+    checks.filter((check) => check.status === "potential").length;
+  const conclusion =
+    flags.length === 0 && checks.every((check) => check.status !== "confirmed")
+      ? "No red-flag wording found — still verify the full KFS before signing."
+      : `${confirmedCount} confirmed mismatch${confirmedCount === 1 ? "" : "es"} · ${verifyCount} to verify against the document.`;
 
   return (
     <motion.div
@@ -195,42 +233,58 @@ export function RbiAuditPanel({
         )}
       </section>
 
-      <div className="mt-8 flex flex-wrap items-center gap-3">
-        <motion.button
-          type="button"
-          onClick={onBack}
-          {...pressMotion(reduceMotion)}
-          className="inline-flex min-h-12 items-center gap-2 rounded-[12px] border border-hairline bg-surface px-4 text-[13px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
+      <div className="mt-8 space-y-3">
+        <div
+          data-testid="audit-conclusion"
+          className="surface-card flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-4 sm:px-6"
         >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          Back to receipt
-        </motion.button>
-        <motion.button
-          type="button"
-          onClick={onBudget}
-          disabled={emi === null}
-          {...pressMotion(reduceMotion)}
-          className="hidden min-h-12 items-center gap-2 rounded-[12px] bg-ink px-5 text-[13px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:opacity-45 xl:inline-flex"
-        >
-          {ctaLabel}
-        </motion.button>
+          <p className="text-[13px] font-medium text-ink" aria-live="polite">
+            {conclusion}
+          </p>
+          <p className="text-[12px] leading-relaxed text-muted-ink">
+            Next: take the exact clause quotes to the lender, then check affordability.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <motion.button
+            type="button"
+            onClick={onBack}
+            {...pressMotion(reduceMotion)}
+            className="inline-flex min-h-12 items-center gap-2 rounded-[12px] border border-hairline bg-surface px-4 text-[13px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Back to receipt
+          </motion.button>
+          <motion.button
+            type="button"
+            onClick={onBudget}
+            disabled={emi === null}
+            {...pressMotion(reduceMotion)}
+            className="hidden min-h-12 items-center gap-2 rounded-[12px] bg-ink px-5 text-[13px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:opacity-45 xl:inline-flex"
+          >
+            {ctaLabel}
+          </motion.button>
+        </div>
       </div>
 
-      <div
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas-tint px-4 pt-4 backdrop-blur-sm xl:hidden"
-        style={{ paddingBottom: "max(28px, env(safe-area-inset-bottom))" }}
-      >
-        <motion.button
-          type="button"
-          onClick={onBudget}
-          disabled={emi === null}
-          {...pressMotion(reduceMotion)}
-          className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-ink text-[14px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:opacity-45"
+      {!inputFocused && (
+        <div
+          className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas-tint px-4 pt-4 backdrop-blur-sm xl:hidden"
+          style={{ paddingBottom: "max(28px, env(safe-area-inset-bottom))" }}
         >
-          {ctaLabel}
-          <ArrowRight className="size-4" aria-hidden="true" />
-        </motion.button>
-      </div>
+          <motion.button
+            type="button"
+            onClick={onBudget}
+            disabled={emi === null}
+            data-testid="audit-sticky-budget"
+            {...pressMotion(reduceMotionSafe)}
+            className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-ink text-[14px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:opacity-45"
+          >
+            {ctaLabel}
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </motion.button>
+        </div>
+      )}
     </motion.div>
   );
 }

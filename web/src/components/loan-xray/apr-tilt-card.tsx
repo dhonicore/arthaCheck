@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import {
-  animate,
   motion,
   useMotionTemplate,
   useMotionValue,
@@ -57,9 +56,10 @@ interface AprTiltCardProps {
 }
 
 /**
- * Premium interactive 3D float for the hero True APR card only.
- * - Idle float: ±5px vertical (10px travel) over 4.5s, paused on interact.
- * - Tilt: max 6deg per axis, perspective 1200px, spring return.
+ * Interactive 3D tilt for the hero True APR card only.
+ * - Tilt: max 6deg per axis, perspective 1200px, velocity-aware spring return.
+ * - Subtle inner parallax + cursor glare + tilt-linked shadow (transform only).
+ * - No continuous idle floating: card rests; only user motion moves it.
  * - Motion values + springs only; no React state per pointer move.
  * - Disabled on touch devices and prefers-reduced-motion (SSR-safe).
  */
@@ -114,7 +114,7 @@ export function AprTiltCard({ children, className, active = true, paused = false
     damping: 28,
   });
 
-  // Dynamic soft shadow that breathes opposite the tilt.
+  // Dynamic soft shadow that follows the tilt (transform + opacity only).
   const shadowX = useSpring(useTransform(rotateY, [-6, 6], [7, -7]), {
     stiffness: 180,
     damping: 26,
@@ -124,8 +124,8 @@ export function AprTiltCard({ children, className, active = true, paused = false
     damping: 26,
   });
 
-  // Gentle idle float, independent axis so tilt springs stay clean.
-  const floatY = useMotionValue(0);
+  // No idle float: the card rests at y=0. Pointer motion alone drives tilt,
+  // so there is no continuous animation, no re-renders and no battery cost.
 
   // Neutral layers for the static branch. During a shared-layout move the
   // active springs may still hold a tilt/float offset, so they must not be
@@ -142,24 +142,6 @@ export function AprTiltCard({ children, className, active = true, paused = false
     shadowOpacity: stillOpacity,
   };
 
-  // Idle float loop; paused while the user interacts with the card.
-  React.useEffect(() => {
-    if (!enabled || hovering) {
-      const settle = animate(floatY, 0, {
-        type: "spring",
-        stiffness: 180,
-        damping: 26,
-      });
-      return () => settle.stop();
-    }
-    const controls = animate(floatY, [0, -5, 0, 5, 0], {
-      duration: 4.5,
-      repeat: Infinity,
-      ease: "easeInOut",
-    });
-    return () => controls.stop();
-  }, [enabled, hovering, floatY]);
-
   React.useEffect(() => {
     glareOpacity.set(enabled && hovering ? 1 : 0);
   }, [enabled, hovering, glareOpacity]);
@@ -169,12 +151,11 @@ export function AprTiltCard({ children, className, active = true, paused = false
     px.set(0.5);
     py.set(0.5);
     glareOpacity.set(0);
-    floatY.set(0);
     // Clear the stale hover flag after the commit so the effect body stays
     // side-effect-safe; the static branch already ignores it while paused.
     const frame = window.requestAnimationFrame(() => setHovering(false));
     return () => window.cancelAnimationFrame(frame);
-  }, [paused, px, py, glareOpacity, floatY]);
+  }, [paused, px, py, glareOpacity]);
 
   const handlePointerMove = React.useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
@@ -216,7 +197,7 @@ export function AprTiltCard({ children, className, active = true, paused = false
       style={{ perspective: 1200 }}
       className={className}
     >
-      <motion.div style={{ y: floatY }} className="relative">
+      <div className="relative">
         <motion.div
           aria-hidden="true"
           style={{ x: shadowX, opacity: shadowOpacity }}
@@ -239,7 +220,7 @@ export function AprTiltCard({ children, className, active = true, paused = false
             shadowOpacity,
           })}
         </motion.div>
-      </motion.div>
+      </div>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowUpRight, Check, Copy, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -8,9 +9,11 @@ import {
   whatsappHref,
   type NegotiationInput,
 } from "@/lib/negotiation";
+import { iconSwapMotion } from "@/lib/motion-presets";
 
 export function NegotiationCard({ input }: { input: NegotiationInput }) {
   const [copied, setCopied] = React.useState(false);
+  const reduceMotion = useReducedMotion();
   const message = React.useMemo(() => buildNegotiationMessage(input), [input]);
 
   if (message === null) return null;
@@ -44,7 +47,7 @@ export function NegotiationCard({ input }: { input: NegotiationInput }) {
     <section
       aria-labelledby="negotiation-heading"
       data-testid="negotiation-card"
-      className="surface-card p-5 sm:p-7"
+      className="surface-card scroll-mt-24 p-5 sm:p-7"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -74,8 +77,17 @@ export function NegotiationCard({ input }: { input: NegotiationInput }) {
           data-testid="copy-message"
           className="min-h-12 rounded-[14px] border-hairline bg-surface px-5 text-[13px] text-ink hover:bg-sandbox"
         >
-          {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-          {copied ? "Copied" : "Copy Message"}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={copied ? "copied" : "copy"}
+              {...iconSwapMotion(reduceMotion)}
+              className="flex items-center"
+              aria-hidden="true"
+            >
+              {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+            </motion.span>
+          </AnimatePresence>
+          {copied ? "Copied — paste it into WhatsApp" : "Copy Message"}
         </Button>
         <Button
           type="button"

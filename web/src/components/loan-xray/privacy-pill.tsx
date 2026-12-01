@@ -9,17 +9,17 @@ export function PrivacyPill({ active }: PrivacyPillProps) {
       aria-live="polite"
       aria-label={
         active
-          ? "Local privacy check has run on pasted text"
-          : "No local privacy check has run yet"
+          ? "Detected PII redacted locally; only sanitized text is audited, not guaranteed anonymization"
+          : "Local redaction ready; manual figures stay in this browser"
       }
       title={
         active
-          ? "A local privacy check has run on pasted text. It is not a guarantee that all personal data was found."
-          : "No local privacy check has run yet. Manual and scanned figures stay in this browser."
+          ? "Detected PAN, Aadhaar, phone and account patterns were redacted on this device — redaction, not guaranteed anonymization. Only the sanitized copy is sent for audit; raw text and files stay here."
+          : "Manual figures stay in this browser. Pasted or uploaded offers are redacted locally for detected patterns only — not guaranteed anonymization; only sanitized text is sent for audit."
       }
     >
       <span className="size-1.5 shrink-0 rounded-full bg-pill-dot" aria-hidden="true" />
-      {active ? "Processed on your device" : "Stays on your device"}
+      {active ? "Redacted locally" : "Local redaction ready"}
     </span>
   );
 }

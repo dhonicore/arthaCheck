@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, useReducedMotion } from "motion/react";
 import { AnimatedFigure } from "@/components/loan-xray/spring-figure";
 import { JargonTooltip } from "@/components/ui/jargon-tooltip";
 import { formatINR } from "@/lib/math";
@@ -12,6 +13,7 @@ interface FoirMeterCardProps {
 
 export function FoirMeterCard({ result, instant = false }: FoirMeterCardProps) {
   const clampedGauge = Math.min(100, Math.max(0, result.foir));
+  const reduceMotion = useReducedMotion();
 
   const pillClasses =
     result.foirZone === "safe"
@@ -28,7 +30,12 @@ export function FoirMeterCard({ result, instant = false }: FoirMeterCardProps) {
         : "bg-danger";
 
   return (
-    <section aria-labelledby="foir-meter-heading" className="surface-card p-5 sm:p-7">
+    <motion.section
+      aria-labelledby="foir-meter-heading"
+      layout={!reduceMotion}
+      transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
+      className="surface-card p-5 transition-colors duration-200 sm:p-7"
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p id="foir-meter-heading" className="eyebrow">
@@ -43,13 +50,17 @@ export function FoirMeterCard({ result, instant = false }: FoirMeterCardProps) {
           </p>
         </div>
 
-        <span
+        <motion.span
+          key={result.foirZone}
           data-testid="foir-status-pill"
           data-zone={result.foirZone}
-          className={`inline-flex items-center rounded-pill border px-3 py-1.5 text-[12px] font-medium ${pillClasses}`}
+          initial={reduceMotion ? false : { opacity: 0.4, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+          className={`inline-flex items-center rounded-pill border px-3 py-1.5 text-[12px] font-medium transition-colors duration-200 ${pillClasses}`}
         >
           {result.foirStatusLabel}
-        </span>
+        </motion.span>
       </div>
 
       <div className="mt-5 flex flex-wrap items-baseline justify-between gap-4">
@@ -102,7 +113,7 @@ export function FoirMeterCard({ result, instant = false }: FoirMeterCardProps) {
                 <div className="bg-danger" />
               </div>
               <div
-                className={`absolute inset-y-0.5 left-0.5 rounded-full transition-[width] duration-150 ${barColor}`}
+                className={`absolute inset-y-0.5 left-0.5 rounded-full transition-[width,background-color] duration-200 ${barColor}`}
                 style={{ width: `calc(${clampedGauge}% - 4px)` }}
               />
             </>
@@ -142,6 +153,6 @@ export function FoirMeterCard({ result, instant = false }: FoirMeterCardProps) {
           </span>
         </div>
       </div>
-    </section>
+    </motion.section>
   );
 }

@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { RBI_CITATIONS } from "@/lib/rbi-citations";
 import { citationEvidenceMode } from "@/lib/citation-evidence";
-import { OVERLAY_FADE, drawerMotion } from "@/lib/motion-presets";
+import { OVERLAY_FADE, drawerDragMotion, drawerMotion } from "@/lib/motion-presets";
 import type { CitationTarget } from "@/lib/field-review";
 import type { ClauseBox } from "@/lib/rbi-audit";
 
@@ -219,7 +219,12 @@ export function ClauseViewer({ target, file, sourceLabel, onClose }: ClauseViewe
         aria-modal="true"
         aria-labelledby="clause-viewer-title"
         {...drawerMotion(reduceMotion)}
-        className="relative flex h-[86dvh] w-full flex-col overflow-hidden rounded-t-hero bg-surface shadow-dark sm:h-full sm:w-[min(620px,55vw)] sm:rounded-none sm:border-l sm:border-hairline"
+        {...drawerDragMotion(reduceMotion)}
+        onDragEnd={(_event, info) => {
+          if (reduceMotion) return;
+          if (info.offset.y > 120 || info.velocity.y > 600) onClose();
+        }}
+        className="relative flex h-[86dvh] w-full touch-pan-y flex-col overflow-hidden rounded-t-hero bg-surface shadow-dark sm:h-full sm:w-[min(620px,55vw)] sm:rounded-none sm:border-l sm:border-hairline"
       >
         <header className="flex items-start justify-between gap-3 border-b border-hairline px-5 py-4">
           <div className="min-w-0">

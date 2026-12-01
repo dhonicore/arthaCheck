@@ -1,5 +1,10 @@
+"use client";
+
+import { motion, useReducedMotion } from "motion/react";
+import { ArrowRight } from "lucide-react";
 import { formatINR } from "@/lib/math";
 import { budgetRouteHref } from "@/lib/routes";
+import { pressMotion } from "@/lib/motion-presets";
 
 interface BudgetNextStepProps {
   emi: number | null;
@@ -16,6 +21,7 @@ export function BudgetNextStep({
   deductions,
   apr,
 }: BudgetNextStepProps) {
+  const reduceMotion = useReducedMotion();
   const href =
     emi !== null
       ? budgetRouteHref(emi, {
@@ -32,12 +38,14 @@ export function BudgetNextStep({
 
   if (href) {
     return (
-      <a
+      <motion.a
         href={href}
-        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-[12px] border border-hairline bg-surface px-4 py-3 text-[13px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
+        {...pressMotion(reduceMotion)}
+        className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-[14px] bg-ink px-5 py-3 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
       >
-        <span>{label} →</span>
-      </a>
+        <span>{label}</span>
+        <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+      </motion.a>
     );
   }
 

@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from "motion/react";
 import { Upload, FileText, AlertCircle, Check, Columns2, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { pressMotion } from "@/lib/motion-presets";
+import { checkPopMotion, dropAnticipation, iconSwapMotion, pressMotion } from "@/lib/motion-presets";
 import { Textarea } from "@/components/ui/textarea";
 import { scrubPii } from "@/lib/pii-scrubber";
 import { extractPdfText, warmPdfEngine } from "@/lib/pdf-text";
@@ -13,23 +13,15 @@ import { SAMPLE_KFS_TEXT } from "@/lib/sample-kfs";
 import type { OcrSpan, SourceType } from "@/lib/m8-types";
 
 const CHECKLIST = [
-  "Stripping PAN, Aadhaar & account numbers locally",
-  "Extracting fee structure & APR schedule",
-  "Auditing against RBI KFS borrower protections",
+  "Extract text locally",
+  "Redact detected PII locally",
+  "Audit sanitized terms",
 ] as const;
 
-// Processing stages shown while a document is being read or audited. Every
-// stage maps to a real state transition — nothing here is simulated:
-// "received" = the file passed validation or pasted text passed the
-// non-empty check; "extracting" = the local PDF/OCR read in progress;
-// "terms" = the audit-service request in flight; "clauses" stays pending
-// until the document-intelligence workspace renders the findings.
-const PROCESS_STAGES = [
-  "Document received",
-  "Extracting text",
-  "Checking loan terms",
-  "Reviewing clauses",
-] as const;
+// Single lifecycle in genuine event order:
+// 1. local text read (PDF extract / OCR / paste), 2. regex PII redaction,
+// 3. sanitized audit request. Nothing is simulated: the card shows only the
+// current genuine phase, derived from extraction + scrub + audit flags.
 
 type ProcessStageState = "done" | "active" | "pending";
 
@@ -85,11 +77,27 @@ export function ScanOfferTab({
   const processing = extracting || Boolean(busy);
   const pastedReceived = !isBusy && pasted.trim().length > 0;
 
+  // Single coherent phase driven by genuine lifecycle, not timers.
+  // Order is fixed: extract → redact → audit. Extraction is done when local
+  // text exists (fileTextExtracted or pasted scrub); redaction is done only
+  // when the regex scrub has actually run (scrubbed != null).
+  const phase: "idle" | "extracting" | "auditing" = extracting
+    ? "extracting"
+    : busy
+      ? "auditing"
+      : "idle";
+  const extracted = fileTextExtracted || Boolean(scrubbed) || pasted.trim().length > 0;
+  const redacted = Boolean(scrubbed);
+
   const stageState = (index: number): ProcessStageState => {
-    // The audit-service request only starts after the local scrub produced
-    // sanitized text, so extraction is genuinely done once auditing begins.
-    if (busy) return index < 2 ? "done" : index === 2 ? "active" : "pending";
-    return index === 0 ? "done" : index === 1 ? "active" : "pending";
+    // 0 = local text extraction, 1 = PII redaction, 2 = sanitized audit.
+    if (phase === "auditing") return index < 2 ? "done" : "active";
+    if (phase === "extracting") {
+      if (index === 0) return extracted ? "done" : "active";
+      if (index === 1) return redacted ? "done" : extracted ? "active" : "pending";
+      return "pending";
+    }
+    return "pending";
   };
 
   React.useEffect(() => {
@@ -162,7 +170,7 @@ export function ScanOfferTab({
         setFileTextExtracted(true);
         onScrubStateChange?.(true);
         setUploadStatus(
-          "Text was extracted and PII-scrubbed on this device. Only the sanitized text is sent; the original PDF stays here.",
+          "Text was extracted and redacted on this device. Only sanitized text is sent for audit; the original PDF stays here.",
         );
         submitScan(checked.text, selected.name, selected, "digital_pdf_text");
         return;
@@ -177,7 +185,7 @@ export function ScanOfferTab({
       setFileTextExtracted(true);
       onScrubStateChange?.(true);
       setUploadStatus(
-        "OCR and PII redaction ran on this device. Only the redacted image and scrubbed text are sent.",
+        "OCR and redaction ran on this device. Only the redacted image and sanitized text are sent for audit.",
       );
       submitScan(
         redacted.text,
@@ -255,12 +263,12 @@ export function ScanOfferTab({
       return "Only the filename was checked on this device. The file contents have not been scanned or uploaded.";
     }
     if (source === "file" && fileTextExtracted) {
-      return `Text was extracted from this PDF on this device. ${result.scrubbed ? `Masked ${result.redactions.join(", ")} locally.` : "No PII patterns were found."} Nothing was uploaded.`;
+      return `Text was extracted and detected PII was redacted on this device — redaction, not guaranteed anonymization. ${result.scrubbed ? `Masked ${result.redactions.join(", ")} locally.` : "No PII patterns were found."} Only sanitized text is sent for audit; the original stays here.`;
     }
     if (!result.scrubbed) {
-      return "No PAN, Aadhaar, phone or account-number patterns were found in the pasted text. Your text stays on this device; other personal details may still be present.";
+      return "No PAN, Aadhaar, phone or account-number patterns were detected — that is redaction of known patterns, not guaranteed anonymization. Text stays on this device until audit; only the sanitized copy is sent.";
     }
-    return `Masked ${result.redactions.join(", ")} in the pasted text on this device. Raw text stays here; only the masked text would be eligible for future extraction. This check cannot catch every personal detail.`;
+    return `Masked ${result.redactions.join(", ")} on this device — detected patterns redacted, not guaranteed anonymization. Only the sanitized copy is sent for audit; raw text stays here. This check cannot catch every personal detail.`;
   };
 
   return (
@@ -272,7 +280,8 @@ export function ScanOfferTab({
       transition={quickTransition}
       className="surface-card space-y-6 p-5 sm:p-8"
     >
-      <div
+      <LayoutGroup id="scan-surface-morph">
+      <motion.div
         role="button"
         tabIndex={isBusy ? -1 : 0}
         aria-label="Drop KFS PDF, WhatsApp screenshot, or paste loan SMS"
@@ -309,23 +318,56 @@ export function ScanOfferTab({
             document.getElementById("offer-upload")?.click();
           }
         }}
-        className={`flex min-h-[188px] flex-col items-start gap-4 rounded-[16px] border border-dashed px-5 py-7 text-left transition-colors outline-none focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 sm:flex-row sm:items-center sm:gap-5 sm:px-7 ${
+        {...dropAnticipation(reduceMotion, isDragging)}
+        whileHover={reduceMotion ? undefined : { scale: 1.008 }}
+        whileTap={reduceMotion ? undefined : { scale: 0.99 }}
+        className={`flex min-h-[188px] flex-col items-start gap-4 rounded-[16px] border border-dashed px-5 py-7 text-left outline-none focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 sm:flex-row sm:items-center sm:gap-5 sm:px-7 ${
           isBusy
             ? "cursor-not-allowed border-border-strong bg-field opacity-60"
             : isDragging
-              ? "cursor-pointer border-ink bg-sandbox"
+              ? "cursor-pointer border-ink bg-sandbox shadow-card"
               : "cursor-pointer border-border-strong bg-field hover:border-border-hover hover:bg-field-hover"
         }`}
       >
-        <div className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-sandbox text-ink">
-          <Upload className="size-5" aria-hidden="true" />
-        </div>
+        <motion.div
+          animate={reduceMotion ? {} : { y: isDragging ? -2 : 0, scale: isDragging ? 1.08 : 1 }}
+          transition={quickTransition}
+          className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-sandbox text-ink"
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={
+                phase === "extracting"
+                  ? "reading"
+                  : phase === "auditing"
+                    ? "auditing"
+                    : scrubbed
+                      ? "done"
+                      : "idle"
+              }
+              {...(scrubbed && phase === "idle" && !reduceMotion
+                ? checkPopMotion(reduceMotion)
+                : iconSwapMotion(reduceMotion))}
+              className="flex items-center justify-center"
+            >
+              {phase === "extracting" ? (
+                <FileText className="size-5" aria-hidden="true" />
+              ) : phase === "auditing" ? (
+                <ShieldCheck className="size-5" aria-hidden="true" />
+              ) : scrubbed ? (
+                <Check className="size-5" aria-hidden="true" />
+              ) : (
+                <Upload className="size-5" aria-hidden="true" />
+              )}
+            </motion.span>
+          </AnimatePresence>
+        </motion.div>
         <div className="min-w-0 flex-1 space-y-1.5">
           <p className="text-[18px] font-medium leading-snug text-ink sm:text-[20px]">
             Drop KFS PDF, WhatsApp screenshot, or paste loan SMS.
           </p>
           <p id="dropzone-formats" className="text-[12px] leading-relaxed text-muted-ink">
-            PDF, PNG, JPG · up to 10 MB
+            PDF, PNG, JPG · up to 10 MB · Redacted on this device before audit
           </p>
         </div>
         <span aria-hidden="true" className="hidden shrink-0 text-[13px] font-medium text-ink sm:block">
@@ -339,15 +381,17 @@ export function ScanOfferTab({
           disabled={isBusy}
           onChange={(event) => void handleFile(event.target.files?.[0])}
         />
-      </div>
+      </motion.div>
 
       <AnimatePresence initial={false}>
-        {processing && (
+        {(processing || (scrubbed && !isBusy)) && (
           <motion.div
             key="scan-processing"
             data-testid="scan-processing-status"
             role="status"
             aria-live="polite"
+            layout={!reduceMotion}
+            style={{ transformOrigin: "top center" }}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
@@ -357,10 +401,14 @@ export function ScanOfferTab({
             <div className="flex items-center gap-2.5">
               <span
                 aria-hidden="true"
-                className={`size-2 shrink-0 rounded-full ${busy ? "bg-amber" : "bg-mint"} ${reduceMotion ? "" : "animate-pulse"}`}
+                className={`size-2 shrink-0 rounded-full ${phase === "auditing" ? "bg-amber" : phase === "extracting" ? "bg-mint" : "bg-mint"} ${reduceMotion || phase === "idle" ? "" : "animate-pulse"}`}
               />
               <p className="text-[14px] font-medium text-ink">
-                {extracting ? "Reading document…" : "Analyzing…"}
+                {phase === "extracting"
+                  ? "Reading document…"
+                  : phase === "auditing"
+                    ? "Checking sanitized terms…"
+                    : "Redacted on this device"}
               </p>
               {submitLabel && (
                 <span className="min-w-0 truncate text-[12px] text-muted-ink">
@@ -368,23 +416,29 @@ export function ScanOfferTab({
                 </span>
               )}
             </div>
-            <div
-              aria-hidden="true"
-              className="mt-3 h-1 overflow-hidden rounded-full bg-sandbox"
-            >
-              {reduceMotion ? (
-                <div className="h-full w-1/3 rounded-full bg-ink/20" />
-              ) : (
-                <motion.div
-                  className="h-full w-1/3 rounded-full bg-ink/20"
-                  animate={{ x: ["-100%", "300%"] }}
-                  transition={{ duration: 1.1, repeat: Infinity, ease: "linear" }}
-                />
-              )}
-            </div>
+            {processing && (
+              <div
+                aria-hidden="true"
+                className="mt-3 h-1 overflow-hidden rounded-full bg-sandbox"
+              >
+                {reduceMotion ? (
+                  <div className="h-full w-1/3 rounded-full bg-ink/20" />
+                ) : (
+                  <motion.div
+                    className="h-full w-1/3 rounded-full bg-ink/20"
+                    animate={{ x: ["-100%", "300%"] }}
+                    transition={{ duration: 1.1, repeat: Infinity, ease: "linear" }}
+                  />
+                )}
+              </div>
+            )}
             <ol className="mt-3 space-y-2">
-              {PROCESS_STAGES.map((stage, index) => {
-                const state = stageState(index);
+              {CHECKLIST.map((stage, index) => {
+                const state = processing
+                  ? stageState(index)
+                  : index === 0 && scrubbed
+                    ? "done"
+                    : "pending";
                 return (
                   <li
                     key={stage}
@@ -428,9 +482,27 @@ export function ScanOfferTab({
                 );
               })}
             </ol>
+            {scrubbed && (
+              <p className="mt-3 text-[12px] leading-relaxed text-muted-ink">
+                {renderScrubStatus(scrubbed, scrubSource)}{" "}
+                {processing
+                  ? "Steps follow the real read and audit — nothing is simulated."
+                  : "Only the sanitized copy is eligible for audit."}
+              </p>
+            )}
+            {file && (
+              <div className="mt-3 flex flex-wrap items-center gap-2.5 border-t border-divider pt-3">
+                <FileText className="size-4 shrink-0 text-muted-ink" aria-hidden="true" />
+                <span className="break-all text-[13px] font-medium text-ink">{file.name}</span>
+                <span className="rounded-pill border border-hairline bg-surface px-2.5 py-0.5 text-[10.5px] font-medium tracking-[0.08em] text-muted-ink uppercase">
+                  {fileTextExtracted ? "Text checked locally" : "Filename checked"}
+                </span>
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
+      </LayoutGroup>
 
       <div className="space-y-3 border-t border-hairline pt-6">
         <label htmlFor="offer-paste" className="block text-[13px] font-medium text-label">
@@ -519,76 +591,6 @@ export function ScanOfferTab({
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             {error}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence initial={false}>
-        {scrubbed && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
-            transition={quickTransition}
-            className="space-y-4 rounded-[16px] bg-sandbox p-4 sm:p-5"
-          >
-            {file && (
-              <div className="flex flex-wrap items-center gap-2.5">
-                <FileText className="size-4 shrink-0 text-muted-ink" aria-hidden="true" />
-                <span className="break-all text-[13px] font-medium text-ink">{file.name}</span>
-                <span className="rounded-pill border border-hairline bg-surface px-2.5 py-0.5 text-[10.5px] font-medium tracking-[0.08em] text-muted-ink uppercase">
-                  {fileTextExtracted ? "Text checked locally" : "Filename checked"}
-                </span>
-              </div>
-            )}
-
-            <div className="space-y-3">
-              {CHECKLIST.map((step, index) => {
-                const localComplete = index === 0 && Boolean(scrubbed);
-                const localActive = index === 0 && extracting;
-                return (
-                  <div
-                    key={step}
-                    className={`flex items-start gap-2.5 text-[13px] transition-colors ${
-                      localComplete ? "font-medium text-ink" : "text-muted-ink"
-                    }`}
-                  >
-                    <span
-                      className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] ${
-                        localComplete
-                          ? "bg-mint text-light-ink"
-                          : localActive
-                            ? "bg-amber text-light-ink"
-                            : "border border-border-strong bg-surface/60 text-muted-ink"
-                      }`}
-                    >
-                      {localComplete ? <Check className="size-3" aria-hidden="true" /> : index + 1}
-                    </span>
-                    <span className="min-w-0 flex-1">{step}</span>
-                    {index > 0 && (
-                      <span className="mt-0.5 shrink-0 rounded-pill border border-hairline bg-surface/60 px-2 py-0.5 text-[10px] font-medium tracking-[0.06em] text-placeholder uppercase">
-                        Pending
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="space-y-1.5">
-              <motion.p
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={quickTransition}
-                className="text-[12px] leading-relaxed text-muted-ink"
-              >
-                {renderScrubStatus(scrubbed, scrubSource)}
-              </motion.p>
-              <p className="text-[12px] leading-relaxed text-muted-ink">
-                Step 1 is a local check. Steps 2–3 run on the audit service and are not marked
-                complete here.
-              </p>
-            </div>
           </motion.div>
         )}
       </AnimatePresence>

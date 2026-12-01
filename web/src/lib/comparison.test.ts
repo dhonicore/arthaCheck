@@ -18,7 +18,7 @@ describe("offer comparison", () => {
     expect(comparison.sameApr).toBe(false);
     expect(comparison.lowerApr).toBe("left");
     expect(comparison.higherLabel).toBe("Offer B");
-    expect(comparison.headline).toBe("Offer B costs 9.2 points more.");
+    expect(comparison.headline).toBe("Offer B costs 9.2 percentage points more.");
   });
 
   it("reports the sample gap at the displayed precision", () => {
@@ -33,7 +33,7 @@ describe("offer comparison", () => {
     expect(left.trueApr?.toFixed(1)).toBe("23.7");
     expect(right.trueApr?.toFixed(1)).toBe("27.4");
     expect(comparison.displayedAprGap).toBeCloseTo(3.7, 5);
-    expect(comparison.headline).toBe("Offer B costs 3.7 points more.");
+    expect(comparison.headline).toBe("Offer B costs 3.7 percentage points more.");
   });
 
   it("reads about the same under 0.05 points", () => {

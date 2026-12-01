@@ -3,9 +3,11 @@
 /** Icon-only theme control. The theme lives on <html> so every semantic token
  * changes together; the preference is stored locally and never sent anywhere. */
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { Moon, Sun } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { iconSwapMotion } from "@/lib/motion-presets";
+import { useReducedMotionSafe } from "@/lib/motion-presets";
 
 const STORAGE_KEY = "arthacheck-theme";
 const EVENT = "arthacheck-theme-change";
@@ -26,7 +28,7 @@ function getServerSnapshot(): Theme {
 
 export function ThemeToggle() {
   const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useReducedMotionSafe();
 
   const toggle = () => {
     const next: Theme = theme === "dark" ? "light" : "dark";
@@ -51,14 +53,7 @@ export function ThemeToggle() {
       <AnimatePresence mode="wait" initial={false}>
         <motion.span
           key={theme}
-          initial={reduceMotion ? false : { opacity: 0, rotate: -45, scale: 0.7 }}
-          animate={{ opacity: 1, rotate: 0, scale: 1 }}
-          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, rotate: 45, scale: 0.7 }}
-          transition={
-            reduceMotion
-              ? { duration: 0 }
-              : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }
-          }
+          {...iconSwapMotion(reduceMotion)}
           className="flex items-center justify-center"
         >
           {theme === "dark" ? (

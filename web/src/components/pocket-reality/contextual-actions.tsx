@@ -5,6 +5,7 @@ import { buildShareData } from "@/lib/actions";
 import { calculateLoan } from "@/lib/math";
 import { toLoanResult } from "@/lib/m8-adapters";
 import { buildLenderQuestions, type LenderQuestionFinding, type NegotiationInput } from "@/lib/negotiation";
+import { shouldShowGovtMatcher } from "@/lib/schemes";
 import type { BackendLoanResult, ExtractedFields, SemanticFlag } from "@/lib/m8-types";
 import type { SurvivalResult } from "@/lib/survival";
 import { FamilyVerdictCard } from "./family-verdict-card";
@@ -111,6 +112,19 @@ export function ContextualActions({
     [sourceLabel, auditFields, auditFlags, questions, context, loanResult, loan],
   );
 
+  // Slim jump index: one dominant message ("what next") with thumb-reachable
+  // anchors. Links render only for modules actually mounted below, so no
+  // dead anchors. Native anchor scroll; no JS animation to interrupt.
+  const jumpLinks = [
+    ...(questions.length > 0
+      ? [{ href: "#negotiation-heading", label: "Message the lender" }]
+      : []),
+    ...(shouldShowGovtMatcher({ apr: context.apr, foirZone: result.foirZone })
+      ? [{ href: "#govt-matcher-heading", label: "Compare schemes" }]
+      : []),
+    { href: "#family-verdict-heading", label: "Share the verdict" },
+  ];
+
   return (
     <section aria-labelledby="contextual-actions-heading" className="mt-12 space-y-6">
       <header className="max-w-[760px]">
@@ -125,6 +139,17 @@ export function ContextualActions({
           These modules appear only when your loan figures, audit findings or stress test actually
           support them. Nothing here is an eligibility decision or an offer.
         </p>
+        <nav aria-label="Next steps" className="mt-4 flex flex-wrap gap-2">
+          {jumpLinks.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              className="inline-flex min-h-12 items-center rounded-pill border border-hairline bg-surface px-4 text-[12px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
+            >
+              {link.label} ↓
+            </a>
+          ))}
+        </nav>
       </header>
 
       <NegotiationCard input={negotiationInput} />

@@ -54,6 +54,37 @@ export function StressSandbox({
           <p className="mt-1 text-[13px] text-muted-ink">
             Drag to simulate an income dip or unexpected monthly bill at 60fps.
           </p>
+          {/* Mobile proximity readout: while dragging, results update here so the
+              thumb and its outcome stay on one screen. Static text (no tween) for
+              zero lag; tabular numerals prevent jitter. */}
+          <dl className="tabular-figures mt-4 grid grid-cols-3 gap-2 rounded-[12px] border border-hairline bg-surface p-3 text-center xl:hidden">
+            <div className="min-w-0">
+              <dt className="truncate text-[10px] font-medium tracking-[0.06em] text-muted-ink uppercase">
+                Planned
+              </dt>
+              <dd className="mt-0.5 truncate text-[14px] font-semibold text-ink">
+                {formatSignedINR(result.plannedSurplus)}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="truncate text-[10px] font-medium tracking-[0.06em] text-muted-ink uppercase">
+                Real-world
+              </dt>
+              <dd className="mt-0.5 truncate text-[14px] font-semibold text-ink">
+                {formatSignedINR(result.realWorldSurplus)}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="truncate text-[10px] font-medium tracking-[0.06em] text-muted-ink uppercase">
+                Shock
+              </dt>
+              <dd
+                className={`mt-0.5 truncate text-[14px] font-semibold ${result.shockSurplus < 0 ? "text-danger-bright" : "text-ink"}`}
+              >
+                {formatSignedINR(result.shockSurplus)}
+              </dd>
+            </div>
+          </dl>
         </div>
 
         {isStressed && (
@@ -87,7 +118,7 @@ export function StressSandbox({
           </div>
 
           <div
-            className="mt-2"
+            className="mt-2 touch-pan-y select-none"
             onPointerDown={() => onDragChange(true)}
             onPointerUp={() => onDragChange(false)}
             onPointerCancel={() => onDragChange(false)}
@@ -100,7 +131,7 @@ export function StressSandbox({
               step={1}
               value={[incomeChangePercent]}
               onValueChange={(vals) => onIncomeChange(vals[0] ?? 0)}
-              className="min-h-12 [&_[data-slot=slider-range]]:bg-ink [&_[data-slot=slider-thumb]]:size-6 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb]]:border-ink [&_[data-slot=slider-thumb]]:bg-surface [&_[data-slot=slider-thumb]]:after:-inset-3 [&_[data-slot=slider-track]]:h-2 [&_[data-slot=slider-track]]:bg-field-border"
+              className="min-h-12 touch-pan-y [&_[data-slot=slider-range]]:bg-ink [&_[data-slot=slider-thumb]]:size-6 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb]]:border-ink [&_[data-slot=slider-thumb]]:bg-surface [&_[data-slot=slider-thumb]]:after:-inset-3 [&_[data-slot=slider-track]]:h-2 [&_[data-slot=slider-track]]:bg-field-border"
             />
           </div>
 
@@ -129,7 +160,7 @@ export function StressSandbox({
           </div>
 
           <div
-            className="mt-2"
+            className="mt-2 touch-pan-y select-none"
             onPointerDown={() => onDragChange(true)}
             onPointerUp={() => onDragChange(false)}
             onPointerCancel={() => onDragChange(false)}
@@ -142,7 +173,7 @@ export function StressSandbox({
               step={500}
               value={[unexpectedExpense]}
               onValueChange={(vals) => onUnexpectedExpenseChange(vals[0] ?? 0)}
-              className="min-h-12 [&_[data-slot=slider-range]]:bg-ink [&_[data-slot=slider-thumb]]:size-6 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb]]:border-ink [&_[data-slot=slider-thumb]]:bg-surface [&_[data-slot=slider-thumb]]:after:-inset-3 [&_[data-slot=slider-track]]:h-2 [&_[data-slot=slider-track]]:bg-field-border"
+              className="min-h-12 touch-pan-y [&_[data-slot=slider-range]]:bg-ink [&_[data-slot=slider-thumb]]:size-6 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb]]:border-ink [&_[data-slot=slider-thumb]]:bg-surface [&_[data-slot=slider-thumb]]:after:-inset-3 [&_[data-slot=slider-track]]:h-2 [&_[data-slot=slider-track]]:bg-field-border"
             />
           </div>
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DRAWER_SPRING,
   EXPAND_TRANSITION,
+  LAYOUT_SPRING,
   MOTION_CEILING_SECONDS,
   OVERLAY_FADE,
   PANEL_TRANSITION,
@@ -9,10 +10,14 @@ import {
   SCREEN_TRANSITION,
   STAGGER_STEP_SECONDS,
   TAB_INDICATOR_SPRING,
+  checkPopMotion,
+  drawerDragMotion,
   drawerMotion,
   expandMotion,
+  iconSwapMotion,
   panelMotion,
   pressMotion,
+  progressFillMotion,
   riseChild,
   screenTransition,
   screenVariants,
@@ -74,5 +79,47 @@ describe("motion presets stay restrained", () => {
     expect(Object.keys(pressMotion(false))).toContain("whileTap");
     expect(Object.keys(screenVariants(false))).toEqual(["initial", "animate", "exit"]);
     expect(Object.keys(riseChild(false))).toEqual(["initial", "animate"]);
+  });
+
+  it("press feedback squashes without lifting or lingering", () => {
+    const motion = pressMotion(false) as {
+      whileHover: Record<string, number>;
+      whileTap: Record<string, number>;
+    };
+    // Hover is scale-only so the button settles back to exactly rest.
+    expect(motion.whileHover).toEqual({ scale: 1.015 });
+    // Tap squashes (wide + short) for tactile arrival, then springs back.
+    expect(motion.whileTap.scale).toBeLessThan(1);
+    expect(motion.whileTap.scaleX).toBeGreaterThan(1);
+    expect(motion.whileTap.scaleY).toBeLessThan(1);
+  });
+
+  it("direction-aware panels slide with the navigation direction", () => {
+    expect(panelMotion(false, 1).initial).toEqual({ opacity: 0, x: 14 });
+    expect(panelMotion(false, -1).initial).toEqual({ opacity: 0, x: -14 });
+    expect(panelMotion(false, 1).exit).toEqual({ opacity: 0, x: -12 });
+    expect(panelMotion(false, -1).exit).toEqual({ opacity: 0, x: 12 });
+  });
+
+  it("icon swaps, check pops and drawers stay interruptible", () => {
+    expect(iconSwapMotion(false).transition).toEqual({
+      duration: 0.18,
+      ease: [0.16, 1, 0.3, 1],
+    });
+    const pop = checkPopMotion(false) as { transition: { damping: number } };
+    expect(pop.transition.damping).toBeGreaterThanOrEqual(30);
+    expect(drawerDragMotion(false)).toMatchObject({
+      drag: "y",
+      dragConstraints: { top: 0 },
+    });
+    expect((drawerDragMotion(false) as { dragElastic: number }).dragElastic).toBeLessThanOrEqual(0.2);
+    expect(LAYOUT_SPRING.damping).toBeGreaterThanOrEqual(30);
+  });
+
+  it("goes fully inert under reduced motion", () => {
+    expect(iconSwapMotion(true).transition).toEqual({ duration: 0 });
+    expect(checkPopMotion(true).transition).toEqual({ duration: 0 });
+    expect(progressFillMotion(true, 0.5).transition).toEqual({ duration: 0 });
+    expect(drawerDragMotion(true)).toEqual({ drag: false });
   });
 });

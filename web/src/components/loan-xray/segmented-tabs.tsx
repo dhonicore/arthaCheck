@@ -11,8 +11,20 @@ interface SegmentedTabsProps {
   children: React.ReactNode;
 }
 
+const TAB_ORDER = { scan: 0, manual: 1 } as const;
+
 export function SegmentedTabs({ value, onChange, children }: SegmentedTabsProps) {
   const reduceMotion = useReducedMotion();
+  const [direction, setDirection] = React.useState(1);
+  const prevRef = React.useRef(value);
+
+  React.useEffect(() => {
+    if (prevRef.current !== value) {
+      setDirection(TAB_ORDER[value] >= TAB_ORDER[prevRef.current] ? 1 : -1);
+      prevRef.current = value;
+    }
+  }, [value]);
+
   return (
     <div className="w-full">
       <div
@@ -37,8 +49,8 @@ export function SegmentedTabs({ value, onChange, children }: SegmentedTabsProps)
           Rough numbers
         </TabButton>
       </div>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={value} {...panelMotion(reduceMotion)}>
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.div key={value} {...panelMotion(reduceMotion, direction)}>
           {children}
         </motion.div>
       </AnimatePresence>

@@ -1,8 +1,8 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AlertTriangle, Info } from "lucide-react";
-import { TAB_INDICATOR_SPRING } from "@/lib/motion-presets";
+import { iconSwapMotion, pressMotion, TAB_INDICATOR_SPRING } from "@/lib/motion-presets";
 import { AnimatedFigure } from "@/components/loan-xray/spring-figure";
 import { formatINR } from "@/lib/math";
 import {
@@ -46,11 +46,12 @@ export function SurvivalCards({
           aria-label="Shock month buffer mode"
           className="inline-flex gap-1 rounded-[12px] bg-tab-track p-1"
         >
-          <button
+          <motion.button
             type="button"
             onClick={() => onShockModeChange("emergency_5000")}
             aria-pressed={result.shockMode === "emergency_5000"}
-            className={`relative inline-flex min-h-12 items-center rounded-[9px] px-3 text-[12px] transition-colors ${
+            {...pressMotion(reduceMotion)}
+            className={`relative inline-flex min-h-12 items-center rounded-[9px] px-3 text-[12px] transition-colors focus-visible:outline-none ${
               result.shockMode === "emergency_5000"
                 ? "font-medium text-ink"
                 : "text-muted-ink hover:text-ink"
@@ -65,12 +66,13 @@ export function SurvivalCards({
               />
             )}
             <span className="relative z-10">₹5,000 Emergency</span>
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             type="button"
             onClick={() => onShockModeChange("pay_drop_10")}
             aria-pressed={result.shockMode === "pay_drop_10"}
-            className={`relative inline-flex min-h-12 items-center rounded-[9px] px-3 text-[12px] transition-colors ${
+            {...pressMotion(reduceMotion)}
+            className={`relative inline-flex min-h-12 items-center rounded-[9px] px-3 text-[12px] transition-colors focus-visible:outline-none ${
               result.shockMode === "pay_drop_10"
                 ? "font-medium text-ink"
                 : "text-muted-ink hover:text-ink"
@@ -85,14 +87,16 @@ export function SurvivalCards({
               />
             )}
             <span className="relative z-10">10% Pay Drop</span>
-          </button>
+          </motion.button>
         </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         {/* Card 1 — Planned Month */}
-        <article
+        <motion.article
           data-testid="survival-card-planned"
+          layout={!reduceMotion}
+          transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
           className="surface-card flex flex-col justify-between p-5"
         >
           <div>
@@ -127,11 +131,13 @@ export function SurvivalCards({
               : ""}
             )
           </p>
-        </article>
+        </motion.article>
 
         {/* Card 2 — Real-World Month (+15% UPI Spend) */}
-        <article
+        <motion.article
           data-testid="survival-card-real"
+          layout={!reduceMotion}
+          transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
           className="surface-card flex flex-col justify-between p-5"
         >
           <div>
@@ -165,13 +171,15 @@ export function SurvivalCards({
             Deducts {formatINR(result.upiLeakage)}/mo (15% of {formatINR(result.expenses)} living
             bills)
           </p>
-        </article>
+        </motion.article>
 
         {/* Card 3 — Shock Month (₹5,000 Emergency / 10% Pay Drop) */}
-        <article
+        <motion.article
           data-testid="survival-card-shock"
+          layout={!reduceMotion}
+          transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
           style={{ backgroundColor: "var(--shock-tint)" }}
-          className="flex flex-col justify-between rounded-card border border-danger-border bg-shock-tint p-5 shadow-card"
+          className="flex flex-col justify-between rounded-card border border-danger-border bg-shock-tint p-5 shadow-card transition-colors duration-200"
         >
           <div>
             <h3 className="text-[14px] font-semibold text-ink">
@@ -206,20 +214,29 @@ export function SurvivalCards({
           </div>
 
           <div
-            className={`mt-4 flex items-start gap-2 border-t pt-3 text-[12px] leading-relaxed ${
+            className={`mt-4 flex items-start gap-2 border-t pt-3 text-[12px] leading-relaxed transition-colors duration-200 ${
               result.shockBounceRisk
                 ? "border-danger-border text-danger-bright"
                 : "border-hairline text-label"
             }`}
           >
-            {result.shockBounceRisk ? (
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            ) : (
-              <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            )}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={result.shockBounceRisk ? "warn" : "info"}
+                {...iconSwapMotion(reduceMotion)}
+                className="mt-0.5 flex shrink-0 items-center"
+                aria-hidden="true"
+              >
+                {result.shockBounceRisk ? (
+                  <AlertTriangle className="size-4" />
+                ) : (
+                  <Info className="size-4" />
+                )}
+              </motion.span>
+            </AnimatePresence>
             <p data-testid="shock-cibil-warning">{buildShockWarning(result.shockSurplus)}</p>
           </div>
-        </article>
+        </motion.article>
       </div>
     </section>
   );

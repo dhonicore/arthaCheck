@@ -233,6 +233,7 @@ function OfferEditor({
             role="region"
             aria-labelledby={`${id}-trigger`}
             {...expandMotion(reduceMotion)}
+            style={{ transformOrigin: "top center" }}
             className="overflow-hidden"
           >
             <div className="border-t border-divider p-5 sm:p-6">

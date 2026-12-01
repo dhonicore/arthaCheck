@@ -246,6 +246,9 @@ export function PocketRealityScreen({
     realWorldSurplus: result.realWorldSurplus,
     shockSurplus: result.shockSurplus,
   });
+  // FOIR zone (safe/caution/danger) is a meaningful threshold crossing:
+  // haptics fire only when the zone actually changes, never on every tick.
+  const previousZoneRef = React.useRef(result.foirZone);
 
   const fireBoundaryHapticIfCrossed = React.useCallback(
     (nextInputs: {
@@ -266,13 +269,15 @@ export function PocketRealityScreen({
       });
 
       const crossed = didCrossPositiveToNegative(previousSurplusRef.current, nextResult);
+      const zoneChanged = previousZoneRef.current !== nextResult.foirZone;
       previousSurplusRef.current = {
         plannedSurplus: nextResult.plannedSurplus,
         realWorldSurplus: nextResult.realWorldSurplus,
         shockSurplus: nextResult.shockSurplus,
       };
+      previousZoneRef.current = nextResult.foirZone;
 
-      if (crossed && !reduceMotion) {
+      if ((crossed || zoneChanged) && !reduceMotion) {
         setHapticCount((count) => count + 1);
         if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
           try {
@@ -302,7 +307,8 @@ export function PocketRealityScreen({
       realWorldSurplus: result.realWorldSurplus,
       shockSurplus: result.shockSurplus,
     };
-  }, [result.plannedSurplus, result.realWorldSurplus, result.shockSurplus]);
+    previousZoneRef.current = result.foirZone;
+  }, [result.plannedSurplus, result.realWorldSurplus, result.shockSurplus, result.foirZone]);
 
   const handleIncomeSliderChange = (nextPercent: number) => {
     fireBoundaryHapticIfCrossed({ incomeChangePercent: nextPercent });
