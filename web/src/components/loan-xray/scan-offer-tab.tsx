@@ -364,10 +364,10 @@ export function ScanOfferTab({
         </motion.div>
         <div className="min-w-0 flex-1 space-y-1.5">
           <p className="text-[18px] font-medium leading-snug text-ink sm:text-[20px]">
-            Drop your loan offer here.
+            Drop KFS PDF, WhatsApp screenshot, or paste loan SMS.
           </p>
           <p id="dropzone-formats" className="text-[12px] leading-relaxed text-muted-ink">
-            KFS PDF, screenshot or message · up to 10 MB · Checked on this device first
+            PDF, PNG, JPG · up to 10 MB · Redacted on this device before audit
           </p>
         </div>
         <span aria-hidden="true" className="hidden shrink-0 text-[13px] font-medium text-ink sm:block">
@@ -506,7 +506,7 @@ export function ScanOfferTab({
 
       <div className="space-y-3 border-t border-hairline pt-6">
         <label htmlFor="offer-paste" className="block text-[13px] font-medium text-label">
-          Or paste the message
+          Or paste the agent pitch
         </label>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
           <Textarea
@@ -555,7 +555,7 @@ export function ScanOfferTab({
           className="inline-flex min-h-12 items-center gap-2 self-start text-left text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none"
         >
           <Columns2 className="size-4 shrink-0" aria-hidden="true" />
-          <span>Compare two loans</span>
+          <span>Compare two offers side-by-side (KFS Diff)</span>
         </button>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <button
@@ -574,7 +574,7 @@ export function ScanOfferTab({
             className="inline-flex min-h-12 items-center gap-2 self-start rounded-[10px] px-2 text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:self-auto"
           >
             <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
-            {busy ? "Analyzing…" : "Try a sample"}
+            {busy ? "Analyzing…" : "Audit a sample KFS"}
           </motion.button>
         </div>
       </div>

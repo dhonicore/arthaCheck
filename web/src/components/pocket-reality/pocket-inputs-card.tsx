@@ -31,15 +31,15 @@ export function PocketInputsCard({
   return (
     <section aria-labelledby="pocket-inputs-heading" className="surface-card p-5 sm:p-7">
       <header className="mb-5">
-        <p className="eyebrow">Your monthly money</p>
+        <p className="eyebrow">Household Cashflow</p>
         <h2
           id="pocket-inputs-heading"
           className="mt-1 font-serif text-[26px] leading-[1.1] text-ink sm:text-[30px]"
         >
-          What comes in and goes out
+          Your monthly pocket
         </h2>
         <p className="mt-1 text-[13px] text-muted-ink">
-          Three numbers to test if this EMI leaves room.
+          Three figures to test whether this EMI leaves breathing room.
         </p>
       </header>
 

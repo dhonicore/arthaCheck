@@ -128,11 +128,11 @@ try {
   // 1. Tab crossfade + sliding indicator (desktop, light).
   await recordScenario("01-tab-switch", 1440, 900, async (page) => {
     await page.goto(base, { waitUntil: "networkidle" });
-    await page.getByRole("tab", { name: /Rough numbers|Type numbers/ }).click();
+    await page.getByRole("tab", { name: "Rough numbers" }).click();
     const opacity = await sampleFrames(page, `() => { const el = document.querySelector('#panel-manual')?.parentElement; return el ? getComputedStyle(el).opacity : null; }`, 450);
     const mid = midOpacity(opacity);
     check("tab panel crossfades through mid-flight opacity", mid.length >= 2, `mid=${mid.slice(0, 4).join(",")}`);
-    await page.getByRole("tab", { name: /Scan offer|Upload offer/ }).click();
+    await page.getByRole("tab", { name: "Scan offer" }).click();
     await page.waitForTimeout(400);
     const leftsPromise = page.evaluate(() => new Promise((resolve) => {
       const values = [];
@@ -145,7 +145,7 @@ try {
       };
       requestAnimationFrame(tick);
     }));
-    await page.getByRole("tab", { name: /Rough numbers|Type numbers/ }).click();
+    await page.getByRole("tab", { name: "Rough numbers" }).click();
     const lefts = distinct(await leftsPromise).filter((v) => typeof v === "number");
     const travel = lefts.length ? Math.max(...lefts) - Math.min(...lefts) : 0;
     check("tab indicator slides continuously", lefts.length >= 3 && travel > 4, `frames=${lefts.length} travel=${travel.toFixed(1)}px`);
@@ -208,7 +208,7 @@ try {
     await page.getByTestId("verification-card").waitFor({ timeout: 60_000 });
     scenario.auditSource = await page.locator("body").innerText().then((t) => (t.includes("Sample KFS") ? "sample-kfs" : "uploaded-pdf"));
     await page.getByTestId("toggle-findings").click();
-    await page.getByText(/Severity-sorted flags|Things to verify/).waitFor();
+    await page.getByText("Severity-sorted flags").waitFor();
     const opening = page.evaluate(() => new Promise((resolve) => {
       const values = [];
       const start = performance.now();
@@ -248,7 +248,7 @@ try {
     });
     check("drawer close releases interaction immediately", clickable);
     await page.getByTestId("confirm-extracted-fields").click();
-    await page.getByText(/RBI Red-Flag Audit|Loan conditions to check/).waitFor();
+    await page.getByText("RBI Red-Flag Audit").waitFor();
     const toReceipt = page.evaluate(() => new Promise((resolve) => {
       const values = [];
       const start = performance.now();
@@ -291,10 +291,10 @@ try {
   // 6. Reduced motion: tab, screen and drawer all settle instantly.
   await recordScenario("06-reduced-motion", 1440, 900, async (page) => {
     await page.goto(base, { waitUntil: "networkidle" });
-    await page.getByRole("tab", { name: /Rough numbers|Type numbers/ }).click();
+    await page.getByRole("tab", { name: "Rough numbers" }).click();
     const panel = distinct(await sampleFrames(page, `() => { const el = document.querySelector('#panel-manual')?.parentElement; return el ? getComputedStyle(el).opacity : null; }`, 400));
     check("reduced motion skips panel animation", panel.length === 1 && panel[0] === "1", panel.join(","));
-    await page.getByRole("tab", { name: /Scan offer|Upload offer/ }).click();
+    await page.getByRole("tab", { name: "Scan offer" }).click();
     await page.waitForTimeout(250);
     await page.getByRole("button", { name: "Try a sample offer" }).click();
     await page.getByTestId("see-full-receipt").waitFor();
@@ -342,9 +342,9 @@ try {
     await toggle.click();
     check("theme icon animates between states", distinct(await iconFrames).some((v) => v && !v.startsWith("1|none")));
     check("dark theme applied", (await page.locator("html").getAttribute("data-theme")) === "dark");
-    await page.getByRole("tab", { name: /Rough numbers|Type numbers/ }).click();
+    await page.getByRole("tab", { name: "Rough numbers" }).click();
     await page.waitForTimeout(350);
-    await page.getByRole("tab", { name: /Scan offer|Upload offer/ }).click();
+    await page.getByRole("tab", { name: "Scan offer" }).click();
     await page.waitForTimeout(350);
     await page.getByRole("button", { name: "Try a sample offer" }).click();
     await page.getByTestId("see-full-receipt").waitFor();

@@ -21,7 +21,7 @@ describe("scan offer processing feedback", () => {
   it("idle shows the analyze action with no processing card", () => {
     const html = render(false);
     expect(html).toContain("Analyze offer");
-    expect(html).toContain("Drop your loan offer here.");
+    expect(html).toContain("Drop KFS PDF, WhatsApp screenshot, or paste loan SMS.");
     expect(html).not.toContain("scan-processing-status");
     expect(html).not.toContain("Analyzing…");
   });

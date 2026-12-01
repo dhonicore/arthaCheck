@@ -52,7 +52,7 @@ export function RbiAuditPanel({
   onOpenCitation,
   onBudget,
 }: RbiAuditPanelProps) {
-  const ctaLabel = `Check if ${emi === null ? "this EMI" : `${formatINR(emi)}/mo`} fits my budget →`;
+  const ctaLabel = `Check If My Monthly Budget Can Handle ${emi === null ? "this EMI" : `${formatINR(emi)}/mo`} →`;
   const reduceMotion = useReducedMotion();
   const reduceMotionSafe = useReducedMotionSafe();
   const [inputFocused, setInputFocused] = React.useState(false);
@@ -99,14 +99,15 @@ export function RbiAuditPanel({
       animate="animate"
     >
       <header className="max-w-[820px]">
-        <p className="eyebrow">Loan conditions to check · RBI red-flag audit</p>
+        <p className="eyebrow">RBI Red-Flag Audit</p>
         <h1 className="display-heading mt-1 font-serif text-[40px] leading-[1.05] text-ink sm:text-[52px]">
-          Anything to <em className="italic">worry about?</em>
+          What the KFS <em className="italic">may</em> be hiding.
         </h1>
         <p className="mt-3 max-w-[640px] text-[14px] leading-relaxed text-muted-ink">
-          These are prompts to verify in your papers, not legal findings. Confirmed mismatches are
-          checked against the official circular — verify loan purpose and contract context before
-          treating any flag as a rule break.
+          Potential flags are prompts to verify against the document, not legal findings. Confirmed
+          mismatches are deterministic text comparisons against the cited RBI circular — verify loan
+          purpose, borrower type, lender layer and contract context before treating any flag as a
+          regulatory non-compliance.
         </p>
         <p data-testid="ai-status" className="mt-2 text-[12px] font-medium text-amber-ink">
           {aiStatus === "semantic_complete"
@@ -155,7 +156,7 @@ export function RbiAuditPanel({
 
       <section aria-labelledby="hardcoded-checks" className="mt-8">
         <h2 id="hardcoded-checks" className="eyebrow">
-          Rule checks
+          RBI rule checks
         </h2>
         <div className="mt-3 space-y-2">
           {checks.map((check) => {
@@ -203,7 +204,7 @@ export function RbiAuditPanel({
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="red-flags" className="eyebrow">
-              Things to verify
+              Severity-sorted flags
             </h2>
             <p className="mt-1.5 text-[13px] text-muted-ink">
               {flags.length} item{flags.length === 1 ? "" : "s"} from the cited clause text.

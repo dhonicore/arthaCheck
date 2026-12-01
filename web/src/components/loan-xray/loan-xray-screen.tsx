@@ -36,7 +36,6 @@ import type { AuditResponse, OcrSpan, SourceType } from "@/lib/m8-types";
 import { saveAuditSession } from "@/lib/audit-session";
 import { FieldReviewWorkspace } from "./verification-card";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
-import { JourneyNav } from "@/components/journey/journey-nav";
 import {
   SHARED_APR_LAYOUT_GROUP,
   SHARED_APR_LAYOUT_ID,
@@ -496,26 +495,18 @@ export function LoanXRayScreen() {
           transition={screenTransition(reduceMotion)}
           className="px-4 pt-5 pb-28 sm:px-12 sm:pt-6 xl:pb-12"
         >
-          <JourneyNav
-            current={1}
-            hasLoan={verified}
-            hasAudit={Boolean(auditResponse)}
-            onGoStep={(step) => {
-              if (step === 1) setView("entry");
-              if (step === 2 && auditResponse) setView("audit");
-              if (step === 2 && !auditResponse) setTab("scan");
-            }}
-          />
           <p data-testid="finance-engine-note" className="mb-3 text-[11px] text-muted-ink">
             {!verified
-              ? "Add 3 numbers to see your cost. Nothing leaves this device."
+              ? auditResponse && uncertainRequired.length > 0
+                ? "Waiting for you to confirm the three loan figures."
+                : "Preparing calculation…"
               : remoteMatches && financeSource === "backend"
-                ? "Checked. Figures match."
+                ? "Figures calculated by the Python engine."
                 : financeSource === "fallback"
-                  ? "Checked on this device."
+                  ? "Local calculation — backend unavailable (golden-vector parity verified)."
                   : financeSource === "unavailable"
-                    ? "Checked on this device. Server unavailable."
-                    : "Checking…"}
+                    ? "Calculation unavailable — the backend could not be reached."
+                    : "Local calculation — verifying with the Python engine…"}
           </p>
           {auditError && (
             <div
@@ -528,16 +519,16 @@ export function LoanXRayScreen() {
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px] xl:items-start xl:gap-10">
             <div className="min-w-0 sm:pt-2">
               <header className="max-w-[760px]">
-                <p className="eyebrow">Check a loan in a minute</p>
+                <p className="eyebrow">Loan X-Ray</p>
                 <h1 className="display-heading mt-1 font-serif text-[44px] leading-[1.02] text-ink sm:text-[56px]">
-                  What will this
+                  What this loan
                   <br />
-                  loan cost you?
+                  really costs you.
                 </h1>
                 <p className="mt-2.5 max-w-[560px] text-[16px] leading-[1.5] text-muted-ink">
                   {tab === "scan"
-                    ? "Upload the offer to start. Or type 3 numbers — nothing leaves this device."
-                    : "Three numbers are enough to start."}
+                    ? "Drop the offer or paste the message. PII is redacted on this device; only sanitized text is audited."
+                    : "Three numbers from the offer are enough to begin."}
                 </p>
               </header>
 
@@ -565,37 +556,38 @@ export function LoanXRayScreen() {
             </div>
 
             <div ref={aprRef} className="min-w-0 xl:mt-2">
-              {verified && resultValid ? (
-                <AprPanel
-                  result={result}
-                  fieldsReady={verified}
-                  inputs={inputs}
-                  advertisedRate={values.advertisedRate}
-                  onOpenReceipt={openReceipt}
-                  layoutId={SHARED_APR_LAYOUT_ID}
-                  transitionLocked={aprTransitionLocked}
-                  onSharedLayoutComplete={unlockAprTransition}
-                />
-              ) : (
-                <section
-                  aria-label="Your cost will appear here"
-                  className="surface-card p-6 sm:p-7"
-                >
-                  <p className="text-[15px] font-medium text-ink">Your cost will appear here.</p>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-muted-ink">
-                    {auditResponse && uncertainRequired.length > 0
-                      ? "Confirm the 3 numbers to continue. Verification keeps the math honest."
-                      : "Add the loan amount, monthly EMI and months. Or upload the offer."}
-                  </p>
-                  {tab === "manual" && (
-                    <p className="mt-3 text-[12px] text-muted-ink">
-                      No statements or guesses — only what you type is used.
-                    </p>
-                  )}
-                </section>
-              )}
+              <AprPanel
+                result={result}
+                fieldsReady={verified}
+                inputs={inputs}
+                advertisedRate={values.advertisedRate}
+                onOpenReceipt={openReceipt}
+                layoutId={SHARED_APR_LAYOUT_ID}
+                transitionLocked={aprTransitionLocked}
+                onSharedLayoutComplete={unlockAprTransition}
+              />
             </div>
           </div>
+
+          <section aria-labelledby="how-it-works" className="mt-12 border-t border-hairline pt-6">
+            <h2 id="how-it-works" className="eyebrow">
+              How it works
+            </h2>
+            <ol className="mt-3 grid gap-2 text-[13px] leading-relaxed text-muted-ink sm:grid-cols-3 sm:gap-6">
+              <li>
+                <span className="font-medium text-ink">1.</span> Enter the loan figures or scan the
+                offer.
+              </li>
+              <li>
+                <span className="font-medium text-ink">2.</span> See the true cost on the cash you
+                actually receive.
+              </li>
+              <li>
+                <span className="font-medium text-ink">3.</span> Check whether the monthly EMI fits
+                your budget.
+              </li>
+            </ol>
+          </section>
 
           {mobileBarOutOfView && (
             <MobileResultBar result={result} onTap={openReceipt} />
@@ -613,15 +605,6 @@ export function LoanXRayScreen() {
           transition={screenTransition(reduceMotion)}
           className="px-4 pt-2 pb-28 sm:px-12 sm:pt-6 xl:pb-12"
         >
-          <JourneyNav
-            current={1}
-            hasLoan={verified}
-            hasAudit={Boolean(auditResponse)}
-            onGoStep={(step) => {
-              if (step === 1) setView("entry");
-              if (step === 2 && auditResponse) setView("audit");
-            }}
-          />
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_420px] xl:items-start xl:gap-10">
             <div className="order-2 min-w-0 xl:order-1">
               <ReceiptCard
@@ -654,7 +637,7 @@ export function LoanXRayScreen() {
             data-testid="audit-cta-link"
             className="mt-6 inline-flex min-h-12 items-center gap-1.5 self-start px-1 text-left text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none"
           >
-            {auditResponse ? "Check for risky clauses →" : "Check this offer for risks →"}
+            {auditResponse ? "See RBI red flags →" : "Run the RBI red-flag audit →"}
           </button>
 
           <div
@@ -697,14 +680,6 @@ export function LoanXRayScreen() {
           transition={screenTransition(reduceMotion)}
           className="px-4 pt-5 pb-28 sm:px-12 sm:pt-6 xl:pb-12"
         >
-          <JourneyNav
-            current={2}
-            hasLoan={verified}
-            hasAudit
-            onGoStep={(step) => {
-              if (step === 1) setView(fieldsReady ? "receipt" : "entry");
-            }}
-          />
           <FieldReviewWorkspace
             key={reviewVersion}
             audit={auditResponse}
@@ -721,12 +696,12 @@ export function LoanXRayScreen() {
               {...pressMotion(reduceMotion)}
               className="inline-flex min-h-12 items-center rounded-[14px] border border-hairline bg-surface px-5 text-[13px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
             >
-              {findingsOpen ? "Hide warnings" : "See what to check"}
+              {findingsOpen ? "Hide audit findings" : "Review RBI audit findings"}
             </motion.button>
             <p className="max-w-[46ch] text-[12px] leading-relaxed text-muted-ink">
               {findingsOpen
-                ? "These come from the papers, not your edits above."
-                : "Confirm the numbers first. Warnings wait here."}
+                ? "Findings reflect the cited clause text, not your corrections above."
+                : "Check the figures above first. The findings stay here until you need them."}
             </p>
           </div>
 
