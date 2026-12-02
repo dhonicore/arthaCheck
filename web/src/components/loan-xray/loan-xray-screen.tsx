@@ -206,6 +206,21 @@ export function LoanXRayScreen() {
     const principal = Number(params.get("principal") ?? NaN);
     const tenure = Number(params.get("tenure") ?? NaN);
     const deductions = Number(params.get("deductions") ?? NaN);
+    // Legacy financial query (?edit=1&emi=…): migrate once into an opaque
+    // tab-scoped session so a refresh recovers the figures without leaving
+    // them in the address bar. Opaque ?edit-check=… stays as-is.
+    if ([emi, principal, tenure, deductions].some((n) => Number.isFinite(n) && n > 0)) {
+      const session = createCheckSession({
+        principal: Number.isFinite(principal) && principal > 0 ? principal : null,
+        emi: Number.isFinite(emi) && emi > 0 ? emi : null,
+        tenure: Number.isFinite(tenure) && tenure > 0 ? tenure : null,
+        deductions: Number.isFinite(deductions) && deductions >= 0 ? deductions : null,
+      });
+      mountCheckId.current = session.id;
+      window.history.replaceState(null, "", `/?edit-check=${encodeURIComponent(session.id)}`);
+    } else {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
     const frame = window.requestAnimationFrame(() => {
       setValues((current) => ({
         ...current,

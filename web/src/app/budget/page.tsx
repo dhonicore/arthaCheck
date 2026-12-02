@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { PocketRealityScreen } from "@/components/pocket-reality/pocket-reality-screen";
+import { LegacyBudgetContent } from "./legacy-budget-content";
 import { parseFindingsParam } from "@/lib/routes";
 import { DEFAULT_SURVIVAL_INPUTS } from "@/lib/survival";
 
@@ -32,24 +32,35 @@ export default function BudgetPage({ searchParams }: { searchParams: SearchParam
 
 async function BudgetRouteContent({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  const emi = parsePositiveNumber(first(params.emi)) ?? DEFAULT_SURVIVAL_INPUTS.newEmi;
-  const principal = parsePositiveNumber(first(params.principal));
-  const tenure = parsePositiveNumber(first(params.tenure));
-  const deductions = parseNonNegativeNumber(first(params.deductions));
-  const apr = parsePositiveNumber(first(params.apr));
-  const insurancePremium = parseNonNegativeNumber(first(params.insurance));
+  const emiRaw = first(params.emi);
+  const principalRaw = first(params.principal);
+  const tenureRaw = first(params.tenure);
+  const deductionsRaw = first(params.deductions);
+  const aprRaw = first(params.apr);
+  const insuranceRaw = first(params.insurance);
+  const emi = parsePositiveNumber(emiRaw) ?? DEFAULT_SURVIVAL_INPUTS.newEmi;
+  const principal = parsePositiveNumber(principalRaw);
+  const tenure = parsePositiveNumber(tenureRaw);
+  const deductions = parseNonNegativeNumber(deductionsRaw);
+  const insurancePremium = parseNonNegativeNumber(insuranceRaw);
   const findings = parseFindingsParam(first(params.findings));
 
   return (
-    <PocketRealityScreen
-      initialContext={{
+    <LegacyBudgetContent
+      initial={{
         emi,
         principal,
         tenure,
         deductions,
-        apr,
         insurancePremium,
         findings,
+        hasFinancialParams:
+          emiRaw !== null ||
+          principalRaw !== null ||
+          tenureRaw !== null ||
+          deductionsRaw !== null ||
+          aprRaw !== null ||
+          insuranceRaw !== null,
       }}
     />
   );
