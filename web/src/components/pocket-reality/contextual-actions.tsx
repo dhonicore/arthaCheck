@@ -32,6 +32,7 @@ export function ContextualActions({
   auditFields,
   auditFlags,
   sourceLabel,
+  bare = false,
 }: {
   context: ActionLoanContext;
   result: SurvivalResult;
@@ -39,6 +40,8 @@ export function ContextualActions({
   auditFields: ExtractedFields | null;
   auditFlags: SemanticFlag[];
   sourceLabel: string;
+  /** When true, omit the section header (host disclosure provides context). */
+  bare?: boolean;
 }) {
   const loan = React.useMemo(() => {
     if (loanResult) return toLoanResult(loanResult);
@@ -126,19 +129,22 @@ export function ContextualActions({
   const defaultGroup = talkVisible ? "talk" : exploreVisible ? "explore" : "share";
 
   return (
-    <section aria-labelledby="contextual-actions-heading" className="mt-8 space-y-4">
-      <header className="max-w-[640px]">
-        <p className="eyebrow">What should you do next</p>
-        <h2
-          id="contextual-actions-heading"
-          className="mt-1 font-serif text-[30px] leading-[1.08] text-ink sm:text-[36px]"
-        >
-          Three ways <em className="italic">forward</em>
-        </h2>
-        <p className="mt-2 text-[14px] leading-relaxed text-muted-ink">
-          Each opens only what fits your situation. Nothing here promises approval or an offer.
-        </p>
-      </header>
+    <section aria-labelledby="contextual-actions-heading" className={bare ? "space-y-4" : "mt-8 space-y-4"}>
+      {!bare && (
+        <header className="max-w-[640px]">
+          <p className="eyebrow">What should you do next</p>
+          <h2
+            id="contextual-actions-heading"
+            className="mt-1 font-serif text-[30px] leading-[1.08] text-ink sm:text-[36px]"
+          >
+            Three ways <em className="italic">forward</em>
+          </h2>
+          <p className="mt-2 text-[14px] leading-relaxed text-muted-ink">
+            Each opens only what fits your situation. Nothing here promises approval or an offer.
+          </p>
+        </header>
+      )}
+      {bare && <h2 id="contextual-actions-heading" className="sr-only">Next steps</h2>}
 
       {talkVisible && (
         <Disclosure

@@ -45,10 +45,12 @@ export function CheckSteps({
               href={hrefs[step.id]}
               aria-current={isActive ? "step" : undefined}
               className={cn(
-                "inline-flex min-h-11 items-center rounded-full border border-hairline px-4 text-[13px] font-medium transition-colors focus-visible:outline-none",
+                "inline-flex min-h-11 items-center rounded-full border px-4 text-[13px] font-medium transition-colors focus-visible:outline-none",
                 isActive
                   ? "border-ink bg-ink text-on-ink"
-                  : "bg-surface text-ink hover:bg-sandbox",
+                  : isDone
+                    ? "border-mint-border bg-mint-tint text-mint-ink"
+                    : "border-hairline bg-surface text-ink hover:bg-sandbox",
               )}
             >
               {isDone ? `✓ ${step.label}` : step.label}

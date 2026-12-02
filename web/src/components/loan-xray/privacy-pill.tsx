@@ -1,8 +1,11 @@
 interface PrivacyPillProps {
   active: boolean;
+  /** Short label for narrow screens (reference mobile boards use the short form). */
+  shortLabel?: string;
 }
 
-export function PrivacyPill({ active }: PrivacyPillProps) {
+export function PrivacyPill({ active, shortLabel }: PrivacyPillProps) {
+  const full = active ? "Redacted locally" : "Local redaction ready";
   return (
     <span
       className="inline-flex shrink-0 items-center gap-2 rounded-pill border border-hairline bg-surface px-2.5 py-[7px] text-[12.5px] font-medium text-pill-ink shadow-[0_1px_2px_rgba(20,19,15,0.03)] sm:px-3.5"
@@ -19,7 +22,14 @@ export function PrivacyPill({ active }: PrivacyPillProps) {
       }
     >
       <span className="size-1.5 shrink-0 rounded-full bg-pill-dot" aria-hidden="true" />
-      {active ? "Redacted locally" : "Local redaction ready"}
+      {shortLabel ? (
+        <>
+          <span className="sm:hidden">{shortLabel}</span>
+          <span className="hidden sm:inline">{full}</span>
+        </>
+      ) : (
+        full
+      )}
     </span>
   );
 }

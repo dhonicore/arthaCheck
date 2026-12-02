@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { AprPanel } from "@/components/loan-xray/apr-panel";
 import { Logomark } from "@/components/loan-xray/logomark";
+import { PrivacyPill } from "@/components/loan-xray/privacy-pill";
 import { ReceiptCard } from "@/components/loan-truth/receipt-card";
 import { CheckProgress, CheckSteps } from "@/components/ui/check-steps";
 import { MissingCheckSession } from "@/components/ui/missing-check-session";
@@ -190,10 +191,11 @@ export function CheckCostScreen({ id }: { id: string }) {
           </Link>
           <div className="flex items-center gap-2">
             {session.sampleLoan && (
-              <span className="rounded-full bg-amber-tint px-3 py-1.5 text-[12px] font-medium text-amber-ink">
+              <span className="hidden rounded-full bg-amber-tint px-3 py-1.5 text-[12px] font-medium text-amber-ink sm:block">
                 Sample data
               </span>
             )}
+            <PrivacyPill active={session.audit !== null} shortLabel="On this device" />
             <ThemeToggle />
           </div>
         </div>

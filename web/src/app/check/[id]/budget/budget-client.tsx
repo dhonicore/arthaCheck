@@ -49,32 +49,35 @@ export function CheckBudgetScreen({ id }: { id: string }) {
   }
 
   return (
-    <div className="min-h-dvh bg-canvas">
-      <div className="app-shell pt-4">
-        <CheckProgress active="budget" />
-        <div className="mt-3 hidden sm:block">
-          <CheckSteps
-            id={id}
-            active="budget"
-            done={{
-              cost: session.loan.principal !== null,
-              risks: session.confirmed,
-              budget: false,
-            }}
-          />
-        </div>
-      </div>
-      <PocketRealityScreen
-        initialContext={{
-          emi: session.loan.emi ?? 0,
-          principal: session.loan.principal,
-          tenure: session.loan.tenure,
-          deductions: session.loan.deductions,
-          apr: null,
-          insurancePremium: session.insurancePremium,
-          findings: findingsFromSession(session),
-        }}
-      />
-    </div>
+    <PocketRealityScreen
+      initialContext={{
+        emi: session.loan.emi ?? 0,
+        principal: session.loan.principal,
+        tenure: session.loan.tenure,
+        deductions: session.loan.deductions,
+        apr: null,
+        insurancePremium: session.insurancePremium,
+        findings: findingsFromSession(session),
+      }}
+      editHref={`/?edit-check=${encodeURIComponent(id)}`}
+      topNav={
+        <>
+          <CheckProgress active="budget" />
+          <div className="mt-3 hidden sm:block">
+            <CheckSteps
+              id={id}
+              active="budget"
+              done={{
+                cost: session.loan.principal !== null,
+                risks: session.confirmed,
+                budget: false,
+              }}
+            />
+          </div>
+        </>
+      }
+      sampleLoan={session.sampleLoan}
+      redacted={session.audit !== null}
+    />
   );
 }

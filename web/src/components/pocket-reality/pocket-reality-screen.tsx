@@ -8,25 +8,24 @@ import { Logomark } from "@/components/loan-xray/logomark";
 import { PrivacyPill } from "@/components/loan-xray/privacy-pill";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Disclosure } from "@/components/ui/disclosure";
-import { formatINR } from "@/lib/math";
 import { computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
 import { loadAuditSession } from "@/lib/audit-session";
 import { toSurvivalResult } from "@/lib/m8-adapters";
 import { financeRequestKey, selectCurrentValue, type KeyedValue } from "@/lib/finance-freshness";
 import type { AuditResponse, BackendLoanResult } from "@/lib/m8-types";
 import { editLoanHref, type AuditFinding } from "@/lib/routes";
-import type { LenderQuestionFinding } from "@/lib/negotiation";
+import { buildNegotiationMessage, whatsappHref, type LenderQuestionFinding } from "@/lib/negotiation";
 import {
   calculateSurvival,
   DEFAULT_SURVIVAL_INPUTS,
   didCrossPositiveToNegative,
+  formatFoirPercent,
   type ShockMode,
 } from "@/lib/survival";
 import { ContextualActions } from "./contextual-actions";
 import { FoirMeterCard } from "./foir-meter-card";
 import { PocketInputsCard } from "./pocket-inputs-card";
-import { SurvivalCards } from "./survival-cards";
-import { UsualMonthHero } from "./usual-month-hero";
+import { UsualMonthVerdict, WhatIfControls } from "./usual-month-hero";
 
 export type FinanceSource = "pending" | "backend" | "fallback" | "unavailable";
 
@@ -42,8 +41,18 @@ export interface PocketRealityInitialContext {
 
 export function PocketRealityScreen({
   initialContext,
+  editHref,
+  topNav,
+  sampleLoan = false,
+  redacted = false,
 }: {
   initialContext: PocketRealityInitialContext;
+  /** Opaque edit destination (no figures in the URL). Defaults to legacy. */
+  editHref?: string;
+  /** Step navigation rendered between header and content. */
+  topNav?: React.ReactNode;
+  sampleLoan?: boolean;
+  redacted?: boolean;
 }) {
   const reduceMotion = useReducedMotion();
   const [salary, setSalary] = React.useState<number>(DEFAULT_SURVIVAL_INPUTS.salary);
@@ -329,13 +338,14 @@ export function PocketRealityScreen({
     setUnexpectedExpense(0);
   };
 
-  const editHref = editLoanHref({
+  const legacyEditHref = editLoanHref({
     emi: newEmi,
     principal: initialContext.principal,
     tenure: initialContext.tenure,
     deductions: initialContext.deductions,
     apr: initialContext.apr,
   });
+  const resolvedEditHref = editHref ?? legacyEditHref;
 
   const statusNote = !hydrated
     ? "Preparing calculation…"
@@ -347,12 +357,62 @@ export function PocketRealityScreen({
           ? "Checked on this device — server unavailable."
           : "Checking…";
 
+  const foirZoneWord =
+    result.foirZone === "safe" ? "safe zone" : result.foirZone === "caution" ? "tight buffer" : "danger zone";
+  const foirTitle = result.incomeMissing
+    ? "How much of your pay goes to loans · income missing"
+    : `How much of your pay goes to loans · ${formatFoirPercent(result.foir)}% of salary, ${foirZoneWord}`;
+
+  const lenderMessage = React.useMemo(
+    () =>
+      buildNegotiationMessage({
+        findings: richFindings,
+        principal: initialContext.principal,
+        emi: newEmi,
+        tenure: initialContext.tenure,
+        deductions: initialContext.deductions,
+        insurancePremium: initialContext.insurancePremium ?? null,
+      }),
+    [
+      richFindings,
+      initialContext.principal,
+      newEmi,
+      initialContext.tenure,
+      initialContext.deductions,
+      initialContext.insurancePremium,
+    ],
+  );
+  const lenderHref = lenderMessage ? whatsappHref(lenderMessage) : null;
+  const [inputFocused, setInputFocused] = React.useState(false);
+
+  React.useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        setInputFocused(true);
+      }
+    };
+    const onFocusOut = () => setInputFocused(false);
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
+
   return (
-    <div className="min-h-dvh bg-canvas">
+    <div className="min-h-dvh bg-canvas pb-24 sm:pb-16">
       <header className="bg-canvas">
         <div className="mx-auto flex h-16 w-full max-w-[1120px] items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-8">
           <Link
-            href={editHref}
+            href={resolvedEditHref}
             className="flex min-h-12 min-w-0 items-center gap-2.5 rounded-[10px] pr-2 focus-visible:outline-none"
           >
             <Logomark className="size-[26px] shrink-0" />
@@ -361,147 +421,126 @@ export function PocketRealityScreen({
             </span>
           </Link>
           <div className="flex items-center gap-1 sm:gap-2">
-            <PrivacyPill active={false} />
+            {sampleLoan && (
+              <span className="hidden rounded-full bg-amber-tint px-3 py-1.5 text-[12px] font-medium text-amber-ink sm:inline-flex">
+                Sample data
+              </span>
+            )}
+            <PrivacyPill active={redacted} shortLabel="On this device" />
             <ThemeToggle />
           </div>
         </div>
       </header>
 
+      {topNav ? <div className="mx-auto w-full max-w-[1120px] px-4 pt-2 sm:px-8">{topNav}</div> : null}
+
       <motion.main
-        className="mx-auto w-full max-w-[780px] px-4 pt-3 pb-16 sm:px-6 sm:pt-5"
+        className="app-shell pt-6 pb-16 sm:pt-8"
         variants={staggerParent(reduceMotion)}
         initial="initial"
         animate="animate"
       >
-        <motion.div
-          data-testid="context-header-pill"
-          variants={riseChild(reduceMotion)}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-hairline bg-surface px-4 py-2.5 shadow-card sm:px-5"
-        >
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="size-2 shrink-0 rounded-full bg-mint" aria-hidden="true" />
-            <p className="tabular-figures text-[13px] font-medium text-ink sm:text-[14px]">
-              Testing {formatINR(newEmi)} / mo
-              {initialContext.tenure !== null &&
-                initialContext.tenure !== undefined &&
-                initialContext.tenure > 0 &&
-                ` · ${initialContext.tenure} months`}
-            </p>
+        <div className="grid items-start gap-10 lg:grid-cols-[1fr_1.1fr]">
+          <motion.div variants={riseChild(reduceMotion)} className="order-2 min-w-0 lg:order-1 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+            <div className="hidden lg:block">
+              <p className="text-[12px] font-medium tracking-[0.08em] text-muted-ink uppercase">
+                Your month
+              </p>
+              <h1 className="mt-2 font-serif text-[42px] leading-[1.05] tracking-[-0.02em] text-ink">
+                Will this fit into your life?
+              </h1>
+            </div>
+            <div className="mt-0 lg:mt-[18px]">
+              <PocketInputsCard
+                salary={salary}
+                expenses={expenses}
+                existingEmis={existingEmis}
+                plannedSavings={DEFAULT_SURVIVAL_INPUTS.plannedSavings}
+                includePlannedSavings={includePlannedSavings}
+                onSalaryChange={setSalary}
+                onExpensesChange={setExpenses}
+                onExistingEmisChange={setExistingEmis}
+                onTogglePlannedSavings={setIncludePlannedSavings}
+                showSavings={false}
+              />
+            </div>
+          </motion.div>
+
+          <motion.div variants={riseChild(reduceMotion)} className="order-1 min-w-0 lg:order-2 lg:col-start-2 lg:row-start-1">
+            <UsualMonthVerdict result={result} instant={draggingSlider} />
+          </motion.div>
+
+          <div className="order-3 min-w-0 lg:col-start-2 lg:row-start-2">
+            <motion.div variants={riseChild(reduceMotion)}>
+              <Disclosure id="foir-detail" title={foirTitle}>
+                <FoirMeterCard result={result} instant={draggingSlider} />
+              </Disclosure>
+            </motion.div>
+
+            <motion.div variants={riseChild(reduceMotion)} className="mt-2.5">
+              <Disclosure id="scenarios-detail" title="What if pay drops or a big expense comes?">
+                <WhatIfControls
+                  result={result}
+                  incomeChangePercent={incomeChangePercent}
+                  unexpectedExpense={unexpectedExpense}
+                  onIncomeChange={handleIncomeSliderChange}
+                  onUnexpectedExpense={handleUnexpectedExpenseChange}
+                  onPresetSelect={handleUnexpectedExpenseChange}
+                  onReset={handleResetSliders}
+                  onDragChange={setDraggingSlider}
+                  plannedSavings={DEFAULT_SURVIVAL_INPUTS.plannedSavings}
+                  includePlannedSavings={includePlannedSavings}
+                  onTogglePlannedSavings={setIncludePlannedSavings}
+                  onShockModeChange={handleShockModeChange}
+                />
+              </Disclosure>
+            </motion.div>
+
+            <motion.div variants={riseChild(reduceMotion)} className="mt-2.5">
+              <Disclosure id="next-steps" title="Next steps · talk to your lender, other options, save or share">
+                <ContextualActions
+                  context={{
+                    emi: newEmi,
+                    principal: initialContext.principal,
+                    tenure: initialContext.tenure,
+                    deductions: initialContext.deductions,
+                    apr: initialContext.apr,
+                    insurancePremium: initialContext.insurancePremium ?? null,
+                    findings: richFindings,
+                  }}
+                  result={result}
+                  loanResult={currentRemoteLoan}
+                  auditFields={sessionAudit?.fields ?? null}
+                  auditFlags={sessionAudit?.flags ?? []}
+                  sourceLabel={sessionAudit?.source_label ?? "Loan offer"}
+                  bare
+                />
+              </Disclosure>
+            </motion.div>
           </div>
-
-          <motion.span {...pressMotion(reduceMotion)} className="inline-flex">
-            <Link
-              href={editHref}
-              data-testid="edit-loan-link"
-              className="inline-flex min-h-12 items-center justify-center rounded-[12px] border border-hairline bg-sandbox/70 px-4 text-[13px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
-            >
-              Edit loan
-            </Link>
-          </motion.span>
-        </motion.div>
-
-        <motion.header variants={riseChild(reduceMotion)} className="mt-7 max-w-[640px]">
-          <p className="eyebrow">Affordability check</p>
-          <h1 className="display-heading mt-1 font-serif text-[40px] leading-[1.04] text-ink sm:text-[52px]">
-            Will this loan fit into <em className="italic">your life?</em>
-          </h1>
-          <p className="tabular-figures mt-3 text-[16px] font-medium text-ink">
-            {formatINR(newEmi)} every month
-            {initialContext.tenure !== null &&
-              initialContext.tenure !== undefined &&
-              initialContext.tenure > 0 &&
-              ` for ${initialContext.tenure} months`}
-            .
-          </p>
-          <p className="mt-2 max-w-[560px] text-[14px] leading-relaxed text-muted-ink">
-            Three numbers about your month, then one clear answer — what is left when spending is
-            normal and something small goes wrong.
-          </p>
-        </motion.header>
-
-        <motion.div variants={riseChild(reduceMotion)} className="mt-6 min-w-0">
-          <PocketInputsCard
-            salary={salary}
-            expenses={expenses}
-            existingEmis={existingEmis}
-            plannedSavings={DEFAULT_SURVIVAL_INPUTS.plannedSavings}
-            includePlannedSavings={includePlannedSavings}
-            onSalaryChange={setSalary}
-            onExpensesChange={setExpenses}
-            onExistingEmisChange={setExistingEmis}
-            onTogglePlannedSavings={setIncludePlannedSavings}
-          />
-        </motion.div>
-
-        <motion.div variants={riseChild(reduceMotion)} className="mt-4 min-w-0">
-          <UsualMonthHero
-            result={result}
-            incomeChangePercent={incomeChangePercent}
-            unexpectedExpense={unexpectedExpense}
-            onIncomeChange={handleIncomeSliderChange}
-            onUnexpectedExpenseChange={handleUnexpectedExpenseChange}
-            onPresetSelect={handleUnexpectedExpenseChange}
-            onReset={handleResetSliders}
-            onDragChange={setDraggingSlider}
-            instant={draggingSlider}
-          />
-        </motion.div>
-
-        <motion.div variants={riseChild(reduceMotion)} className="mt-4">
-          <Disclosure
-            id="foir-detail"
-            title="How much of your pay goes to loans"
-            meta={result.foirStatusLabel}
-          >
-            <FoirMeterCard result={result} instant={draggingSlider} />
-          </Disclosure>
-        </motion.div>
-
-        <motion.div variants={riseChild(reduceMotion)} className="mt-4">
-          <Disclosure
-            id="scenarios-detail"
-            title="Good, usual and tough months"
-            meta="See the full breakdown"
-          >
-            <SurvivalCards
-              result={result}
-              onShockModeChange={handleShockModeChange}
-              instant={draggingSlider}
-            />
-            <p className="mt-4 border-t border-divider pt-3 text-[11px] leading-relaxed text-muted-ink">
-              Good month is your plan as written. Usual month adds about 15% of living bills for
-              everyday small spends. Tough month adds a{" "}
-              {result.shockMode === "pay_drop_10"
-                ? "10% pay dip"
-                : `${formatINR(result.shockBuffer)} emergency`}{" "}
-              on top of that.
-            </p>
-          </Disclosure>
-        </motion.div>
-
-        <motion.div variants={riseChild(reduceMotion)}>
-          <ContextualActions
-            context={{
-              emi: newEmi,
-              principal: initialContext.principal,
-              tenure: initialContext.tenure,
-              deductions: initialContext.deductions,
-              apr: initialContext.apr,
-              insurancePremium: initialContext.insurancePremium ?? null,
-              findings: richFindings,
-            }}
-            result={result}
-            loanResult={currentRemoteLoan}
-            auditFields={sessionAudit?.fields ?? null}
-            auditFlags={sessionAudit?.flags ?? []}
-            sourceLabel={sessionAudit?.source_label ?? "Loan offer"}
-          />
-        </motion.div>
+        </div>
 
         <p data-testid="finance-engine-note" className="mt-8 text-[11px] text-muted-ink">
           {statusNote}
         </p>
       </motion.main>
+
+      {lenderHref && !inputFocused && (
+        <div
+          className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas px-5 pt-3.5 sm:hidden"
+          style={{ paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}
+        >
+          <motion.a
+            href={lenderHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            {...pressMotion(reduceMotion)}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+          >
+            Message my lender →
+          </motion.a>
+        </div>
+      )}
     </div>
   );
 }

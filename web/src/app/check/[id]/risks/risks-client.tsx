@@ -2,17 +2,18 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
+import { FieldReviewWorkspace } from "@/components/loan-xray/verification-card";
 import { ClauseViewer } from "@/components/loan-xray/clause-viewer";
 import { Logomark } from "@/components/loan-xray/logomark";
-import { RbiAuditPanel } from "@/components/loan-xray/rbi-audit-panel";
-import { FieldReviewWorkspace } from "@/components/loan-xray/verification-card";
+import { PrivacyPill } from "@/components/loan-xray/privacy-pill";
+import { RiskFlagCard } from "@/components/loan-xray/risk-flag-card";
+import { RiskSourceRail, RiskSourceSheet } from "@/components/loan-xray/risk-source-sheet";
 import { CheckProgress, CheckSteps } from "@/components/ui/check-steps";
 import { MissingCheckSession } from "@/components/ui/missing-check-session";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import {
   checkBudgetHref,
-  checkCostHref,
   loadCheckSession,
   sanitizeAuditForSession,
   saveCheckSession,
@@ -22,21 +23,29 @@ import {
   unconfirmedRequiredFields,
   type CitationTarget,
 } from "@/lib/field-review";
+import { FIELD_LABELS, REQUIRED_FIELD_NAMES } from "@/lib/review-fields";
 import { auditResponseFlags } from "@/lib/m8-adapters";
-import type { AuditResponse } from "@/lib/m8-types";
+import { buildNegotiationMessage, whatsappHref } from "@/lib/negotiation";
 import {
-  expandMotion,
-  pressMotion,
+  buildGeneralLenderChecks,
+  lenderMessageFor,
+  sortFlagsByCost,
+} from "@/lib/risk-questions";
+import type { AuditResponse, SemanticFlag } from "@/lib/m8-types";
+import {
+  panelMotion,
   screenTransition,
   screenVariants,
   useReducedMotionSafe,
 } from "@/lib/motion-presets";
 
-/** Risks destination: verify-what-was-read + severity-ordered findings. */
+/** Reference verdict + severity-ordered flag cards bound to the check session. */
 export function CheckRisksScreen({ id }: { id: string }) {
   const reduceMotion = useReducedMotionSafe();
   const [session, setSession] = React.useState<CheckSession | null | undefined>(undefined);
-  const [findingsOpen, setFindingsOpen] = React.useState(true);
+  const [selectedFlagId, setSelectedFlagId] = React.useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = React.useState(false);
+  const [missingOpen, setMissingOpen] = React.useState(false);
   const [selectedCitation, setSelectedCitation] = React.useState<CitationTarget | null>(null);
 
   React.useEffect(() => {
@@ -44,6 +53,13 @@ export function CheckRisksScreen({ id }: { id: string }) {
     setSession(loadCheckSession(id));
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [id]);
+
+  const auditForMap = session === undefined || session === null ? null : session.audit;
+  const semanticById = React.useMemo(() => {
+    const map = new Map<string, SemanticFlag>();
+    for (const flag of auditForMap?.flags ?? []) map.set(flag.id, flag);
+    return map;
+  }, [auditForMap]);
 
   const applyConfirmedAudit = React.useCallback(
     (next: AuditResponse) => {
@@ -70,7 +86,6 @@ export function CheckRisksScreen({ id }: { id: string }) {
         saveCheckSession(updated);
         return updated;
       });
-      setFindingsOpen(true);
     },
     [],
   );
@@ -83,9 +98,49 @@ export function CheckRisksScreen({ id }: { id: string }) {
   }
 
   const audit = session.audit;
+  const needsConfirm = audit !== null && session.uncertain.length > 0;
+  const verifiedAudit = audit !== null && !needsConfirm;
+  const flags = verifiedAudit ? sortFlagsByCost(auditResponseFlags(audit)) : [];
+  const selectedFlag = flags.find((flag) => flag.id === selectedFlagId) ?? flags[0] ?? null;
+  const selectedSemantic = selectedFlag ? semanticById.get(selectedFlag.id) ?? null : null;
+
+  const openSource = (flagId: string) => {
+    setSelectedFlagId(flagId);
+    setSheetOpen(true);
+  };
+
+  const askHrefFor = (family: SemanticFlag["family"], status: SemanticFlag["status"]) => {
+    const message = buildNegotiationMessage({
+      findings: [{ family, status }],
+      principal: session.loan.principal,
+      emi: session.loan.emi ?? 0,
+      tenure: session.loan.tenure,
+      deductions: session.loan.deductions,
+      insurancePremium: session.insurancePremium,
+    });
+    return message ? whatsappHref(message) : null;
+  };
+
+  // Missing extraction fields. Required gaps stay visible; optional gaps
+  // collapse into one counted disclosure (reference board 5).
+  const missingFields = audit
+    ? (Object.keys(FIELD_LABELS) as (keyof typeof FIELD_LABELS)[]).filter(
+        (name) => audit.fields[name]?.value === null || audit.fields[name]?.value === undefined,
+      )
+    : [];
+  const missingRequired = missingFields.filter((name) =>
+    (REQUIRED_FIELD_NAMES as readonly string[]).includes(name),
+  );
+  const missingOptional = missingFields.filter(
+    (name) => !(REQUIRED_FIELD_NAMES as readonly string[]).includes(name),
+  );
+
+  const generalChecks = !audit
+    ? buildGeneralLenderChecks({ deductions: session.loan.deductions, emi: session.loan.emi ?? 0 })
+    : [];
 
   return (
-    <div className="min-h-dvh bg-canvas">
+    <div className="min-h-dvh bg-canvas pb-16">
       <header className="bg-canvas">
         <div className="app-shell flex h-16 items-center justify-between gap-3 sm:h-[72px]">
           <Link href="/" className="flex min-h-11 min-w-11 items-center gap-2.5 focus-visible:outline-none">
@@ -96,10 +151,11 @@ export function CheckRisksScreen({ id }: { id: string }) {
           </Link>
           <div className="flex items-center gap-2">
             {session.sampleLoan && (
-              <span className="rounded-full bg-amber-tint px-3 py-1.5 text-[12px] font-medium text-amber-ink">
+              <span className="hidden rounded-full bg-amber-tint px-3 py-1.5 text-[12px] font-medium text-amber-ink sm:inline-flex">
                 Sample data
               </span>
             )}
+            <PrivacyPill active={audit !== null} shortLabel="On this device" />
             <ThemeToggle />
           </div>
         </div>
@@ -119,7 +175,7 @@ export function CheckRisksScreen({ id }: { id: string }) {
             id={id}
             active="risks"
             done={{
-              cost: session.loan.principal !== null,
+              cost: session.loan.principal !== null || audit !== null,
               risks: session.confirmed,
               budget: false,
             }}
@@ -127,36 +183,70 @@ export function CheckRisksScreen({ id }: { id: string }) {
         </div>
 
         {!audit ? (
-          <div className="mt-6 max-w-[62ch]">
-            <p className="eyebrow">Risks</p>
-            <h1 className="display-heading mt-1 font-serif text-[36px] leading-[1.05] text-ink sm:text-[48px]">
-              No document checked for this session yet.
-            </h1>
-            <p className="mt-3 text-[15px] leading-relaxed text-muted-ink">
-              {session.uncertain.length > 0
-                ? "Required fields are still awaiting confirmation, and no audit has run. Confirm the figures first — the math stays blocked until then."
-                : "Upload a KFS or paste the offer text to run the clause audit. Nothing is simulated."}{" "}
-              <Link href="/" className="text-ink underline underline-offset-4">
-                Go to start →
-              </Link>
+          <motion.div {...panelMotion(reduceMotion)} className="mt-9 max-w-[720px]">
+            <p className="text-[12px] font-medium tracking-[0.08em] text-muted-ink uppercase">
+              Verdict
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link
-                href={checkCostHref(id)}
-                className="inline-flex min-h-11 items-center px-2 text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 hover:decoration-ink focus-visible:outline-none"
-              >
-                ← Back to cost
-              </Link>
+            <h1 className="mt-2 font-serif text-[32px] leading-[1.1] tracking-[-0.02em] text-ink sm:text-[48px] sm:leading-[1.05]">
+              Ask about these before you sign.
+            </h1>
+            <p className="mt-3 max-w-[62ch] text-[14px] leading-relaxed text-muted-ink sm:text-[15px]">
+              Built from the figures you entered — no document checked, so nothing is flagged.
+              Upload the KFS on Start to unlock clause-level checks with exact quotes.
+            </p>
+            <div className="mt-6 space-y-3">
+              {generalChecks.map((check) => {
+                const href = whatsappHref(
+                  lenderMessageFor(
+                    {
+                      principal: session.loan.principal,
+                      tenure: session.loan.tenure,
+                      emi: session.loan.emi ?? 0,
+                    },
+                    check.question,
+                  ),
+                );
+                return (
+                  <RiskFlagCard
+                    key={check.id}
+                    severity="ask"
+                    title={check.title}
+                    impactLabel=""
+                    explainer={check.explainer}
+                    onViewSource={null}
+                    askHref={href}
+                  />
+                );
+              })}
+            </div>
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
               <Link
                 href={checkBudgetHref(id)}
-                className="inline-flex min-h-11 items-center px-2 text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 hover:decoration-ink focus-visible:outline-none"
+                className="inline-flex min-h-12 items-center rounded-[12px] bg-ink px-6 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
               >
-                Skip to affordability →
+                Next: check affordability →
+              </Link>
+              <Link
+                href="/"
+                className="inline-flex min-h-11 items-center text-[14px] font-medium text-ink underline decoration-underline underline-offset-4 hover:decoration-ink focus-visible:outline-none"
+              >
+                Back to start
               </Link>
             </div>
-          </div>
-        ) : (
-          <>
+          </motion.div>
+        ) : needsConfirm ? (
+          <motion.div {...panelMotion(reduceMotion)} className="mt-9 max-w-[860px]">
+            <p className="text-[12px] font-medium tracking-[0.08em] text-muted-ink uppercase">
+              Verify first
+            </p>
+            <h1 className="mt-2 font-serif text-[32px] leading-[1.1] tracking-[-0.02em] text-ink sm:text-[48px] sm:leading-[1.05]">
+              Confirm what we read.
+            </h1>
+            <p className="mt-3 max-w-[62ch] text-[14px] leading-relaxed text-muted-ink sm:text-[15px]">
+              {session.uncertain.length} required figure{session.uncertain.length === 1 ? "" : "s"}{" "}
+              still need{session.uncertain.length === 1 ? "s" : ""} your confirmation before the
+              flags below can be trusted. Nothing is calculated until you confirm.
+            </p>
             <div className="mt-6">
               <FieldReviewWorkspace
                 key={session.reviewVersion}
@@ -166,65 +256,136 @@ export function CheckRisksScreen({ id }: { id: string }) {
                 onOpenCitation={setSelectedCitation}
               />
             </div>
-
-            <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-hairline pt-6">
-              <motion.button
-                type="button"
-                onClick={() => setFindingsOpen((current) => !current)}
-                {...pressMotion(reduceMotion)}
-                className="inline-flex min-h-12 items-center rounded-[14px] border border-hairline bg-surface px-5 text-[13px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
-              >
-                {findingsOpen ? "Hide audit findings" : "Review audit findings"}
-              </motion.button>
-              <p className="max-w-[46ch] text-[12px] leading-relaxed text-muted-ink">
-                {findingsOpen
-                  ? "Findings reflect the cited clause text, not your corrections above."
-                  : "Check the figures above first. The findings stay here until you need them."}
+          </motion.div>
+        ) : (
+          <motion.div {...panelMotion(reduceMotion)} className="mt-9 grid gap-10 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] xl:gap-10">
+            <div className="min-w-0">
+              <p className="text-[12px] font-medium tracking-[0.08em] text-muted-ink uppercase">
+                Verdict
               </p>
+              <h1 className="mt-2 font-serif text-[32px] leading-[1.1] tracking-[-0.02em] text-ink sm:text-[48px] sm:leading-[1.05]">
+                {flags.length === 0
+                  ? "No clauses flagged in the checked text."
+                  : `${flags.length} clause${flags.length === 1 ? "" : "s"} to question before you sign.`}
+              </h1>
+              <p className="mt-3 max-w-[62ch] text-[14px] leading-relaxed text-muted-ink sm:text-[15px]">
+                {flags.length === 0
+                  ? "No red-flag wording was found — this is not a clearance. Verify the full KFS and fee schedule before signing."
+                  : "Ordered by how much they can cost you. Each links to the exact line in your document."}
+              </p>
+
+              {missingRequired.length > 0 && (
+                <p role="alert" className="mt-4 rounded-[12px] border border-danger-border bg-shock-tint px-4 py-3 text-[13px] leading-relaxed text-danger">
+                  Still missing: {missingRequired.map((name) => FIELD_LABELS[name]).join(", ")}.
+                  Add them on Start so the maths stays honest.
+                </p>
+              )}
+
+              <div className="mt-6 space-y-3">
+                {flags.map((flag) => (
+                  <RiskFlagCard
+                    key={flag.id}
+                    severity={flag.severity === "danger" ? "high" : "medium"}
+                    title={flag.title}
+                    impactLabel={flag.rupeeImpactLabel}
+                    explainer={flag.explanation}
+                    onViewSource={() => openSource(flag.id)}
+                    askHref={askHrefFor(flag.family, flag.status)}
+                  />
+                ))}
+              </div>
+
+              {missingOptional.length > 0 && (
+                <div className="mt-4">
+                  <button
+                    type="button"
+                    aria-expanded={missingOpen}
+                    onClick={() => setMissingOpen((current) => !current)}
+                    className="flex min-h-12 w-full items-center justify-between gap-3 rounded-[12px] border border-dashed border-border-strong bg-transparent px-4 text-left text-[14px] text-muted-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
+                  >
+                    <span>
+                      {missingOptional.length} field{missingOptional.length === 1 ? "" : "s"} not
+                      found in your document · add if you know them
+                    </span>
+                    <span aria-hidden="true">{missingOpen ? "▴" : "▾"}</span>
+                  </button>
+                  {missingOpen && (
+                    <div className="mt-2 rounded-[12px] border border-hairline bg-surface p-4">
+                      <ul className="space-y-1.5 text-[13px] text-label">
+                        {missingOptional.map((name) => (
+                          <li key={name}>· {FIELD_LABELS[name]}</li>
+                        ))}
+                      </ul>
+                      <Link
+                        href={`/?edit-check=${encodeURIComponent(id)}`}
+                        className="mt-3 inline-flex min-h-11 items-center text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 hover:decoration-ink focus-visible:outline-none"
+                      >
+                        Add them on Start →
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="mt-6 hidden sm:block">
+                <Link
+                  href={checkBudgetHref(id)}
+                  className="inline-flex min-h-12 items-center rounded-[12px] bg-ink px-7 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+                >
+                  Next: check affordability →
+                </Link>
+              </div>
             </div>
 
-            <AnimatePresence initial={false}>
-              {findingsOpen && (
-                <motion.div
-                  key="findings"
-                  {...expandMotion(reduceMotion)}
-                  style={{ transformOrigin: "top center" }}
-                  className="overflow-hidden"
-                >
-                  <div className="mt-6">
-                    <RbiAuditPanel
-                      flags={auditResponseFlags(audit)}
-                      checks={audit.deterministic_checks.map((check) => ({
-                        ...check,
-                        citationId: check.citation_id as never,
-                      }))}
-                      sourceLabel={audit.source_label}
-                      aiStatus={audit.ai_status}
-                      notes={audit.notes}
-                      emi={session.loan.emi}
-                      hasSourceDocument={false}
-                      onBack={() => window.location.assign(checkCostHref(id))}
-                      onOpenCitation={setSelectedCitation}
-                      onBudget={() => window.location.assign(checkBudgetHref(id))}
-                    />
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            <AnimatePresence>
-              {selectedCitation && (
-                <ClauseViewer
-                  target={selectedCitation}
-                  file={null}
-                  sourceLabel={audit.source_label}
-                  onClose={() => setSelectedCitation(null)}
+            <div className="min-w-0">
+              {selectedFlag && (
+                <RiskSourceRail
+                  title={selectedFlag.title}
+                  pageLabel={
+                    selectedSemantic?.source?.page != null
+                      ? `page ${selectedSemantic.source.page}`
+                      : null
+                  }
+                  quote={selectedFlag.clauseQuote || null}
                 />
               )}
-            </AnimatePresence>
-          </>
+            </div>
+          </motion.div>
+        )}
+
+        {selectedFlag && (
+          <RiskSourceSheet
+            open={sheetOpen}
+            title={selectedFlag.title}
+            pageLabel={
+              selectedSemantic?.source?.page != null ? `PAGE ${selectedSemantic.source.page}` : null
+            }
+            quote={selectedFlag.clauseQuote || null}
+            askHref={audit ? askHrefFor(selectedFlag.family, selectedFlag.status) : null}
+            onClose={() => setSheetOpen(false)}
+          />
         )}
       </motion.main>
+
+      {verifiedAudit && (
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas px-5 pt-3.5 sm:hidden" style={{ paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}>
+          <Link
+            href={checkBudgetHref(id)}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+          >
+            Next: check affordability →
+          </Link>
+        </div>
+      )}
+
+      {needsConfirm && selectedCitation && (
+        <ClauseViewer
+          target={selectedCitation}
+          file={null}
+          sourceLabel={audit?.source_label ?? "Loan offer"}
+          onClose={() => setSelectedCitation(null)}
+        />
+      )}
     </div>
   );
 }

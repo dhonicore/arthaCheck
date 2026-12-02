@@ -7,120 +7,126 @@ import { Slider } from "@/components/ui/slider";
 import { AnimatedFigure } from "@/components/loan-xray/spring-figure";
 import { formatINR } from "@/lib/math";
 import { EXPENSE_PRESETS, formatSignedINR, type SurvivalResult } from "@/lib/survival";
+import type { ShockMode } from "@/lib/survival";
+import { PlannedSavingsToggle } from "./pocket-inputs-card";
+import { SurvivalCards } from "./survival-cards";
 
-interface UsualMonthHeroProps {
+interface WhatIfProps {
   result: SurvivalResult;
   incomeChangePercent: number;
   unexpectedExpense: number;
   onIncomeChange: (percent: number) => void;
-  onUnexpectedExpenseChange: (amount: number) => void;
+  onUnexpectedExpense: (amount: number) => void;
   onPresetSelect: (amount: number) => void;
   onReset: () => void;
   onDragChange: (dragging: boolean) => void;
   instant?: boolean;
+  plannedSavings: number;
+  includePlannedSavings: boolean;
+  onTogglePlannedSavings: (checked: boolean) => void;
+  onShockModeChange: (mode: ShockMode) => void;
 }
 
 /**
  * Affordability focal point: the money left in a usual month dominates, with
- * the two what-if controls immediately beside their result. Calm wording for
- * shortfalls; full scenarios and the debt-load meter live in disclosures
+ * Good / Usual / Tough context beside it. Calm wording for shortfalls; full
+ * scenarios, sliders, savings and the debt-load meter live in disclosures
  * below. Slider behavior (60fps local mirror, haptics at the boundary) is
- * unchanged from the previous sandbox.
+ * unchanged.
  */
-export function UsualMonthHero({
-  result,
-  incomeChangePercent,
-  unexpectedExpense,
-  onIncomeChange,
-  onUnexpectedExpenseChange,
-  onPresetSelect,
-  onReset,
-  onDragChange,
-  instant = false,
-}: UsualMonthHeroProps) {
-  const reduceMotion = useReducedMotion();
-  const isStressed = incomeChangePercent !== 0 || unexpectedExpense > 0;
-  const incomeSign = incomeChangePercent > 0 ? "+" : "";
-  const deltaSign = result.salaryDelta > 0 ? "+" : "";
+export function UsualMonthVerdict({ result, instant = false }: { result: SurvivalResult; instant?: boolean }) {
   const short = result.realWorldSurplus < 0;
-
+  const toughShort = !short && result.shockSurplus < 0;
   return (
     <section
       aria-labelledby="usual-month-heading"
       data-testid="usual-month-hero"
-      className="surface-card p-5 sm:p-7"
+      className="rounded-[20px] bg-surface p-5 shadow-card sm:p-7"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="eyebrow">Usual month</p>
-          <h2
-            id="usual-month-heading"
-            className="mt-1 font-serif text-[26px] leading-[1.1] text-ink sm:text-[30px]"
-          >
-            Left after bills and EMIs
-          </h2>
-        </div>
-        {isStressed && (
-          <motion.button
-            type="button"
-            onClick={onReset}
-            {...pressMotion(reduceMotion)}
-            className="inline-flex min-h-12 items-center gap-2 rounded-pill border border-hairline bg-surface px-4 text-[12px] font-medium text-ink transition-colors hover:bg-field focus-visible:outline-none"
-          >
-            <RotateCcw className="size-3.5" aria-hidden="true" />
-            Reset what-ifs
-          </motion.button>
-        )}
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <p className="text-[11px] font-medium tracking-[0.08em] text-muted-ink uppercase sm:text-[12px]">
+        In a usual month
+      </p>
+      <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <AnimatedFigure
           value={result.realWorldSurplus}
           formatter={formatSignedINR}
           instant={instant}
           variant="serif"
-          className={`text-[64px] leading-none tracking-[-0.03em] sm:text-[76px] ${
+          className={`text-[60px] leading-[1.1] tracking-[-0.02em] sm:text-[84px] ${
             short ? "text-danger-bright" : "text-ink"
           }`}
         />
-        <span className={`text-[14px] font-medium ${short ? "text-danger-bright" : "text-mint-ink"}`}>
-          {short ? "short" : "left"}
+        <span className={`text-[14px] font-medium sm:text-[20px] ${short ? "text-danger-bright" : "text-mint-ink"}`}>
+          {short ? "short in a usual month" : "left after the EMI"}
         </span>
       </div>
-      <p className="mt-2 max-w-[62ch] text-[14px] leading-relaxed text-label">
+
+      <div className="mt-[18px] flex gap-3">
+        <div className="min-w-0 flex-1 rounded-[12px] bg-canvas p-3.5">
+          <p className="text-[12px] text-muted-ink">Good</p>
+          <p className={`tabular-figures mt-1 font-mono text-[16px] ${result.plannedSurplus < 0 ? "text-danger-bright" : "text-mint-ink"}`}>
+            {formatSignedINR(result.plannedSurplus)}
+          </p>
+        </div>
+        <div className="hidden min-w-0 flex-1 rounded-[12px] bg-canvas p-3.5 sm:block">
+          <p className="text-[12px] text-muted-ink">Usual</p>
+          <p className={`tabular-figures mt-1 font-mono text-[16px] ${short ? "text-danger-bright" : "text-ink"}`}>
+            {formatSignedINR(result.realWorldSurplus)}
+          </p>
+        </div>
+        <div className="min-w-0 flex-1 rounded-[12px] bg-canvas p-3.5">
+          <p className="text-[12px] text-muted-ink">Tough</p>
+          <p className={`tabular-figures mt-1 font-mono text-[16px] ${result.shockSurplus < 0 ? "text-danger-bright" : "text-ink"}`}>
+            {formatSignedINR(result.shockSurplus)}
+          </p>
+        </div>
+      </div>
+
+      <p className="mt-4 text-[13px] leading-relaxed text-muted-ink" aria-live="polite">
         {short ? (
           <>
-            This would leave you about{" "}
-            <span className="tabular-figures font-medium text-danger-bright">
-              {formatSignedINR(result.realWorldSurplus)}
-            </span>{" "}
-            short in a usual month. A smaller EMI, lower upfront costs, or waiting a few months
-            could make it safer.
+            Your usual month already runs {formatSignedINR(result.realWorldSurplus)} short. A
+            smaller EMI or lower upfront costs could make it safer.
+          </>
+        ) : toughShort ? (
+          <>
+            A tough month goes slightly negative. Keep a{" "}
+            {result.shockMode === "pay_drop_10"
+              ? "10% pay dip"
+              : `${formatINR(result.shockBuffer)} emergency`}{" "}
+            buffer.
           </>
         ) : (
-          <>
-            About{" "}
-            <span className="tabular-figures font-medium text-ink">
-              {formatSignedINR(result.realWorldSurplus)}
-            </span>{" "}
-            should be left in a usual month after bills and EMIs.
-          </>
+          <>A usual month leaves room to breathe. The scenarios below test tougher months.</>
         )}
       </p>
-      <p className="mt-1.5 text-[12px] leading-relaxed text-muted-ink">
-        A usual month adds everyday small spends (about 15% of living bills) on top of your plan.
-        Good month:{" "}
-        <span className="tabular-figures font-medium text-ink">
-          {formatSignedINR(result.plannedSurplus)}
-        </span>
-        {" · "}Tough month:{" "}
-        <span className="tabular-figures font-medium text-ink">
-          {formatSignedINR(result.shockSurplus)}
-        </span>
-        .
-      </p>
+    </section>
+  );
+}
 
-      <div className="mt-6 grid gap-4 border-t border-divider pt-5 lg:grid-cols-2">
+/** Interactive what-if controls: sliders, presets, reset, savings, scenarios. */
+export function WhatIfControls({
+  result,
+  incomeChangePercent,
+  unexpectedExpense,
+  onIncomeChange,
+  onUnexpectedExpense,
+  onPresetSelect,
+  onReset,
+  onDragChange,
+  plannedSavings,
+  includePlannedSavings,
+  onTogglePlannedSavings,
+  onShockModeChange,
+}: WhatIfProps) {
+  const reduceMotion = useReducedMotion();
+  const isStressed = incomeChangePercent !== 0 || unexpectedExpense > 0;
+  const incomeSign = incomeChangePercent > 0 ? "+" : "";
+  const deltaSign = result.salaryDelta > 0 ? "+" : "";
+
+  return (
+    <div>
+      <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-[16px] border border-hairline bg-field p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <label htmlFor="hero-income-change" className="text-[13px] font-medium text-label">
@@ -184,7 +190,7 @@ export function UsualMonthHero({
               max={15_000}
               step={500}
               value={[unexpectedExpense]}
-              onValueChange={(vals) => onUnexpectedExpenseChange(vals[0] ?? 0)}
+              onValueChange={(vals) => onUnexpectedExpense(vals[0] ?? 0)}
               className="min-h-12 touch-pan-y [&_[data-slot=slider-range]]:bg-ink [&_[data-slot=slider-thumb]]:size-6 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb]]:border-ink [&_[data-slot=slider-thumb]]:bg-surface [&_[data-slot=slider-thumb]]:after:-inset-3 [&_[data-slot=slider-track]]:h-2 [&_[data-slot=slider-track]]:bg-field-border"
             />
           </div>
@@ -208,12 +214,35 @@ export function UsualMonthHero({
                 </motion.button>
               );
             })}
+            {isStressed && (
+              <motion.button
+                type="button"
+                onClick={onReset}
+                {...pressMotion(reduceMotion)}
+                className="inline-flex min-h-12 items-center gap-2 rounded-pill border border-hairline bg-surface px-4 text-[12px] font-medium text-ink transition-colors hover:bg-field focus-visible:outline-none"
+              >
+                <RotateCcw className="size-3.5" aria-hidden="true" />
+                Reset what-ifs
+              </motion.button>
+            )}
           </div>
         </div>
       </div>
 
+      <div className="mt-4">
+        <PlannedSavingsToggle
+          plannedSavings={plannedSavings}
+          includePlannedSavings={includePlannedSavings}
+          onTogglePlannedSavings={onTogglePlannedSavings}
+        />
+      </div>
+
+      <div className="mt-4">
+        <SurvivalCards result={result} onShockModeChange={onShockModeChange} />
+      </div>
+
       <p className="mt-4 text-[11px] leading-relaxed text-muted-ink">
-        Assumes {formatINR(result.upiLeakage)}/mo of everyday extra spending
+        Assumes {formatINR(result.upiLeakage)}/mo of everyday small spends
         {result.includePlannedSavings
           ? " and keeps your planned savings separate from the EMI math"
           : " and leaves planned savings out of the EMI math"}
@@ -222,6 +251,15 @@ export function UsualMonthHero({
           ? `10% less pay (−${formatINR(result.shockBuffer)}/mo)`
           : `${formatINR(result.shockBuffer)} emergency`}.
       </p>
-    </section>
+      <p className="mt-2 border-t border-divider pt-3 text-[11px] leading-relaxed text-muted-ink">
+        Good month is your plan as written. Usual month adds about 15% of living bills for
+        everyday small spends. Tough month adds a{" "}
+        {result.shockMode === "pay_drop_10"
+          ? "10% pay dip"
+          : `${formatINR(result.shockBuffer)} emergency`}{" "}
+        on top of that.
+      </p>
+    </div>
   );
 }
+
