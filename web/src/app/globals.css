@@ -105,33 +105,34 @@
 }
 
 :root {
-  /* Canvas and surfaces */
-  --canvas: #f5f4f0;
+  /* Canvas and surfaces — canvas follows the latest 9-board reference. */
+  --canvas: #f4f2ee;
   --surface: #ffffff;
-  --field: #fcfbf9;
+  --field: #fbfaf7;
   --dark: #0f1411;
   --light: #f2efe8;
   --sandbox: #f1efe8;
 
   /* Lines */
-  --hairline: #e8e6df;
+  --hairline: #e2dfd8;
   --divider: #eeece6;
-  --field-border: #e1dfd7;
+  --field-border: #cfcbc2;
   --tab-track: #eae8e1;
   --danger-border: #f5c2c0;
   --shock-tint: #fef2f2;
 
-  /* Text */
+  /* Text — secondary ink follows the latest reference (#5E5B54). */
   --ink: #14130f;
-  --label: #4a4840;
+  --label: #5e5b54;
   --muted-ink: #6b685f;
   --apr-muted: #9ba39b;
   --pill-ink: #3f4a43;
 
-  /* Accents */
+  /* Accents — mint dot follows the latest reference. */
   --action: #14130f;
   --mint: #7dd3a8;
   --mint-ink: #1f7a55;
+  --mint-dot: #6fd3a0;
   --amber: #f2b26b;
   --amber-ink: #8a4b0f;
   --safe: var(--mint);
@@ -166,10 +167,14 @@
   --focus-ring: rgba(20, 19, 15, 0.12);
   --shadow-subtle: 0 1px 2px rgba(20, 19, 15, 0.06);
 
-  /* Type stacks */
-  --font-ui: "Geist", "Geist 24pt", system-ui, -apple-system, sans-serif;
+  /* Type stacks — self-hosted licensed WOFF2 (font-display: swap).
+   * UI: Inter. Editorial: Instrument Serif. Figures: JetBrains Mono with
+   * Inter immediately after so the rupee sign (U+20B9, covered by Inter
+   * latin-ext, verified in web/scripts/verify-fonts.mjs) never renders tofu
+   * while digits stay tabular JetBrains Mono. */
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-editorial: "Instrument Serif", "Iowan Old Style", Georgia, serif;
-  --font-code: "Geist Mono", "SFMono-Regular", ui-monospace, monospace;
+  --font-code: "JetBrains Mono", "Inter", "SFMono-Regular", ui-monospace, monospace;
   --font-figure: var(--font-code);
 
   /* Type scale: 12 / 13 / 14 / 16 / 20 / 32 / 56. */
@@ -433,6 +438,31 @@
 @utility touch-target {
   min-width: 48px;
   min-height: 48px;
+}
+
+/* Phase 2 responsive foundation: fluid shell + check workspace grid.
+ * Breakpoints verified at 360 / 390 / 768 / 1024 / 1440px. */
+@utility app-shell {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1120px;
+  padding-inline: 16px;
+  @media (min-width: 640px) {
+    padding-inline: 32px;
+  }
+  @media (min-width: 1280px) {
+    padding-inline: 48px;
+  }
+}
+
+@utility check-grid {
+  display: grid;
+  gap: 12px;
+  @media (min-width: 1280px) {
+    grid-template-columns: minmax(0, 1fr) 420px;
+    gap: 40px;
+    align-items: start;
+  }
 }
 
 @utility motion-standard {

@@ -24,6 +24,8 @@ interface ReceiptCardProps {
   onEdit: () => void;
   /** Display-only itemisation from unambiguous extraction; never changes totals. */
   initialBreakdown?: DeductionBreakdown;
+  /** Phase 2: opaque budget destination (no figures in URL). Defaults to legacy. */
+  budgetHref?: string;
 }
 
 const EDITABLE_KEYS: DeductionKey[] = ["processingFee", "bundledInsurance", "stampDuty", "other"];
@@ -32,7 +34,7 @@ function negativeINR(value: number): string {
   return `−${formatINR(value)}`;
 }
 
-export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakdown }: ReceiptCardProps) {
+export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakdown, budgetHref }: ReceiptCardProps) {
   const [expanded, setExpanded] = React.useState(false);
   const [breakdown, setBreakdown] = React.useState<DeductionBreakdown>(() => ({
     ...EMPTY_BREAKDOWN,
@@ -214,6 +216,7 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
         tenure={fieldsReady ? inputs.tenure : null}
         deductions={fieldsReady ? inputs.deductions : null}
         apr={result?.trueApr ?? null}
+        href={budgetHref}
       />
 
       <p className="text-[12px] leading-relaxed text-muted-ink">

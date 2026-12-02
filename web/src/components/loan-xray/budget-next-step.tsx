@@ -12,6 +12,8 @@ interface BudgetNextStepProps {
   tenure?: number | null;
   deductions?: number | null;
   apr?: number | null;
+  /** Phase 2: opaque destination href (no figures in URL). Falls back to legacy. */
+  href?: string;
 }
 
 export function BudgetNextStep({
@@ -20,9 +22,10 @@ export function BudgetNextStep({
   tenure,
   deductions,
   apr,
+  href: hrefOverride,
 }: BudgetNextStepProps) {
   const reduceMotion = useReducedMotion();
-  const href =
+  const legacyHref =
     emi !== null
       ? budgetRouteHref(emi, {
           principal,
@@ -31,6 +34,7 @@ export function BudgetNextStep({
           apr,
         })
       : null;
+  const href = hrefOverride ?? legacyHref;
   const label =
     emi !== null
       ? `Check if my monthly budget can handle ${formatINR(emi)}/mo`

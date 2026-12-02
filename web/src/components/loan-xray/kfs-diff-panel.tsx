@@ -13,12 +13,19 @@ import { toLoanResult } from "@/lib/m8-adapters";
 import { expandMotion, pressMotion, riseChild } from "@/lib/motion-presets";
 import { SAMPLE_LABEL, SAMPLE_OFFER, SAMPLE_OFFER_B } from "@/lib/sample-offer";
 
-interface OfferValues {
+export interface OfferValues {
   principal: number | null;
   emi: number | null;
   tenure: number | null;
   deductions: number | null;
   foreclosurePenalty: number | null;
+}
+
+export interface KfsDiffDraft {
+  left: OfferValues;
+  right: OfferValues;
+  editedLeft: boolean;
+  editedRight: boolean;
 }
 
 function toInputs(offer: OfferValues) {
@@ -48,17 +55,42 @@ function sampleOffer(fixture: {
 
 interface KfsDiffPanelProps {
   onClose: () => void;
+  /** Phase 2: seed offers from a persisted draft or the current check. */
+  initialLeft?: OfferValues | null;
+  initialRight?: OfferValues | null;
+  initialEdited?: { left: boolean; right: boolean } | null;
+  onDraftChange?: (draft: KfsDiffDraft) => void;
 }
 
-export function KfsDiffPanel({ onClose }: KfsDiffPanelProps) {
-  const [left, setLeft] = React.useState<OfferValues>(() => sampleOffer(SAMPLE_OFFER));
-  const [right, setRight] = React.useState<OfferValues>(() => sampleOffer(SAMPLE_OFFER_B));
+export function KfsDiffPanel({
+  onClose,
+  initialLeft,
+  initialRight,
+  initialEdited,
+  onDraftChange,
+}: KfsDiffPanelProps) {
+  const [left, setLeft] = React.useState<OfferValues>(() => initialLeft ?? sampleOffer(SAMPLE_OFFER));
+  const [right, setRight] = React.useState<OfferValues>(
+    () => initialRight ?? sampleOffer(SAMPLE_OFFER_B),
+  );
   const [expanded, setExpanded] = React.useState({ left: false, right: false });
-  const [edited, setEdited] = React.useState({ left: false, right: false });
+  const [edited, setEdited] = React.useState(
+    () => initialEdited ?? { left: false, right: false },
+  );
   const [remote, setRemote] = React.useState<{
     left: ReturnType<typeof toLoanResult> | null;
     right: ReturnType<typeof toLoanResult> | null;
   }>({ left: null, right: null });
+
+  // Persist A/B drafts so Compare survives navigation and refresh. The
+  // callback is ref-guarded so parent re-renders never retrigger storage writes.
+  const draftRef = React.useRef(onDraftChange);
+  React.useEffect(() => {
+    draftRef.current = onDraftChange;
+  });
+  React.useEffect(() => {
+    draftRef.current?.({ left, right, editedLeft: edited.left, editedRight: edited.right });
+  }, [left, right, edited]);
 
   const reduceMotion = useReducedMotion();
   const localLeft = React.useMemo(() => calculateLoan(toInputs(left)), [left]);

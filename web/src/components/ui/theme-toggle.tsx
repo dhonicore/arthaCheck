@@ -5,6 +5,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { Moon, Sun } from "lucide-react";
+import * as React from "react";
 import { useSyncExternalStore } from "react";
 import { iconSwapMotion } from "@/lib/motion-presets";
 import { useReducedMotionSafe } from "@/lib/motion-presets";
@@ -29,6 +30,25 @@ function getServerSnapshot(): Theme {
 export function ThemeToggle() {
   const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const reduceMotion = useReducedMotionSafe();
+
+  // Follow the OS while the user has no explicit choice stored.
+  React.useEffect(() => {
+    let stored: string | null = null;
+    try {
+      stored = window.localStorage.getItem(STORAGE_KEY);
+    } catch {
+      return;
+    }
+    if (stored === "light" || stored === "dark") return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      document.documentElement.dataset.theme = media.matches ? "dark" : "light";
+      window.dispatchEvent(new Event(EVENT));
+    };
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, []);
 
   const toggle = () => {
     const next: Theme = theme === "dark" ? "light" : "dark";

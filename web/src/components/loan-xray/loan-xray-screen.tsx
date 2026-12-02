@@ -24,6 +24,13 @@ import { auditBudgetHref, budgetRouteHref } from "@/lib/routes";
 import { auditDocumentApi, computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
 import { auditResponseFlags, toLoanResult } from "@/lib/m8-adapters";
 import {
+  createCheckSession,
+  isCheckId,
+  loadCheckSession,
+  sanitizeAuditForSession,
+  saveCheckSession,
+} from "@/lib/check-session";
+import {
   deductionPrefill,
   unconfirmedRequiredFields,
   type CitationTarget,
@@ -248,6 +255,10 @@ export function LoanXRayScreen() {
   const [findingsOpen, setFindingsOpen] = React.useState(false);
   const [reviewVersion, setReviewVersion] = React.useState(0);
   const [uncertainRequired, setUncertainRequired] = React.useState<ReviewFieldName[]>([]);
+  // Phase 2 session sync: mirrors eligible in-memory loan state into the
+  // opaque tab-scoped check session so /check/[id]/* destinations can render
+  // it. Visual behaviour is unchanged; this effect only writes storage.
+  const mountCheckId = React.useRef<string | null>(null);
   const reduceMotion = useReducedMotionSafe();
   // The hero's float/tilt/reflection stay frozen until the shared card lands.
   const [aprTransitionLocked, setAprTransitionLocked] = React.useState(false);
@@ -380,6 +391,32 @@ export function LoanXRayScreen() {
 
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const editCheck = params.get("edit-check");
+    if (editCheck && isCheckId(editCheck)) {
+      const session = loadCheckSession(editCheck);
+      if (session) {
+        mountCheckId.current = session.id;
+        const frame = window.requestAnimationFrame(() => {
+          setValues((current) => ({
+            ...current,
+            amount: session.loan.principal ?? current.amount,
+            emi: session.loan.emi ?? current.emi,
+            tenure: session.loan.tenure ?? current.tenure,
+            deductions: session.loan.deductions ?? current.deductions,
+            advertisedRate: session.loan.advertisedRate ?? current.advertisedRate,
+          }));
+          setSampleLoaded(session.sampleLoan);
+          if (session.audit) {
+            setAuditResponse(session.audit);
+            setUncertainRequired(session.uncertain);
+            setReviewVersion(session.reviewVersion);
+          }
+          setAltOpen("manual");
+          setView("entry");
+        });
+        return () => window.cancelAnimationFrame(frame);
+      }
+    }
     if (params.get("edit") !== "1") return;
     const emi = Number(params.get("emi") ?? NaN);
     const principal = Number(params.get("principal") ?? NaN);
@@ -400,8 +437,54 @@ export function LoanXRayScreen() {
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
-  const handleFieldChange = (key: keyof ManualValues, value: number | null) => {
-    setValues((current) => ({ ...current, [key]: value }));
+  // Mirrors eligible loan state into the mount check session (no visual change).
+  React.useEffect(() => {
+    const hasFigures =
+      values.amount !== null ||
+      values.emi !== null ||
+      values.tenure !== null ||
+      values.deductions !== null ||
+      values.advertisedRate !== null;
+    if (!hasFigures) return;
+    if (!mountCheckId.current) {
+      mountCheckId.current = createCheckSession().id;
+    }
+    const id = mountCheckId.current;
+    const existing = loadCheckSession(id);
+    if (!existing) return;
+    saveCheckSession({
+      ...existing,
+      loan: {
+        principal: values.amount,
+        emi: values.emi,
+        tenure: values.tenure,
+        deductions: values.deductions,
+        advertisedRate: values.advertisedRate,
+      },
+      uncertain: uncertainRequired,
+      reviewVersion,
+      confirmed:
+        existing.confirmed || (auditResponse !== null && uncertainRequired.length === 0),
+      audit: sanitizeAuditForSession(auditResponse),
+      insurancePremium:
+        typeof auditResponse?.fields.bundled_insurance?.value === "number"
+          ? auditResponse.fields.bundled_insurance.value
+          : existing.insurancePremium,
+      sampleLoan: sampleLoaded,
+    });
+  }, [
+    values.amount,
+    values.emi,
+    values.tenure,
+    values.deductions,
+    values.advertisedRate,
+    sampleLoaded,
+    auditResponse,
+    uncertainRequired,
+    reviewVersion,
+  ]);
+
+  const handleFieldChange = (key: keyof ManualValues, value: number | null) => {    setValues((current) => ({ ...current, [key]: value }));
     const fieldName = AUDIT_FIELD_FOR_MANUAL[key];
     if (fieldName && REQUIRED_FIELD_NAMES.includes(fieldName)) {
       setUncertainRequired((current) => current.filter((name) => name !== fieldName));
