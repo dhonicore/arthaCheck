@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { formatINR, formatPercent, type LoanResult } from "@/lib/math";
 import { drawerMotion, pressMotion } from "@/lib/motion-presets";
 import { AnimatedFigure } from "./spring-figure";
+import { CtaArrow } from "@/components/ui/cta-arrow";
 
 export function useOutOfView(
   ref: React.RefObject<HTMLElement | null>,
@@ -128,7 +129,7 @@ export function MobileResultBar({ result, onTap }: MobileResultBarProps) {
               data-testid="mobile-view-receipt"
               onClick={onTap}
               {...pressMotion(reduceMotion)}
-              className="flex min-w-0 flex-1 items-baseline gap-2.5 rounded-[10px] py-2 outline-none focus-visible:ring-2 focus-visible:ring-light/40"
+              className="group flex min-w-0 flex-1 items-baseline gap-2.5 rounded-[10px] py-2 outline-none focus-visible:ring-2 focus-visible:ring-light/40"
               aria-label={`View full receipt. True APR ${formatPercent(apr)}. Cash in hand ${formatINR(cash)}.`}
             >
               <span className="text-[10px] font-medium tracking-[0.1em] text-apr-muted uppercase">
@@ -146,7 +147,7 @@ export function MobileResultBar({ result, onTap }: MobileResultBarProps) {
               <span className="truncate text-[12px] text-dark-secondary">
                 <AnimatedFigure value={cash} formatter={formatINR} /> in hand
               </span>
-              <span className="shrink-0 text-[12px] font-medium">View receipt →</span>
+              <span className="shrink-0 text-[12px] font-medium">View receipt <CtaArrow /></span>
             </motion.button>
             <button
               type="button"

@@ -409,7 +409,7 @@ export function LoanXRayScreen() {
             </span>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <PrivacyPill active={scrubbed} />
+            <PrivacyPill active={scrubbed} shortLabel="On this device" />
             <ThemeToggle />
           </div>
         </div>

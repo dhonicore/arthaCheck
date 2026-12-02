@@ -111,3 +111,30 @@ export function numericErrorMessage(error: NumericInputError): string | null {
   if (error === "zero") return "Enter a value greater than zero.";
   return null;
 }
+
+/** Count ASCII digits in a string (grouping separators ignored). */
+export function countDigits(text: string): number {
+  let count = 0;
+  for (const char of text) {
+    if (char >= "0" && char <= "9") count += 1;
+  }
+  return count;
+}
+
+/**
+ * Caret offset in `formatted` sitting after the same number of digits.
+ * Used to restore the caret after live en-IN regrouping so typing,
+ * paste and deletion keep the caret stable instead of jumping to the end.
+ */
+export function caretAfterDigits(formatted: string, digits: number): number {
+  if (digits <= 0) return 0;
+  let seen = 0;
+  for (let index = 0; index < formatted.length; index += 1) {
+    const char = formatted[index];
+    if (char >= "0" && char <= "9") {
+      seen += 1;
+      if (seen >= digits) return index + 1;
+    }
+  }
+  return formatted.length;
+}

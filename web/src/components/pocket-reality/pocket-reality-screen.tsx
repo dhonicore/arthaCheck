@@ -7,6 +7,7 @@ import { pressMotion, riseChild, staggerParent } from "@/lib/motion-presets";
 import { Logomark } from "@/components/loan-xray/logomark";
 import { PrivacyPill } from "@/components/loan-xray/privacy-pill";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { CtaArrow } from "@/components/ui/cta-arrow";
 import { Disclosure } from "@/components/ui/disclosure";
 import { computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
 import { loadAuditSession } from "@/lib/audit-session";
@@ -535,9 +536,9 @@ export function PocketRealityScreen({
             target="_blank"
             rel="noopener noreferrer"
             {...pressMotion(reduceMotion)}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+            className="group flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
           >
-            Message my lender →
+            Message my lender <CtaArrow />
           </motion.a>
         </div>
       )}

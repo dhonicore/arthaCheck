@@ -204,6 +204,10 @@ export function AprTiltCard({ children, className, active = true, paused = false
           className="pointer-events-none absolute -bottom-5 right-10 left-10 h-9 rounded-full bg-black/45 blur-2xl"
         />
         <motion.div
+          whileHover={enabled ? { y: -3 } : undefined}
+          transition={
+            enabled ? { type: "spring", stiffness: 260, damping: 28 } : { duration: 0 }
+          }
           style={{
             rotateX,
             rotateY,

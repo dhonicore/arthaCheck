@@ -4,6 +4,8 @@ import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { formatINRInput } from "@/lib/math";
 import {
+  caretAfterDigits,
+  countDigits,
   numericErrorMessage,
   parseNumericInput,
   parseRateInput,
@@ -55,6 +57,25 @@ export function MoneyInput({
   const [touched, setTouched] = React.useState(false);
   const lastValidRef = React.useRef<number | null>(value);
   const focusedRef = React.useRef(false);
+  const inputRef = React.useRef<HTMLInputElement | null>(null);
+  const caretAnchorRef = React.useRef<number | null>(null);
+
+  // Restore the caret after live regrouping (runs post-commit, so the digit
+  // the user just typed stays under the caret instead of jumping to the end).
+  React.useLayoutEffect(() => {
+    if (caretAnchorRef.current === null) return;
+    const anchor = caretAnchorRef.current;
+    caretAnchorRef.current = null;
+    const element = inputRef.current;
+    if (element) {
+      const position = caretAfterDigits(element.value, anchor);
+      try {
+        element.setSelectionRange(position, position);
+      } catch {
+        /* Non-text inputs (e.g. in tests) ignore caret placement. */
+      }
+    }
+  });
 
   React.useEffect(() => {
     if (focusedRef.current) return;
@@ -74,6 +95,7 @@ export function MoneyInput({
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const raw = event.target.value;
+    const caret = event.target.selectionStart ?? raw.length;
     const parsed = parseNumericInput(raw, { allowEmpty });
     if (parsed.error || (!allowZero && parsed.value === 0)) {
       setText(raw);
@@ -86,6 +108,7 @@ export function MoneyInput({
     const next = parsed.value;
     lastValidRef.current = next;
     setText(next === null ? "" : formatINRInput(next));
+    caretAnchorRef.current = countDigits(raw.slice(0, caret));
     onChange(next);
   };
 
@@ -128,6 +151,7 @@ export function MoneyInput({
         </span>
         <Input
           id={inputId}
+          ref={inputRef}
           inputMode="numeric"
           pattern="[0-9]*"
           autoComplete="off"

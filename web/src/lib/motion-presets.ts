@@ -12,7 +12,7 @@
  */
 import { useSyncExternalStore } from "react";
 import type { Transition, Variants } from "motion/react";
-import { MOTION_EASE } from "./motion";
+import { DURATION_MEDIUM_SECONDS, MOTION_EASE } from "./motion";
 
 /** Hard ceiling for any authored duration. */
 export const MOTION_CEILING_SECONDS = 0.35;
@@ -101,10 +101,14 @@ export function pressMotion(reduceMotion: boolean | null) {
   }
   return {
     whileHover: { scale: 1.015 },
-    whileTap: { scale: 0.96, scaleX: 1.025, scaleY: 0.945 },
+    whileTap: { scale: 0.98, scaleX: 1.012, scaleY: 0.978 },
     transition: PRESS_SPRING,
   };
 }
+
+/** Trailing-arrow nudge is CSS-driven (`.cta-arrow` in globals.css),
+ *  triggered by the whole control via the parent's `group` class, so taps,
+ *  keyboard focus and hover all nudge the arrow with zero JS. */
 
 /** Animated icon swap: rotate + scale, opacity only. Interruptible. */
 export function iconSwapMotion(reduceMotion: boolean | null) {
@@ -176,7 +180,7 @@ export function checkPopMotion(reduceMotion: boolean | null) {
 export function progressFillMotion(reduceMotion: boolean | null, fraction: number) {
   return {
     animate: { scaleX: reduceMotion ? 1 : Math.min(1, Math.max(0, fraction)) },
-    transition: reduceMotion ? { duration: 0 } : { duration: 0.25, ease: MOTION_EASE },
+    transition: reduceMotion ? { duration: 0 } : { duration: DURATION_MEDIUM_SECONDS, ease: MOTION_EASE },
   };
 }
 

@@ -11,6 +11,12 @@ interface AnimatedFigureProps {
   precision?: number;
   variant?: "mono" | "serif" | "sans";
   instant?: boolean;
+  /**
+   * Accessible name for the figure. Defaults to the formatted value; pass the
+   * final value explicitly when an animation passes through intermediate
+   * numbers that must never be announced as results.
+   */
+  ariaLabel?: string;
 }
 
 /**
@@ -24,6 +30,7 @@ export function AnimatedFigure({
   precision = 0,
   variant = "mono",
   instant = false,
+  ariaLabel,
 }: AnimatedFigureProps) {
   const reduceMotion = useReducedMotion();
   const [display, setDisplay] = useState(value);
@@ -85,7 +92,7 @@ export function AnimatedFigure({
   return (
     <span
       className={`${family} ${className ?? ""}`}
-      aria-label={formatter(value)}
+      aria-label={ariaLabel ?? formatter(value)}
     >
       {rendered}
     </span>

@@ -9,6 +9,7 @@ import { Logomark } from "@/components/loan-xray/logomark";
 import { PrivacyPill } from "@/components/loan-xray/privacy-pill";
 import { ReceiptCard } from "@/components/loan-truth/receipt-card";
 import { CheckProgress, CheckSteps } from "@/components/ui/check-steps";
+import { CtaArrow } from "@/components/ui/cta-arrow";
 import { MissingCheckSession } from "@/components/ui/missing-check-session";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
@@ -74,9 +75,9 @@ function CostStickyBar({ id }: { id: string }) {
         >
           <Link
             href={checkRisksHref(id)}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+            className="group flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
           >
-            Next: check risks →
+            Next: check risks <CtaArrow />
           </Link>
         </motion.div>
       )}
@@ -251,9 +252,9 @@ export function CheckCostScreen({ id }: { id: string }) {
               <div className="mt-6 hidden items-center gap-5 sm:flex">
                 <Link
                   href={checkRisksHref(id)}
-                  className="inline-flex min-h-12 items-center rounded-[12px] bg-ink px-7 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+                  className="group inline-flex min-h-12 items-center rounded-[12px] bg-ink px-7 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
                 >
-                  Next: check risks →
+                  Next: check risks <CtaArrow />
                 </Link>
                 <button
                   type="button"

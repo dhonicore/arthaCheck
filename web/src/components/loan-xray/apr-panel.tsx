@@ -1,16 +1,39 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
+import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { expandMotion, pressMotion } from "@/lib/motion-presets";
 import { AnimatedFigure } from "./spring-figure";
 import { AprTiltCard } from "./apr-tilt-card";
+import { CtaArrow } from "@/components/ui/cta-arrow";
 import { JargonTooltip } from "@/components/ui/jargon-tooltip";
-import { formatINR, type LoanResult } from "@/lib/math";
+import { formatINR, formatPercent, type LoanResult } from "@/lib/math";
 import { advertisedRateGap, haircutRatios, type ReceiptInputs } from "@/lib/receipt";
-import { SHARED_APR_SPRING } from "@/lib/motion";
+import { DURATION_SLOW_MS, DURATION_SLOW_SECONDS, MOTION_EASE, SHARED_APR_SPRING } from "@/lib/motion";
 
 const QUOTED_RATE = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+
+/** One-shot signature reveal, keyed by figures+quote. Survives Back navigation
+ *  within the tab so the count-up never replays for the same loan. */
+const revealedAprKeys = new Set<string>();
+
+function aprRevealKey(
+  inputs: ReceiptInputs,
+  advertisedRate: number | null,
+  trueApr: number | null,
+): string | null {
+  if (trueApr === null || advertisedRate == null || !(advertisedRate > 0)) return null;
+  return [inputs.principal, inputs.emi, inputs.tenure, inputs.deductions, advertisedRate, trueApr.toFixed(2)].join("|");
+}
+
+function prefersReducedMotionNow(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
 
 interface AprPanelProps {
   result: LoanResult | null;
@@ -41,9 +64,39 @@ export function AprPanel({
 }: AprPanelProps) {
   const reduceMotion = useReducedMotion();
   const aprKnown = Boolean(fieldsReady && result && result.trueApr !== null);
-  const gap = advertisedRateGap(result?.trueApr ?? null, advertisedRate);
+  const trueApr = result?.trueApr ?? null;
+  const gap = advertisedRateGap(trueApr, advertisedRate);
   const barRatios = haircutRatios(inputs.principal, inputs.deductions);
   const barVisible = fieldsReady && !barRatios.clamped;
+
+  // Signature reveal: count up once from the quoted rate to the calculated
+  // APR, then reveal the deduction bar. Skipped when the quoted rate is
+  // unknown, under reduced motion, or for an already-revealed loan (Back
+  // navigation replays nothing). The final value is announced immediately.
+  const revealKey = aprKnown ? aprRevealKey(inputs, advertisedRate, trueApr) : null;
+  const [countFrom, setCountFrom] = React.useState<number | null>(() => {
+    if (revealKey === null || revealedAprKeys.has(revealKey) || prefersReducedMotionNow()) {
+      if (revealKey !== null) revealedAprKeys.add(revealKey);
+      return null;
+    }
+    return advertisedRate as number;
+  });
+  const [barRevealed, setBarRevealed] = React.useState(() => countFrom === null);
+
+  React.useEffect(() => {
+    if (countFrom === null || revealKey === null) return;
+    const start = window.requestAnimationFrame(() => setCountFrom(null));
+    const reveal = window.setTimeout(() => {
+      revealedAprKeys.add(revealKey);
+      setBarRevealed(true);
+    }, DURATION_SLOW_MS + 80);
+    return () => {
+      window.cancelAnimationFrame(start);
+      window.clearTimeout(reveal);
+    };
+    // Runs once per mount for a fresh reveal; later figure edits tween locally.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const gapSentence = (() => {
     if (!fieldsReady) {
@@ -109,10 +162,11 @@ export function AprPanel({
               {aprKnown ? (
                 <>
                   <AnimatedFigure
-                    value={result?.trueApr as number}
+                    value={countFrom ?? (trueApr as number)}
                     precision={1}
                     formatter={(value) => value.toFixed(1)}
                     variant="serif"
+                    ariaLabel={formatPercent(trueApr as number)}
                     className="text-[76px] leading-[1.1] tracking-[-0.04em] text-light sm:text-[120px]"
                   />
                   <span className="font-serif text-[30px] leading-none text-apr-muted sm:text-[48px]">%</span>
@@ -137,6 +191,13 @@ export function AprPanel({
               {gapSentence}
             </p>
 
+            <motion.div
+              initial={false}
+              animate={{ opacity: barRevealed ? 1 : 0 }}
+              transition={{ duration: DURATION_SLOW_SECONDS, ease: MOTION_EASE }}
+              aria-hidden={!barRevealed}
+              inert={!barRevealed}
+            >
             <div className="mt-6 sm:mt-8">
               <div
                 role="img"
@@ -166,9 +227,19 @@ export function AprPanel({
               </div>
               <div className="mt-2.5 flex items-center justify-between text-[12px] text-apr-muted sm:mt-3 sm:text-[13px]">
                 <span>Reaches your bank</span>
-                <span>Deducted</span>
+                <JargonTooltip
+                  bare
+                  term="Deducted"
+                  className="text-[12px] sm:text-[13px]"
+                  explanation={
+                    fieldsReady && result && inputs.deductions > 0
+                      ? `Upfront deductions of ${formatINR(inputs.deductions)} are taken before disbursal, so ${formatINR(result.netCash)} reaches your bank.`
+                      : "Nothing is deducted upfront for these figures, so the full sanctioned amount reaches your bank."
+                  }
+                />
               </div>
             </div>
+            </motion.div>
 
             {variant === "live" && (
               <AnimatePresence initial={false}>
@@ -207,10 +278,12 @@ export function AprPanel({
                       onClick={onOpenReceipt}
                       disabled={!fieldsReady}
                       {...pressMotion(reduceMotion)}
-                      className="mt-7 flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-light text-[15px] font-medium text-light-ink transition-colors hover:bg-light-hover focus-visible:border-light focus-visible:ring-2 focus-visible:ring-light/30 disabled:cursor-not-allowed disabled:opacity-45"
+                      className="group mt-7 flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-light text-[15px] font-medium text-light-ink transition-colors hover:bg-light-hover focus-visible:border-light focus-visible:ring-2 focus-visible:ring-light/30 disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       See full receipt
-                      <ArrowRight className="size-4" aria-hidden="true" />
+                      <CtaArrow>
+                        <ArrowRight className="size-4" aria-hidden="true" />
+                      </CtaArrow>
                     </motion.button>
                   </motion.div>
                 )}

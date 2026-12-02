@@ -6,6 +6,7 @@ import { ChevronDown } from "lucide-react";
 import { MoneyInput } from "./money-input";
 import { TenureInput } from "./tenure-input";
 import { KfsDiffSummary } from "./result-summary";
+import { CtaArrow } from "@/components/ui/cta-arrow";
 import { calculateLoan, formatINR, formatTenure } from "@/lib/math";
 import { computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
 import { toApiLoanInputs } from "@/lib/loan-api";
@@ -161,9 +162,9 @@ export function KfsDiffPanel({
           disabled={!onCheckLoanB || !bReady}
           title={bReady ? undefined : "Enter Loan B's EMI to check its risks"}
           {...pressMotion(reduceMotion)}
-          className="inline-flex min-h-12 items-center rounded-[12px] bg-ink px-7 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
+          className="group inline-flex min-h-12 items-center rounded-[12px] bg-ink px-7 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
         >
-          Check Loan B for risks →
+          Check Loan B for risks <CtaArrow />
         </motion.button>
         <button
           type="button"
@@ -277,9 +278,9 @@ function CompareStickyBar({
             onClick={onCheckLoanB}
             disabled={disabled}
             {...pressMotion(reduceMotion)}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
+            className="group flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
           >
-            Check Loan B for risks →
+            Check Loan B for risks <CtaArrow />
           </motion.button>
         </motion.div>
       )}

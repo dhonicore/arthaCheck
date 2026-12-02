@@ -78,4 +78,14 @@ describe("RBI flag titles", () => {
     expect(adapted.status).toBe(source.status);
     expect(adapted.severity).toBe(source.severity);
   });
+
+  it("survives flags without source coordinates", () => {
+    const adapted = toAuditFlag(
+      flag({ source: null as unknown as SemanticFlag["source"] }),
+    );
+    expect(adapted.clauseBox).toBeUndefined();
+    expect(adapted.boxSpace).toBeUndefined();
+    expect(adapted.sourceType).toBeUndefined();
+    expect(adapted.rupeeImpactLabel).toBe("₹4,800 quoted insurance premium");
+  });
 });

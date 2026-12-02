@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CtaArrow } from "@/components/ui/cta-arrow";
 
 /** Honest empty state for unknown, expired or corrupted check sessions. */
 export function MissingCheckSession({ id }: { id: string }) {
@@ -19,9 +20,9 @@ export function MissingCheckSession({ id }: { id: string }) {
       <div className="mt-6 flex flex-wrap gap-3">
         <Link
           href="/"
-          className="inline-flex min-h-12 items-center rounded-[14px] bg-ink px-6 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+          className="group inline-flex min-h-12 items-center rounded-[14px] bg-ink px-6 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
         >
-          Start a new check →
+          Start a new check <CtaArrow />
         </Link>
         <Link
           href="/compare"

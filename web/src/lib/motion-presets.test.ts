@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  DURATION_FAST_SECONDS,
+  DURATION_MEDIUM_SECONDS,
+  DURATION_SLOW_SECONDS,
+} from "./motion";
+import {
   DRAWER_SPRING,
   EXPAND_TRANSITION,
   LAYOUT_SPRING,
@@ -88,10 +93,23 @@ describe("motion presets stay restrained", () => {
     };
     // Hover is scale-only so the button settles back to exactly rest.
     expect(motion.whileHover).toEqual({ scale: 1.015 });
-    // Tap squashes (wide + short) for tactile arrival, then springs back.
+    // Tap squashes gently (wide + short) for tactile arrival, then springs back.
+    expect(motion.whileTap.scale).toBe(0.98);
     expect(motion.whileTap.scale).toBeLessThan(1);
     expect(motion.whileTap.scaleX).toBeGreaterThan(1);
     expect(motion.whileTap.scaleY).toBeLessThan(1);
+  });
+
+  it("centralizes durations on shared tokens", () => {
+    expect(DURATION_FAST_SECONDS).toBe(0.15);
+    expect(DURATION_MEDIUM_SECONDS).toBe(0.25);
+    expect(DURATION_SLOW_SECONDS).toBe(0.4);
+    expect(DURATION_FAST_SECONDS).toBeLessThan(DURATION_MEDIUM_SECONDS);
+    expect(DURATION_MEDIUM_SECONDS).toBeLessThan(DURATION_SLOW_SECONDS);
+    expect(progressFillMotion(false, 0.5).transition).toEqual({
+      duration: DURATION_MEDIUM_SECONDS,
+      ease: [0.2, 0.8, 0.2, 1],
+    });
   });
 
   it("direction-aware panels slide with the navigation direction", () => {

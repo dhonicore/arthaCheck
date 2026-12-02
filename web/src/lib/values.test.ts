@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   canCalculateLoan,
+  caretAfterDigits,
+  countDigits,
   displayField,
   enteredField,
   needsConfirmation,
@@ -81,5 +83,18 @@ describe("numeric input parsing", () => {
     expect(numericErrorMessage("non_numeric")).toBe("Use numbers only.");
     expect(numericErrorMessage("zero")).toBe("Enter a value greater than zero.");
     expect(numericErrorMessage(null)).toBeNull();
+  });
+
+  it("anchors the caret to the digit count across regrouping", () => {
+    expect(countDigits("1,00,000")).toBe(6);
+    expect(countDigits("₹ 5,000")).toBe(4);
+    // typing the 4th digit of "1,00|" + "0" -> "10,000", caret after 4 digits
+    expect(caretAfterDigits("10,000", 4)).toBe(5);
+    // caret at position 0 stays at 0
+    expect(caretAfterDigits("1,00,000", 0)).toBe(0);
+    // deleting a separator keeps the digit position, not the raw index
+    expect(caretAfterDigits("1,00,000", 3)).toBe(4);
+    // more digits requested than present clamps to the end
+    expect(caretAfterDigits("5,000", 9)).toBe("5,000".length);
   });
 });

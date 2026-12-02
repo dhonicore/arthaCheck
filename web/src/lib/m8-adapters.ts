@@ -53,7 +53,7 @@ export function toSurvivalResult(value: BackendSurvivalResult): SurvivalResult {
 }
 
 function boxOf(flag: SemanticFlag): ClauseBox | undefined {
-  const box = flag.source.box;
+  const box = flag.source?.box;
   if (!box) return undefined;
   return {
     page: box.page,
@@ -105,8 +105,8 @@ export function toAuditFlag(flag: SemanticFlag): AuditFlag {
     citationId: flag.citation_id as AuditFlag["citationId"],
     detection: flag.detection,
     clauseBox: boxOf(flag),
-    boxSpace: flag.source.box?.space,
-    sourceType: flag.source.source_type,
+    boxSpace: flag.source?.box?.space,
+    sourceType: flag.source?.source_type,
   } as AuditFlag;
 }
 

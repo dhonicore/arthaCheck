@@ -5,6 +5,7 @@ import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from "motion/r
 import { MoneyInput, RateInput } from "./money-input";
 import { TenureInput } from "./tenure-input";
 import { IntentPanel, PastePanel, UploadPanel, type AuditHandler } from "./start-panels";
+import { CtaArrow } from "@/components/ui/cta-arrow";
 import { pressMotion } from "@/lib/motion-presets";
 import type { LoanResult } from "@/lib/math";
 import type { ReceiptInputs } from "@/lib/receipt";
@@ -241,10 +242,10 @@ export function StartScreen({
                           onClick={onSeeCost}
                           disabled={!canSeeCost}
                           {...pressMotion(reduceMotion)}
-                          className="mt-2 flex h-[52px] w-full items-center justify-center gap-2 rounded-[12px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
+                          className="group mt-2 flex h-[52px] w-full items-center justify-center gap-2 rounded-[12px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
                         >
                           See what this costs
-                          <span aria-hidden="true">→</span>
+                          <CtaArrow />
                         </motion.button>
                       </div>
                     )}

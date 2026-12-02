@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { motion } from "motion/react";
+import { useReducedMotionSafe } from "@/lib/motion-presets";
 import { checkBudgetHref, checkCostHref, checkRisksHref } from "@/lib/check-session";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +28,7 @@ export function CheckSteps({
   active: CheckStep;
   done?: Partial<Record<CheckStep, boolean>>;
 }) {
+  const reduceMotion = useReducedMotionSafe();
   const hrefs: Record<CheckStep, string> = {
     cost: checkCostHref(id),
     risks: checkRisksHref(id),
@@ -45,15 +48,27 @@ export function CheckSteps({
               href={hrefs[step.id]}
               aria-current={isActive ? "step" : undefined}
               className={cn(
-                "inline-flex min-h-11 items-center rounded-full border px-4 text-[13px] font-medium transition-colors focus-visible:outline-none",
+                "relative inline-flex min-h-11 items-center rounded-full border px-4 text-[13px] font-medium transition-colors focus-visible:outline-none",
                 isActive
-                  ? "border-ink bg-ink text-on-ink"
+                  ? "border-ink text-on-ink"
                   : isDone
                     ? "border-mint-border bg-mint-tint text-mint-ink"
                     : "border-hairline bg-surface text-ink hover:bg-sandbox",
               )}
             >
-              {isDone ? `✓ ${step.label}` : step.label}
+              {isActive && (
+                <motion.span
+                  layoutId="check-step-active"
+                  aria-hidden="true"
+                  transition={
+                    reduceMotion
+                      ? { duration: 0 }
+                      : { type: "spring", stiffness: 550, damping: 38, mass: 0.85 }
+                  }
+                  className="absolute inset-0 rounded-full bg-ink"
+                />
+              )}
+              <span className="relative z-10">{isDone ? `✓ ${step.label}` : step.label}</span>
             </Link>
           </span>
         );

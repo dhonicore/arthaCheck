@@ -12,6 +12,7 @@ import { RiskSourceRail, RiskSourceSheet } from "@/components/loan-xray/risk-sou
 import { CheckProgress, CheckSteps } from "@/components/ui/check-steps";
 import { MissingCheckSession } from "@/components/ui/missing-check-session";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { CtaArrow } from "@/components/ui/cta-arrow";
 import {
   checkBudgetHref,
   loadCheckSession,
@@ -222,9 +223,9 @@ export function CheckRisksScreen({ id }: { id: string }) {
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
               <Link
                 href={checkBudgetHref(id)}
-                className="inline-flex min-h-12 items-center rounded-[12px] bg-ink px-6 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+                className="group inline-flex min-h-12 items-center rounded-[12px] bg-ink px-6 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
               >
-                Next: check affordability →
+                Next: check affordability <CtaArrow />
               </Link>
               <Link
                 href="/"
@@ -330,9 +331,9 @@ export function CheckRisksScreen({ id }: { id: string }) {
               <div className="mt-6 hidden sm:block">
                 <Link
                   href={checkBudgetHref(id)}
-                  className="inline-flex min-h-12 items-center rounded-[12px] bg-ink px-7 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+                  className="group inline-flex min-h-12 items-center rounded-[12px] bg-ink px-7 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
                 >
-                  Next: check affordability →
+                  Next: check affordability <CtaArrow />
                 </Link>
               </div>
             </div>
@@ -371,9 +372,9 @@ export function CheckRisksScreen({ id }: { id: string }) {
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas px-5 pt-3.5 sm:hidden" style={{ paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}>
           <Link
             href={checkBudgetHref(id)}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+            className="group flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
           >
-            Next: check affordability →
+            Next: check affordability <CtaArrow />
           </Link>
         </div>
       )}

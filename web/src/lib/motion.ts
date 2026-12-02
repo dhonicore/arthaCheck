@@ -2,6 +2,16 @@ export const MOTION_DURATION_MS = 350;
 export const MOTION_DURATION_SECONDS = MOTION_DURATION_MS / 1000;
 export const MOTION_EASE = [0.2, 0.8, 0.2, 1] as const;
 export const MOTION_EASE_CSS = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+
+/** Centralised duration tokens (seconds). New motion uses these; every
+ *  authored transition stays at or under MOTION_CEILING_SECONDS except the
+ *  one-shot signature APR reveal, which may use SLOW once per check. */
+export const DURATION_FAST_SECONDS = 0.15;
+export const DURATION_MEDIUM_SECONDS = 0.25;
+export const DURATION_SLOW_SECONDS = 0.4;
+export const DURATION_FAST_MS = 150;
+export const DURATION_MEDIUM_MS = 250;
+export const DURATION_SLOW_MS = 400;
 export const MOTION_TRANSITION = {
   duration: MOTION_DURATION_SECONDS,
   ease: MOTION_EASE,

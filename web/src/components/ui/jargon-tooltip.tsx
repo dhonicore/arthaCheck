@@ -16,22 +16,36 @@ export function JargonTooltip({
   term,
   explanation,
   className = "",
+  bare = false,
 }: {
   term: string;
   explanation: string;
   className?: string;
+  /** Compact inline trigger (no 44px box); for use inside labels and legends
+   *  where the surrounding row already meets touch targets. */
+  bare?: boolean;
 }) {
   return (
     <TooltipProvider delayDuration={150}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <button
-            type="button"
-            aria-label={`What ${term} means for your figures`}
-            className={`-mx-1 -my-3 inline-flex min-h-12 min-w-12 items-center px-1 align-baseline text-[inherit] font-[inherit] underline decoration-dotted decoration-current underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-current/40 ${className}`}
-          >
-            {term}
-          </button>
+          {bare ? (
+            <button
+              type="button"
+              aria-label={`What ${term} means for your figures`}
+              className={`inline rounded-sm underline decoration-dotted decoration-current underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-current/40 ${className}`}
+            >
+              {term}
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label={`What ${term} means for your figures`}
+              className={`-mx-1 -my-3 inline-flex min-h-12 min-w-12 items-center px-1 align-baseline text-[inherit] font-[inherit] underline decoration-dotted decoration-current underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-current/40 ${className}`}
+            >
+              {term}
+            </button>
+          )}
         </TooltipTrigger>
         <TooltipContent
           side="top"
