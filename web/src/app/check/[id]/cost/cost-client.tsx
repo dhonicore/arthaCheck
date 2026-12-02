@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { AprPanel } from "@/components/loan-xray/apr-panel";
 import { Logomark } from "@/components/loan-xray/logomark";
 import { ReceiptCard } from "@/components/loan-truth/receipt-card";
@@ -29,6 +29,59 @@ import {
   useReducedMotionSafe,
 } from "@/lib/motion-presets";
 import { canCalculateLoan, enteredField } from "@/lib/values";
+
+/** Mobile sticky next-step: single primary, hidden while typing. */
+function CostStickyBar({ id }: { id: string }) {
+  const reduceMotion = useReducedMotionSafe();
+  const [inputFocused, setInputFocused] = React.useState(false);
+
+  React.useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        setInputFocused(true);
+      }
+    };
+    const onFocusOut = () => setInputFocused(false);
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
+
+  if (inputFocused) return null;
+
+  return (
+    <AnimatePresence initial={false}>
+      {!inputFocused && (
+        <motion.div
+          key="cost-sticky"
+          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
+          transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
+          className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas px-5 pt-3.5 sm:hidden"
+          style={{ paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}
+        >
+          <Link
+            href={checkRisksHref(id)}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+          >
+            Next: check risks →
+          </Link>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
 
 /** Cost destination: verdict + receipt + True APR, bound to the check session. */
 export function CheckCostScreen({ id }: { id: string }) {
@@ -116,9 +169,17 @@ export function CheckCostScreen({ id }: { id: string }) {
   }
 
   const result = verified ? selectCurrentValue(localResult, remoteLoan, loanKey) : null;
+  const extraSentence =
+    inputs.deductions > 0 ? (
+      <>
+        The extra is interest plus {formatINR(inputs.deductions)} taken upfront.
+      </>
+    ) : (
+      <>The extra is the interest over {inputs.tenure} months.</>
+    );
 
   return (
-    <div className="min-h-dvh bg-canvas">
+    <div className="min-h-dvh bg-canvas pb-24 sm:pb-16">
       <header className="bg-canvas">
         <div className="app-shell flex h-16 items-center justify-between gap-3 sm:h-[72px]">
           <Link href="/" className="flex min-h-11 min-w-11 items-center gap-2.5 focus-visible:outline-none">
@@ -143,7 +204,7 @@ export function CheckCostScreen({ id }: { id: string }) {
         initial="initial"
         animate="animate"
         transition={screenTransition(reduceMotion)}
-        className="app-shell pt-2 pb-16"
+        className="app-shell pt-2"
       >
         <CheckProgress active="cost" />
         <div className="mt-3 hidden sm:block">
@@ -155,22 +216,25 @@ export function CheckCostScreen({ id }: { id: string }) {
         </div>
 
         {verified && result && result.trueApr !== null ? (
-          <motion.div {...panelMotion(reduceMotion)} className="mt-6">
-            <header className="mb-5 max-w-[720px]">
-              <p className="eyebrow">Verdict</p>
-              <h1 className="display-heading mt-1 font-serif text-[36px] leading-[1.05] text-ink sm:text-[48px]">
+          <motion.div {...panelMotion(reduceMotion)} className="mt-9 grid gap-10 xl:mt-9 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] xl:gap-12">
+            <div className="order-2 min-w-0 xl:order-1">
+              <p className="text-[12px] font-medium tracking-[0.08em] text-muted-ink uppercase">
+                Verdict
+              </p>
+              <h1 className="mt-2 font-serif text-[32px] leading-[1.1] tracking-[-0.02em] text-ink sm:text-[50px] sm:leading-[1.05]">
                 {formatINR(result.totalInterestAndFees)} extra for{" "}
                 {formatINR(result.netCash)} in hand.
               </h1>
-              <p className="mt-2.5 text-[15px] font-medium text-ink">
-                <span className="tabular-figures">{formatINR(inputs.emi)} every month</span>
+              <p className="mt-3 text-[14px] leading-relaxed text-muted-ink sm:text-[16px]">
+                <span className="tabular-figures">{formatINR(inputs.emi)}</span>{" "}
+                <span className="sm:hidden">a month</span>
+                <span className="hidden sm:inline">every month</span>
                 {" for "}
-                {inputs.tenure} months · You pay back{" "}
-                <span className="tabular-figures">{formatINR(result.totalPayback)}</span> in total.
+                {inputs.tenure} months.{" "}
+                <span className="hidden sm:inline">{extraSentence}</span>
               </p>
-            </header>
-            <div className="check-grid">
-              <div className="order-2 min-w-0 xl:order-1">
+
+              <div className="mt-6">
                 <ReceiptCard
                   inputs={inputs}
                   result={result}
@@ -178,41 +242,51 @@ export function CheckCostScreen({ id }: { id: string }) {
                   onEdit={() => router.push(`/?edit-check=${encodeURIComponent(id)}`)}
                   initialBreakdown={undefined}
                   budgetHref={checkBudgetHref(id)}
+                  hideRouteActions
                 />
               </div>
-              <div className="order-1 min-w-0 xl:order-2">
-                <AprPanel
-                  result={result}
-                  fieldsReady={verified}
-                  inputs={inputs}
-                  advertisedRate={loan?.advertisedRate ?? null}
-                  variant="receipt"
-                />
+
+              <div className="mt-6 hidden items-center gap-5 sm:flex">
+                <Link
+                  href={checkRisksHref(id)}
+                  className="inline-flex min-h-12 items-center rounded-[12px] bg-ink px-7 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+                >
+                  Next: check risks →
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => router.push(`/?edit-check=${encodeURIComponent(id)}`)}
+                  className="inline-flex min-h-11 items-center text-[14px] font-medium text-ink underline decoration-underline underline-offset-4 hover:decoration-ink focus-visible:outline-none"
+                >
+                  Edit figures
+                </button>
+                <Link
+                  href={COMPARE_ROUTE}
+                  className="inline-flex min-h-11 items-center text-[14px] font-medium text-ink underline decoration-underline underline-offset-4 hover:decoration-ink focus-visible:outline-none"
+                >
+                  Compare
+                </Link>
               </div>
             </div>
-
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Link
-                href={checkRisksHref(id)}
-                className="inline-flex min-h-12 items-center rounded-[14px] bg-ink px-6 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
-              >
-                Next: check risks →
-              </Link>
-              <Link
-                href={COMPARE_ROUTE}
-                className="inline-flex min-h-11 items-center px-2 text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 hover:decoration-ink focus-visible:outline-none"
-              >
-                Compare
-              </Link>
+            <div className="order-1 mt-4 min-w-0 xl:order-2 xl:mt-0 xl:self-start">
+              <AprPanel
+                result={result}
+                fieldsReady={verified}
+                inputs={inputs}
+                advertisedRate={loan?.advertisedRate ?? null}
+                variant="receipt"
+              />
             </div>
           </motion.div>
         ) : (
-          <div className="mt-6 max-w-[62ch]">
-            <p className="eyebrow">Verdict</p>
-            <h1 className="display-heading mt-1 font-serif text-[36px] leading-[1.05] text-ink sm:text-[48px]">
+          <div className="mt-9 max-w-[62ch]">
+            <p className="text-[12px] font-medium tracking-[0.08em] text-muted-ink uppercase">
+              Verdict
+            </p>
+            <h1 className="mt-2 font-serif text-[32px] leading-[1.1] tracking-[-0.02em] text-ink sm:text-[50px] sm:leading-[1.05]">
               These figures need attention first.
             </h1>
-            <p className="mt-3 text-[15px] leading-relaxed text-muted-ink">
+            <p className="mt-3 text-[14px] leading-relaxed text-muted-ink sm:text-[15px]">
               {session.uncertain.length > 0
                 ? "Some required fields are still awaiting confirmation. Confirm them on the risks check before the math runs."
                 : "The sanctioned amount, monthly EMI and tenure are missing or invalid. Nothing is assumed."}{" "}
@@ -231,6 +305,8 @@ export function CheckCostScreen({ id }: { id: string }) {
           </div>
         )}
       </motion.main>
+
+      {verified && result && result.trueApr !== null && <CostStickyBar id={id} />}
     </div>
   );
 }

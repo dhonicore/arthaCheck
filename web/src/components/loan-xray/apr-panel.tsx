@@ -92,7 +92,7 @@ export function AprPanel({
           aria-labelledby="true-apr-heading"
           layout={!reduceMotion}
           transition={reduceMotion ? { duration: 0 } : SHARED_APR_SPRING}
-          className={`dark-card relative overflow-hidden ${aprKnown ? "p-7 sm:p-9" : "p-6 sm:p-7"}`}
+          className={`dark-card relative overflow-hidden ${aprKnown ? "p-[22px] sm:p-9" : "p-6 sm:p-7"}`}
         >
           <motion.div style={figureStyle} className="will-change-transform">
             <p
@@ -113,9 +113,9 @@ export function AprPanel({
                     precision={1}
                     formatter={(value) => value.toFixed(1)}
                     variant="serif"
-                    className="text-[96px] leading-none tracking-[-0.04em] text-light sm:text-[112px]"
+                    className="text-[76px] leading-[1.1] tracking-[-0.04em] text-light sm:text-[120px]"
                   />
-                  <span className="font-serif text-[48px] leading-none text-apr-muted sm:text-[56px]">%</span>
+                  <span className="font-serif text-[30px] leading-none text-apr-muted sm:text-[48px]">%</span>
                 </>
               ) : (
                 <span
@@ -130,8 +130,8 @@ export function AprPanel({
 
           <motion.div style={infoStyle} className="will-change-transform">
             <p
-              className={`min-h-[41px] max-w-[310px] text-[14px] leading-[1.5] sm:min-h-[44px] sm:text-[15px] ${
-                gapIsCaution ? "text-amber" : "text-dark-secondary"
+              className={`min-h-[41px] max-w-[310px] text-[14px] leading-[1.5] sm:min-h-[44px] sm:text-[16px] ${
+                gapIsCaution ? "text-amber-solid" : "text-dark-secondary"
               }`}
             >
               {gapSentence}
@@ -157,14 +157,14 @@ export function AprPanel({
                     />
                     {hasDeductions && (
                       <div
-                        className="h-full rounded-l-[4px] rounded-r-full bg-amber motion-standard transition-[flex-grow]"
+                        className="h-full rounded-l-[4px] rounded-r-full bg-amber-solid motion-standard transition-[flex-grow]"
                         style={{ flexGrow: barRatios.deductionsPercent, flexBasis: 0 }}
                       />
                     )}
                   </>
                 )}
               </div>
-              <div className="mt-2.5 flex items-center justify-between text-[13px] text-apr-muted sm:mt-3">
+              <div className="mt-2.5 flex items-center justify-between text-[12px] text-apr-muted sm:mt-3 sm:text-[13px]">
                 <span>Reaches your bank</span>
                 <span>Deducted</span>
               </div>

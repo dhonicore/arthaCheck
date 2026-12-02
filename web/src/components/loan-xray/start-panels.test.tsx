@@ -1,38 +1,40 @@
-/** Server-rendered regression coverage for scan-flow processing feedback.
+/** Server-rendered regression coverage for the Start input panels.
  * Uses deterministic initial props only — no network, no timers.
  */
 import { describe, expect, it } from "vitest";
 import React from "react";
 import { renderToString } from "react-dom/server";
-import { ScanOfferTab } from "./scan-offer-tab";
+import { PastePanel, UploadPanel } from "./start-panels";
 
-function render(busy: boolean): string {
+function renderUpload(busy: boolean): string {
   return renderToString(
-    React.createElement(ScanOfferTab, {
+    React.createElement(UploadPanel, {
       busy,
-      altOpen: null,
-      onAltOpenChange: () => undefined,
-      manualForm: React.createElement("div", null, "Manual form"),
-      onOpenDiff: () => undefined,
-      onTrySample: () => undefined,
       onAudit: () => undefined,
     }),
   );
 }
 
-describe("scan offer processing feedback", () => {
-  it("idle shows the analyze action with no processing card", () => {
-    const html = render(false);
-    expect(html).toContain("Analyze offer");
-    expect(html).toContain("Upload your loan offer");
+function renderPaste(busy: boolean): string {
+  return renderToString(
+    React.createElement(PastePanel, {
+      busy,
+      onAudit: () => undefined,
+    }),
+  );
+}
+
+describe("start upload panel", () => {
+  it("idle shows the dropzone with no processing card", () => {
+    const html = renderUpload(false);
+    expect(html).toContain("KFS PDF, screenshot or photo");
     expect(html).toContain("Choose document");
-    expect(html).toContain("Compare two loans");
     expect(html).not.toContain("scan-processing-status");
     expect(html).not.toContain("Analyzing…");
   });
 
   it("auditing state labels actions and shows real processing stages", () => {
-    const html = render(true);
+    const html = renderUpload(true);
     expect(html).toContain("Analyzing…");
     expect(html).toContain("scan-processing-status");
     expect(html).toContain("Extract text locally");
@@ -44,5 +46,19 @@ describe("scan offer processing feedback", () => {
     expect(html).toContain('data-testid="scan-stage-2" data-state="active"');
     // Duplicate submission stays disabled while processing.
     expect(html).toContain("disabled");
+  });
+});
+
+describe("start paste panel", () => {
+  it("idle shows the analyze action with no processing card", () => {
+    const html = renderPaste(false);
+    expect(html).toContain("Analyze offer");
+    expect(html).toContain("Paste the loan SMS or agent message");
+    expect(html).not.toContain("scan-processing-status");
+  });
+
+  it("auditing state shows the genuine audit phase", () => {
+    const html = renderPaste(true);
+    expect(html).toContain("Analyzing…");
   });
 });

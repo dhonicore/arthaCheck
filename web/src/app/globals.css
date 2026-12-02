@@ -96,6 +96,7 @@
   --color-danger-border: var(--danger-border);
   --color-amber-border: var(--amber-border);
   --color-amber-tint: var(--amber-tint);
+  --color-amber-solid: var(--amber-solid);
   --color-danger-bright: var(--danger-bright);
   --color-dark-secondary: var(--dark-secondary);
   --color-dark-arrow: var(--dark-arrow);
@@ -158,6 +159,8 @@
   --mint-tint: #e6f5ec;
   --amber-border: #f6d28b;
   --amber-tint: #fef3c7;
+  /* Amber solid follows the latest reference (gap sentence + haircut bar). */
+  --amber-solid: #f5b461;
   --danger-bright: #d62a20; /* AA on --shock-tint (#FEF2F2): 4.56:1 */
   --dark-secondary: #d9ded8;
   --dark-arrow: #4b554d;
@@ -282,6 +285,7 @@
   --amber-ink: #f7c98a;
   --amber-border: #6b4a24;
   --amber-tint: #322615;
+  --amber-solid: #f5b461;
   --danger: #f87171;
   --danger-ink: #fca5a5;
   --danger-bright: #f87171;

@@ -25,6 +25,8 @@ interface MoneyInputProps {
   inputClassName?: string;
   externalError?: string | null;
   helper?: React.ReactNode;
+  /** Compact variant for the Start numbers card (44px, 15px, tighter padding). */
+  compact?: boolean;
 }
 
 export function MoneyInput({
@@ -41,6 +43,7 @@ export function MoneyInput({
   inputClassName,
   externalError,
   helper,
+  compact = false,
 }: MoneyInputProps) {
   const generatedId = React.useId();
   const inputId = id ?? generatedId;
@@ -140,7 +143,7 @@ export function MoneyInput({
           aria-describedby={
             `${helperText ? wordsId : ""} ${message ? errorId : ""}`.trim() || undefined
           }
-          className={`h-[52px] rounded-[12px] border-field-border bg-field py-0 pl-9 pr-4 text-[17px] font-medium tabular-figures shadow-[var(--shadow-input)] placeholder:text-placeholder focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 md:text-[17px] ${inputClassName ?? ""}`}
+          className={compact ? `h-11 rounded-[10px] border-field-border bg-field py-0 pl-8 pr-2 text-[15px] font-medium tabular-figures shadow-[var(--shadow-input)] placeholder:text-placeholder focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 ${inputClassName ?? ""}` : `h-[52px] rounded-[12px] border-field-border bg-field py-0 pl-9 pr-4 text-[17px] font-medium tabular-figures shadow-[var(--shadow-input)] placeholder:text-placeholder focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 md:text-[17px] ${inputClassName ?? ""}`}
         />
       </div>
       {message ? (
@@ -165,6 +168,7 @@ interface RateInputProps {
   optional?: boolean;
   externalError?: string | null;
   helper?: React.ReactNode;
+  compact?: boolean;
 }
 
 export function RateInput({
@@ -176,6 +180,7 @@ export function RateInput({
   optional = true,
   externalError,
   helper,
+  compact = false,
 }: RateInputProps) {
   const generatedId = React.useId();
   const inputId = id ?? generatedId;
@@ -260,7 +265,7 @@ export function RateInput({
           aria-describedby={
             `${helperText ? helperId : ""} ${message ? errorId : ""}`.trim() || undefined
           }
-          className="h-[52px] rounded-[12px] border-field-border bg-field py-0 pl-4 pr-[74px] text-[17px] font-medium tabular-figures shadow-[var(--shadow-input)] placeholder:text-placeholder focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 md:text-[17px]"
+          className={compact ? "h-11 rounded-[10px] border-field-border bg-field py-0 pl-3 pr-[62px] text-[15px] font-medium tabular-figures shadow-[var(--shadow-input)] placeholder:text-placeholder focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15" : "h-[52px] rounded-[12px] border-field-border bg-field py-0 pl-4 pr-[74px] text-[17px] font-medium tabular-figures shadow-[var(--shadow-input)] placeholder:text-placeholder focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 md:text-[17px]"}
         />
         <span
           aria-hidden="true"

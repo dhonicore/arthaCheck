@@ -26,6 +26,12 @@ interface ReceiptCardProps {
   initialBreakdown?: DeductionBreakdown;
   /** Phase 2: opaque budget destination (no figures in URL). Defaults to legacy. */
   budgetHref?: string;
+  /**
+   * Phase 3: hide the in-card route actions (budget CTA, note, edit button)
+   * when the host route renders its own contextual CTA row instead.
+   * The display-only breakdown accordion stays reachable either way.
+   */
+  hideRouteActions?: boolean;
 }
 
 const EDITABLE_KEYS: DeductionKey[] = ["processingFee", "bundledInsurance", "stampDuty", "other"];
@@ -34,7 +40,7 @@ function negativeINR(value: number): string {
   return `−${formatINR(value)}`;
 }
 
-export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakdown, budgetHref }: ReceiptCardProps) {
+export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakdown, budgetHref, hideRouteActions = false }: ReceiptCardProps) {
   const [expanded, setExpanded] = React.useState(false);
   const [breakdown, setBreakdown] = React.useState<DeductionBreakdown>(() => ({
     ...EMPTY_BREAKDOWN,
@@ -53,38 +59,26 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
     fieldsReady ? formatter(amount) : "—";
 
   return (
-    <section aria-labelledby="receipt-heading" className="space-y-5">
+    <section aria-labelledby="receipt-heading" className="space-y-4">
       <h2 id="receipt-heading" className="sr-only">
         Loan truth receipt
       </h2>
 
-      <div className="surface-card divide-y divide-divider px-5 py-1.5 sm:px-7">
-        <motion.div layout={!reduceMotion} className="flex items-baseline justify-between gap-4 py-4">
-          <p className="text-[14px] text-muted-ink">Sanctioned</p>
-          <p className="tabular-figures text-[16px] font-medium text-ink sm:text-[17px]">
+      {/* Reference order: Sanctioned / Deducted upfront / Cash in hand / You pay back.
+          The deducted row is desktop-only per the mobile reference board; the
+          haircut bar still communicates deductions on small screens. */}
+      <div className="rounded-[14px] bg-surface px-4 py-0.5 shadow-card sm:rounded-[16px] sm:px-6 sm:py-1.5">
+        <motion.div layout={!reduceMotion} className="flex items-baseline justify-between gap-4 border-b border-divider py-3 sm:py-[14px]">
+          <p className="text-[13px] text-ink sm:text-[15px]">Sanctioned</p>
+          <p className="tabular-figures text-[13px] font-medium text-ink sm:text-[15px]">
             {value(inputs.principal)}
           </p>
         </motion.div>
 
-        <motion.div layout={!reduceMotion} className="flex items-baseline justify-between gap-4 py-4">
-          <p className="text-[14px] text-muted-ink">Cash in hand</p>
+        <motion.div layout={!reduceMotion} className="hidden items-baseline justify-between gap-4 border-b border-divider py-3 sm:flex sm:py-[14px]">
+          <p className="text-[13px] text-ink sm:text-[15px]">Deducted upfront</p>
           <p
-            className={`tabular-figures text-[16px] font-medium sm:text-[17px] ${
-              fieldsReady && result && result.netCash > 0 ? "text-mint-ink" : "text-muted-ink"
-            }`}
-          >
-            {result ? (
-              <AnimatedFigure value={result.netCash} formatter={formatINR} />
-            ) : (
-              "—"
-            )}
-          </p>
-        </motion.div>
-
-        <motion.div layout={!reduceMotion} className="flex items-baseline justify-between gap-4 py-4">
-          <p className="text-[14px] text-muted-ink">Deducted upfront</p>
-          <p
-            className={`tabular-figures text-[16px] font-medium sm:text-[17px] ${
+            className={`tabular-figures text-[13px] font-medium sm:text-[15px] ${
               fieldsReady && inputs.deductions > 0 ? "text-amber-ink" : "text-ink"
             }`}
           >
@@ -96,9 +90,24 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
           </p>
         </motion.div>
 
-        <motion.div layout={!reduceMotion} className="flex items-baseline justify-between gap-4 py-4">
-          <p className="text-[14px] text-muted-ink">You pay back</p>
-          <p className="tabular-figures text-[16px] font-medium text-ink sm:text-[17px]">
+        <motion.div layout={!reduceMotion} className="flex items-baseline justify-between gap-4 border-b border-divider py-3 sm:py-[14px]">
+          <p className="text-[13px] text-ink sm:text-[15px]">Cash in hand</p>
+          <p
+            className={`tabular-figures text-[13px] font-medium sm:text-[15px] ${
+              fieldsReady && result && result.netCash > 0 ? "text-mint-ink" : "text-muted-ink"
+            }`}
+          >
+            {result ? (
+              <AnimatedFigure value={result.netCash} formatter={formatINR} />
+            ) : (
+              "—"
+            )}
+          </p>
+        </motion.div>
+
+        <motion.div layout={!reduceMotion} className="flex items-baseline justify-between gap-4 py-3 sm:py-[14px]">
+          <p className="text-[13px] text-ink sm:text-[15px]">You pay back</p>
+          <p className="tabular-figures text-[13px] font-medium text-ink sm:text-[15px]">
             {result ? (
               <AnimatedFigure value={result.totalPayback} formatter={formatINR} />
             ) : (
@@ -210,28 +219,32 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
         </AnimatePresence>
       </div>
 
-      <BudgetNextStep
-        emi={fieldsReady ? inputs.emi : null}
-        principal={fieldsReady ? inputs.principal : null}
-        tenure={fieldsReady ? inputs.tenure : null}
-        deductions={fieldsReady ? inputs.deductions : null}
-        apr={result?.trueApr ?? null}
-        href={budgetHref}
-      />
+      {!hideRouteActions && (
+        <>
+          <BudgetNextStep
+            emi={fieldsReady ? inputs.emi : null}
+            principal={fieldsReady ? inputs.principal : null}
+            tenure={fieldsReady ? inputs.tenure : null}
+            deductions={fieldsReady ? inputs.deductions : null}
+            apr={result?.trueApr ?? null}
+            href={budgetHref}
+          />
 
-      <p className="text-[12px] leading-relaxed text-muted-ink">
-        Based on the figures you entered.
-      </p>
+          <p className="text-[12px] leading-relaxed text-muted-ink">
+            Based on the figures you entered.
+          </p>
 
-      <motion.button
-        type="button"
-        data-testid="edit-loan"
-        onClick={onEdit}
-        {...pressMotion(reduceMotion)}
-        className="hidden h-[52px] w-full items-center justify-center rounded-[14px] border border-hairline bg-surface text-[15px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none xl:flex"
-      >
-        Edit loan figures
-      </motion.button>
+          <motion.button
+            type="button"
+            data-testid="edit-loan"
+            onClick={onEdit}
+            {...pressMotion(reduceMotion)}
+            className="hidden h-[52px] w-full items-center justify-center rounded-[14px] border border-hairline bg-surface text-[15px] font-medium text-ink transition-colors hover:bg-sandbox focus-visible:outline-none xl:flex"
+          >
+            Edit loan figures
+          </motion.button>
+        </>
+      )}
     </section>
   );
 }

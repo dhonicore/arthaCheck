@@ -13,11 +13,15 @@
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import React from "react";
 import { PocketRealityScreen } from "./pocket-reality-screen";
 import { LoanXRayScreen } from "../loan-xray/loan-xray-screen";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => undefined, replace: () => undefined }),
+}));
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pocketSource = readFileSync(resolve(here, "pocket-reality-screen.tsx"), "utf8");
@@ -49,9 +53,9 @@ describe("finance engine note hydration parity", () => {
   it("loan-xray SSR first render shows the pending note, not a claimed source", () => {
     const html = renderToString(React.createElement(LoanXRayScreen));
     // The landing screen carries no engine-status line: the only honest
-    // pre-input state is the empty cost placeholder.
+    // pre-input state is the intent picker with no computed figures.
     expect(html).not.toContain("data-testid=\"finance-engine-note\"");
-    expect(html).toContain("Know your loan.");
+    expect(html).toContain("What do you have?");
     expect(html).not.toContain("Figures calculated by the Python engine");
     expect(html).not.toContain("Preparing calculation");
   });
