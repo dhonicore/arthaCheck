@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { MoneyInput } from "./money-input";
 import { TenureInput } from "./tenure-input";
 import { KfsDiffSummary } from "./result-summary";
@@ -54,20 +54,26 @@ function sampleOffer(fixture: {
 }
 
 interface KfsDiffPanelProps {
-  onClose: () => void;
-  /** Phase 2: seed offers from a persisted draft or the current check. */
+  /** Seed offers from a persisted draft or the current check. */
   initialLeft?: OfferValues | null;
   initialRight?: OfferValues | null;
   initialEdited?: { left: boolean; right: boolean } | null;
   onDraftChange?: (draft: KfsDiffDraft) => void;
+  /** Route Loan B to its risks check (numbers-only checklist when no audit exists). */
+  onCheckLoanB?: (offer: OfferValues, edited: boolean) => void;
+  /** Taglines under the card titles; Loan A defaults to the current offer. */
+  leftTagline?: string;
+  rightTagline?: string;
 }
 
 export function KfsDiffPanel({
-  onClose,
   initialLeft,
   initialRight,
   initialEdited,
   onDraftChange,
+  onCheckLoanB,
+  leftTagline,
+  rightTagline,
 }: KfsDiffPanelProps) {
   const [left, setLeft] = React.useState<OfferValues>(() => initialLeft ?? sampleOffer(SAMPLE_OFFER));
   const [right, setRight] = React.useState<OfferValues>(
@@ -127,31 +133,52 @@ export function KfsDiffPanel({
 
   const leftResult = remote.left ?? localLeft;
   const rightResult = remote.right ?? localRight;
+  const bReady = (right.emi ?? 0) > 0;
+
+  const handleSwap = () => {
+    setLeft(right);
+    setRight(left);
+    setEdited((current) => ({ left: current.right, right: current.left }));
+  };
 
   return (
-    <div className="relative space-y-8">
-      <motion.button
-        type="button"
-        onClick={onClose}
-        aria-label="Close comparison"
-        {...pressMotion(reduceMotion)}
-        className="absolute top-0 right-0 z-10 inline-flex size-12 shrink-0 items-center justify-center rounded-full border border-hairline bg-surface text-ink transition-colors hover:bg-sandbox focus-visible:outline-none"
-      >
-        <X className="size-[18px]" aria-hidden="true" />
-      </motion.button>
-
+    <div className="relative space-y-0">
       <motion.div variants={riseChild(reduceMotion)} initial="initial" animate="animate">
         <KfsDiffSummary
           left={leftResult}
           right={rightResult}
-          leftLabel="Offer A"
-          rightLabel="Offer B"
+          leftLabel="Loan A"
+          rightLabel="Loan B"
+          leftTagline={leftTagline}
+          rightTagline={rightTagline}
         />
       </motion.div>
 
+      <div className="mt-6 hidden items-center gap-5 sm:flex">
+        <motion.button
+          type="button"
+          onClick={() => onCheckLoanB?.(right, edited.right)}
+          disabled={!onCheckLoanB || !bReady}
+          title={bReady ? undefined : "Enter Loan B's EMI to check its risks"}
+          {...pressMotion(reduceMotion)}
+          className="inline-flex min-h-12 items-center rounded-[12px] bg-ink px-7 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          Check Loan B for risks →
+        </motion.button>
+        <button
+          type="button"
+          onClick={handleSwap}
+          className="inline-flex min-h-11 items-center text-[14px] font-medium text-ink underline decoration-underline underline-offset-4 hover:decoration-ink focus-visible:outline-none"
+        >
+          Swap A and B
+        </button>
+      </div>
+
+      <CompareStickyBar onCheckLoanB={() => onCheckLoanB?.(right, edited.right)} disabled={!onCheckLoanB || !bReady} />
+
       <section
         aria-labelledby="diff-inputs-heading"
-        className="space-y-4 border-t border-hairline pt-7"
+        className="mt-10 space-y-4 border-t border-hairline pt-7"
       >
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
@@ -169,8 +196,8 @@ export function KfsDiffPanel({
 
         <div className="grid gap-4">
           <OfferEditor
-            id="offer-a"
-            label="Offer A"
+            id="loan-a"
+            label="Loan A"
             offer={left}
             onChange={(next) => {
               setLeft(next);
@@ -181,8 +208,8 @@ export function KfsDiffPanel({
             sample={!edited.left}
           />
           <OfferEditor
-            id="offer-b"
-            label="Offer B"
+            id="loan-b"
+            label="Loan B"
             offer={right}
             onChange={(next) => {
               setRight(next);
@@ -195,6 +222,68 @@ export function KfsDiffPanel({
         </div>
       </section>
     </div>
+  );
+}
+
+/** Sticky mobile CTA: check Loan B, hidden while typing so it never covers input. */
+function CompareStickyBar({
+  onCheckLoanB,
+  disabled,
+}: {
+  onCheckLoanB: () => void;
+  disabled: boolean;
+}) {
+  const reduceMotion = useReducedMotion();
+  const [inputFocused, setInputFocused] = React.useState(false);
+
+  React.useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        setInputFocused(true);
+      }
+    };
+    const onFocusOut = () => setInputFocused(false);
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
+
+  if (inputFocused) return null;
+
+  return (
+    <AnimatePresence initial={false}>
+      {!inputFocused && (
+        <motion.div
+          key="compare-sticky"
+          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
+          transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
+          className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas px-5 pt-3.5 sm:hidden"
+          style={{ paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}
+        >
+          <motion.button
+            type="button"
+            onClick={onCheckLoanB}
+            disabled={disabled}
+            {...pressMotion(reduceMotion)}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            Check Loan B for risks →
+          </motion.button>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 

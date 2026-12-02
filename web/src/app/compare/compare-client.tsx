@@ -4,10 +4,13 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { KfsDiffPanel } from "@/components/loan-xray/kfs-diff-panel";
+import { KfsDiffPanel, type OfferValues } from "@/components/loan-xray/kfs-diff-panel";
 import { Logomark } from "@/components/loan-xray/logomark";
+import { PrivacyPill } from "@/components/loan-xray/privacy-pill";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import {
+  checkRisksHref,
+  createCheckSession,
   latestCheckId,
   loadCheckSession,
   loadCompareDraft,
@@ -45,6 +48,7 @@ export function CompareScreen() {
     left?: OfferDraftValues | null;
     right?: OfferDraftValues | null;
     edited?: { left: boolean; right: boolean } | null;
+    prefilledA?: boolean;
     ready: boolean;
     backId: string | null;
   }>({ ready: false, backId: null });
@@ -55,22 +59,36 @@ export function CompareScreen() {
     const backId = latestCheckId();
     if (draft) {
       setSeed({ left: draft.left, right: draft.right, edited: { left: draft.editedLeft, right: draft.editedRight }, ready: true, backId });
-    } else {
-      const session = backId ? loadCheckSession(backId) : null;
-      const prefill = session ? offerFromLoan(session.loan) : null;
-      setSeed({
-        left: prefill ?? undefined,
-        right: undefined,
-        edited: prefill ? { left: true, right: false } : undefined,
-        ready: true,
-        backId,
-      });
+      return;
     }
+    const session = backId ? loadCheckSession(backId) : null;
+    const prefill = session ? offerFromLoan(session.loan) : null;
+    setSeed({
+      left: prefill ?? undefined,
+      right: undefined,
+      edited: prefill ? { left: true, right: false } : undefined,
+      prefilledA: prefill !== null,
+      ready: true,
+      backId,
+    });
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
+  const handleCheckLoanB = React.useCallback((offer: OfferValues, edited: boolean) => {
+    const session = createCheckSession(
+      {
+        principal: offer.principal,
+        emi: offer.emi,
+        tenure: offer.tenure,
+        deductions: offer.deductions,
+      },
+      { sampleLoan: !edited },
+    );
+    router.push(checkRisksHref(session.id));
+  }, [router]);
+
   return (
-    <div className="min-h-dvh bg-canvas">
+    <div className="min-h-dvh bg-canvas pb-24 sm:pb-16">
       <header className="bg-canvas">
         <div className="app-shell flex h-16 items-center justify-between gap-3 sm:h-[72px]">
           <Link href="/" className="flex min-h-11 min-w-11 items-center gap-2.5 focus-visible:outline-none">
@@ -79,7 +97,10 @@ export function CompareScreen() {
               ArthaCheck
             </span>
           </Link>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <PrivacyPill active={false} shortLabel="On this device" />
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
@@ -91,13 +112,26 @@ export function CompareScreen() {
         className="app-shell max-w-[960px] pt-2 pb-16"
       >
         <motion.div {...panelMotion(reduceMotion)}>
-          <p className="eyebrow">Compare two loans</p>
+          {seed.backId ? (
+            <Link
+              href={`/check/${seed.backId}/cost`}
+              className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 hover:decoration-ink focus-visible:outline-none"
+            >
+              <span aria-hidden="true">←</span> Back to your loan
+            </Link>
+          ) : (
+            <Link
+              href="/"
+              className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-medium text-ink underline decoration-underline underline-offset-4 hover:decoration-ink focus-visible:outline-none"
+            >
+              <span aria-hidden="true">←</span> Back to start
+            </Link>
+          )}
           {!seed.ready ? (
             <div className="mt-6 min-h-[240px]" aria-busy="true" />
           ) : (
             <div className="mt-4">
               <KfsDiffPanel
-                onClose={() => router.push(seed.backId ? `/check/${seed.backId}/cost` : "/")}
                 initialLeft={seed.left}
                 initialRight={seed.right}
                 initialEdited={seed.edited}
@@ -111,6 +145,9 @@ export function CompareScreen() {
                     updatedAt: Date.now(),
                   })
                 }
+                onCheckLoanB={handleCheckLoanB}
+                leftTagline={seed.prefilledA ? "your current offer" : "type or upload"}
+                rightTagline="type or upload"
               />
             </div>
           )}

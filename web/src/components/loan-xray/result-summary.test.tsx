@@ -1,4 +1,4 @@
-/** Server-rendered regression coverage for the KFS Diff comparison table.
+/** Server-rendered regression coverage for the Compare summary.
  * Uses deterministic local math only — no network, no timers.
  */
 import { describe, expect, it } from "vitest";
@@ -11,48 +11,42 @@ function render(leftEmi: number, rightEmi: number): string {
   const left = calculateLoan({ principal: 100_000, emi: leftEmi, tenure: 24, deductions: 5_200 });
   const right = calculateLoan({ principal: 125_000, emi: rightEmi, tenure: 30 });
   return renderToString(
-    React.createElement(KfsDiffSummary, { left, right, leftLabel: "Offer A", rightLabel: "Offer B" }),
+    React.createElement(KfsDiffSummary, { left, right, leftLabel: "Loan A", rightLabel: "Loan B" }),
   );
 }
 
 describe("kfs diff summary", () => {
-  it("states the gap in percentage points, not points", () => {
+  it("leads with the payback-based verdict, computed from the engines", () => {
     const html = render(5_000, 5_800);
-    expect(html).toContain("percentage points");
-    expect(html).not.toMatch(/3\.7 points(?!.*percentage)/);
-    expect(html).toContain("Offer B costs");
+    expect(html).toContain("Loan A is cheaper by");
+    expect(html).not.toContain("percentage points more");
   });
 
-  // Both responsive variants (desktop header + mobile row) render in static
-  // HTML; CSS shows exactly one per viewport. Assert one per variant, each
-  // placed on the cheaper offer's side.
-  function badgePlacements(html: string): { header: string | null; row: string | null } {
-    const header = html.slice(html.indexOf("sm:grid"), html.indexOf("True APR"));
-    const headBadgeAfterA = header.indexOf("Lower APR") > header.indexOf("Offer A");
-    const headBadgeAfterB = header.indexOf("Lower APR") > header.indexOf("Offer B");
-    const rowSection = html.slice(html.indexOf("True APR"));
-    return {
-      header: !header.includes("Lower APR") ? null : headBadgeAfterB ? "right" : headBadgeAfterA ? "left" : null,
-      row: rowSection.includes("Lower APR") ? "present" : null,
-    };
-  }
-
-  it("marks the lower APR on the cheaper offer in header and row", () => {
+  it("marks the lower APR with a single badge on the winning side", () => {
     const html = render(5_000, 5_800);
-    expect(html.match(/Lower APR/g)?.length).toBe(2);
-    expect(badgePlacements(html).header).toBe("left");
+    expect(html.match(/Lower APR/g)?.length).toBe(1);
+    const badge = html.indexOf("Lower APR");
+    expect(badge).toBeGreaterThan(html.indexOf("Loan A"));
+    expect(badge).toBeLessThan(html.indexOf("Loan B"));
   });
 
-  it("moves the badge when the cheaper offer swaps sides", () => {
+  it("moves the verdict and badge when the cheaper offer swaps sides", () => {
     const html = render(9_000, 5_800);
-    expect(html.match(/Lower APR/g)?.length).toBe(2);
-    expect(badgePlacements(html).header).toBe("right");
-    expect(html).toContain("Offer A costs");
+    expect(html.match(/Lower APR/g)?.length).toBe(1);
+    expect(html).toContain("Loan B is cheaper by");
   });
 
-  it("keeps header and value columns on one shared grid", () => {
+  it("states the tie honestly when totals match", () => {
+    const same = calculateLoan({ principal: 100_000, emi: 5_000, tenure: 24, deductions: 5_200 });
+    const html = renderToString(
+      React.createElement(KfsDiffSummary, { left: same, right: { ...same } }),
+    );
+    expect(html).toContain("Both offers cost about the same.");
+  });
+
+  it("keeps figures tabular with Indian grouping", () => {
     const html = render(5_000, 5_800);
-    expect(html).toContain("grid-cols-[1.6fr_1fr_1fr]");
     expect(html).toContain("tabular-nums");
+    expect(html).toContain("EMI × months");
   });
 });

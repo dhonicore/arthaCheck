@@ -3,11 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { formatINR, formatPercent, type LoanResult } from "@/lib/math";
 import { checkPopMotion } from "@/lib/motion-presets";
-import {
-  compareOffers,
-  formatCostPerHundred,
-  type OfferComparison,
-} from "@/lib/comparison";
+import { compareOffers, type OfferComparison } from "@/lib/comparison";
 
 function displayPercent(value: number | null): string {
   return value === null ? "—" : formatPercent(value);
@@ -18,23 +14,16 @@ interface KfsDiffSummaryProps {
   right: LoanResult;
   leftLabel?: string;
   rightLabel?: string;
+  leftTagline?: string;
+  rightTagline?: string;
 }
 
-interface Metric {
-  key: string;
-  label: string;
-  left: string;
-  right: string;
-  lower?: "left" | "right" | null;
-}
-
-function LowerAprBadge({ side, slot }: { side: "left" | "right"; slot: "head" | "row" }) {
+function LowerAprBadge() {
   const reduceMotion = useReducedMotion();
   return (
     <AnimatePresence mode="popLayout" initial={false}>
       <motion.span
-        key={`lower-apr-${side}`}
-        layoutId={`lower-apr-badge-${slot}`}
+        key="lower-apr"
         layout={!reduceMotion}
         {...checkPopMotion(reduceMotion)}
         className="inline-flex items-center rounded-pill bg-mint-tint px-2.5 py-[3px] text-[12px] font-medium text-mint-ink"
@@ -45,201 +34,155 @@ function LowerAprBadge({ side, slot }: { side: "left" | "right"; slot: "head" | 
   );
 }
 
+/**
+ * Reference-faithful comparison (boards 4/9): payback-based verdict, aligned
+ * A/B cards, winner highlighted with a 2px ink border. Every figure comes
+ * from the deterministic engines — nothing is hardcoded. Lower APR (mint +
+ * badge), lower EMI (mint) and lower repayment (card border + verdict) are
+ * each distinguishable; the rate-vs-total split is called out when they
+ * disagree.
+ */
 export function KfsDiffSummary({
   left,
   right,
-  leftLabel = "Offer A",
-  rightLabel = "Offer B",
+  leftLabel = "Loan A",
+  rightLabel = "Loan B",
+  leftTagline = "your current offer",
+  rightTagline = "type or upload",
 }: KfsDiffSummaryProps) {
   const comparison: OfferComparison = compareOffers(left, right, {
     left: leftLabel,
     right: rightLabel,
   });
-  const lowerPay: "left" | "right" =
-    left.totalPayback <= right.totalPayback ? "left" : "right";
-  const lowerPayLabel = lowerPay === "left" ? leftLabel : rightLabel;
-  const lowerAprLabel =
-    comparison.lowerApr === null
-      ? null
-      : comparison.lowerApr === "left"
-        ? leftLabel
-        : rightLabel;
+  const cheaper: "left" | "right" | null =
+    left.totalPayback < right.totalPayback
+      ? "left"
+      : left.totalPayback > right.totalPayback
+        ? "right"
+        : null;
+  const cheaperDiff = Math.abs(left.totalPayback - right.totalPayback);
+  const verdict =
+    cheaper === null || cheaperDiff <= 0
+      ? "Both offers cost about the same."
+      : `${cheaper === "left" ? leftLabel : rightLabel} is cheaper by ${formatINR(cheaperDiff)}.`;
+  const lowerEmi: "left" | "right" | null =
+    left.emi === right.emi ? null : left.emi < right.emi ? "left" : "right";
   const splitVerdict =
-    comparison.lowerApr !== null && comparison.lowerApr !== lowerPay;
+    comparison.lowerApr !== null &&
+    cheaper !== null &&
+    comparison.lowerApr !== cheaper;
 
-  const metrics: Metric[] = [
-    {
-      key: "apr",
-      label: "True APR",
-      left: displayPercent(left.trueApr),
-      right: displayPercent(right.trueApr),
-      lower: comparison.lowerApr,
-    },
-    {
-      key: "cost",
-      label: "Interest + fees per ₹100",
-      left: formatCostPerHundred(comparison.left.costPerHundred),
-      right: formatCostPerHundred(comparison.right.costPerHundred),
-    },
-    {
-      key: "cash",
-      label: "Cash in hand",
-      left: formatINR(left.netCash),
-      right: formatINR(right.netCash),
-    },
-    {
-      key: "payback",
-      label: "Total you pay back",
-      left: formatINR(left.totalPayback),
-      right: formatINR(right.totalPayback),
-    },
-    {
-      key: "foreclosure",
-      label: "Foreclosure penalty",
-      left: formatINR(left.foreclosurePenalty),
-      right: formatINR(right.foreclosurePenalty),
-    },
-  ];
+  const metricRows = (
+    side: "left" | "right",
+    value: LoanResult,
+    aprKnown: boolean,
+  ) => {
+    const isAprWinner = comparison.lowerApr === side;
+    const isEmiWinner = lowerEmi === side;
+    const rows: { label: string; node: React.ReactNode; mobile: boolean }[] = [
+      {
+        label: "True APR",
+        mobile: true,
+        node: (
+          <span className="flex flex-wrap items-center gap-2">
+            <span
+              className={`font-mono tabular-nums ${
+                !aprKnown
+                  ? "text-ink"
+                  : isAprWinner
+                    ? "text-mint-ink"
+                    : "text-danger-bright"
+              }`}
+            >
+              {displayPercent(value.trueApr)}
+            </span>
+            {isAprWinner && <LowerAprBadge />}
+          </span>
+        ),
+      },
+      {
+        label: "Cash in hand",
+        mobile: true,
+        node: <span className="font-mono tabular-nums text-ink">{formatINR(value.netCash)}</span>,
+      },
+      {
+        label: "EMI × months",
+        mobile: false,
+        node: (
+          <span className={`font-mono tabular-nums ${isEmiWinner ? "text-mint-ink" : "text-ink"}`}>
+            {formatINR(value.emi)} × {value.tenure}
+          </span>
+        ),
+      },
+      {
+        label: "You pay back",
+        mobile: true,
+        node: <span className="font-mono tabular-nums text-ink">{formatINR(value.totalPayback)}</span>,
+      },
+    ];
+    return rows;
+  };
+
+  const cards = (
+    [
+      { side: "left" as const, value: left, label: leftLabel, tagline: leftTagline },
+      { side: "right" as const, value: right, label: rightLabel, tagline: rightTagline },
+    ]
+  ).map(({ side, value, label, tagline }) => {
+    const winner = cheaper !== null && cheaper === side;
+    return (
+      <section
+        key={side}
+        aria-label={label}
+        className={`min-w-0 rounded-[16px] bg-surface p-4 shadow-card sm:rounded-[20px] sm:p-6 ${
+          winner ? "border-2 border-ink" : ""
+        }`}
+      >
+        <h2 className="text-[15px] font-semibold text-ink sm:text-[16px]">
+          {label} · {tagline}
+          {winner && <span className="sm:hidden"> ✓ cheaper</span>}
+        </h2>
+        <div className="mt-2">
+          {metricRows(side, value, left.trueApr !== null && right.trueApr !== null).map((row) => (
+            <div
+              key={row.label}
+              className={`flex items-baseline justify-between gap-3 border-t border-divider py-2.5 text-[13px] sm:py-3 sm:text-[14px] ${
+                row.mobile ? "" : "hidden sm:flex"
+              }`}
+            >
+              <span className="shrink-0 text-muted-ink">{row.label}</span>
+              {row.node}
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  });
 
   return (
-    <section aria-labelledby="comparison-heading" className="space-y-6">
+    <section aria-labelledby="comparison-heading" className="min-w-0">
+      <p className="text-[11px] font-medium tracking-[0.08em] text-muted-ink uppercase sm:text-[12px]">
+        Compare two loans
+      </p>
+      <h1
+        id="comparison-heading"
+        className="mt-2 font-serif text-[34px] leading-[1.1] tracking-[-0.02em] text-ink sm:text-[48px] sm:leading-[1.05]"
+      >
+        {verdict}
+      </h1>
       <p className="sr-only" aria-live="polite">
-        {comparison.headline}
+        {verdict}
       </p>
 
-      <header className="max-w-[760px]">
-        <p className="eyebrow">KFS Diff</p>
-        <h2
-          id="comparison-heading"
-          className="mt-0.5 font-serif text-[40px] leading-[1.05] tracking-[-0.02em] text-ink sm:text-[52px]"
-        >
-          {comparison.higherLabel &&
-          comparison.displayedAprGap !== null &&
-          !comparison.sameApr ? (
-            <>
-              {comparison.higherLabel} costs{" "}
-              <em className="italic">
-                {comparison.displayedAprGap.toFixed(1)} percentage points
-              </em>{" "}
-              more.
-            </>
-          ) : (
-            comparison.headline
-          )}
-        </h2>
+      <div className="mt-4 grid gap-3 sm:mt-[22px] sm:grid-cols-2 sm:gap-6">{cards}</div>
 
-        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 text-[14px] leading-relaxed text-muted-ink">
-          <span>
-            {leftLabel}{" "}
-            <span className="tabular-figures font-medium text-ink">
-              {formatCostPerHundred(comparison.left.costPerHundred)}
-            </span>{" "}
-            per ₹100 received
-          </span>
-          <span>
-            {rightLabel}{" "}
-            <span className="tabular-figures font-medium text-ink">
-              {formatCostPerHundred(comparison.right.costPerHundred)}
-            </span>{" "}
-            per ₹100 received
-          </span>
-        </div>
-      </header>
-
-      <div className="surface-card overflow-hidden">
-        <div className="hidden grid-cols-[1.6fr_1fr_1fr] items-center gap-0 px-8 py-[18px] sm:grid">
-          <span className="sr-only">Metric</span>
-          <span className="flex flex-wrap items-center gap-1.5 text-left text-[13px] font-medium text-label">
-            {leftLabel}
-            {comparison.lowerApr === "left" && (
-              <span className="hidden sm:inline-flex">
-                <LowerAprBadge side="left" slot="head" />
-              </span>
-            )}
-          </span>
-          <span className="flex flex-wrap items-center gap-1.5 text-left text-[13px] font-medium text-label">
-            {rightLabel}
-            {comparison.lowerApr === "right" && (
-              <span className="hidden sm:inline-flex">
-                <LowerAprBadge side="right" slot="head" />
-              </span>
-            )}
-          </span>
-        </div>
-
-        {metrics.map((metric) => {
-          const isApr = metric.key === "apr";
-          const leftLower = isApr && metric.lower === "left";
-          const rightLower = isApr && metric.lower === "right";
-          return (
-            <div
-              key={metric.key}
-              className="grid gap-3 border-t border-divider px-5 py-4 sm:grid-cols-[1.6fr_1fr_1fr] sm:items-center sm:gap-0 sm:px-8 sm:py-4"
-            >
-              <p className="text-left text-[14px] font-normal text-label sm:text-[16px]">{metric.label}</p>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 sm:block sm:justify-start">
-                <span className="text-[12px] text-muted-ink sm:hidden">{leftLabel}</span>
-                <span className="flex flex-wrap items-center gap-2 text-left">
-                  <span
-                    className={
-                      isApr
-                        ? `font-serif text-[40px] leading-none tracking-[-0.03em] tabular-nums sm:text-[44px] ${
-                            leftLower ? "text-mint-ink" : "text-ink"
-                          }`
-                        : "tabular-figures text-left text-[16px] font-normal text-ink"
-                    }
-                  >
-                    {metric.left}
-                  </span>
-                  {leftLower && (
-                    <span className="sm:hidden">
-                      <LowerAprBadge side="left" slot="row" />
-                    </span>
-                  )}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 sm:block sm:justify-start">
-                <span className="text-[12px] text-muted-ink sm:hidden">{rightLabel}</span>
-                <span className="flex flex-wrap items-center gap-2 text-left">
-                  <span
-                    className={
-                      isApr
-                        ? `font-serif text-[40px] leading-none tracking-[-0.03em] tabular-nums sm:text-[44px] ${
-                            rightLower ? "text-mint-ink" : "text-ink"
-                          }`
-                        : "tabular-figures text-left text-[16px] font-normal text-ink"
-                    }
-                  >
-                    {metric.right}
-                  </span>
-                  {rightLower && (
-                    <span className="sm:hidden">
-                      <LowerAprBadge side="right" slot="row" />
-                    </span>
-                  )}
-                </span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <p className="max-w-[680px] text-[12px] leading-[1.6] text-muted-ink">
-        {splitVerdict && lowerAprLabel ? (
-          <>
-            {lowerAprLabel} has the lower yearly rate, but {lowerPayLabel} asks for less overall —
-            a longer tenure can mean a smaller rate with a bigger total. Cash in hand and total
-            payback are shown for context, not ranked.
-          </>
-        ) : (
-          <>
-            APR is the annualised monthly rate on the cash you actually receive. Cash in hand and
-            total payback are shown for context, not ranked.
-          </>
-        )}
-      </p>
+      {splitVerdict && (
+        <p className="mt-4 max-w-[680px] text-[12px] leading-[1.6] text-muted-ink" role="note">
+          {(comparison.lowerApr === "left" ? leftLabel : rightLabel)} has the lower yearly rate,
+          but {(cheaper === "left" ? leftLabel : rightLabel)} asks for less overall — a longer
+          tenure can mean a smaller rate with a bigger total.
+        </p>
+      )}
     </section>
   );
 }

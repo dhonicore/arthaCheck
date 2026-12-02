@@ -42,7 +42,7 @@ export function RiskFlagCard({
   const header = (
     <>
       {pill}
-      <span className="min-w-0 flex-1 truncate text-[14px] font-bold text-ink sm:text-[16px]">
+      <span className="min-w-0 flex-1 text-[14px] font-bold leading-snug text-ink sm:text-[16px]">
         {title}
       </span>
       {impactLabel ? (
