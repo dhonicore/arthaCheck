@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { FieldReviewWorkspace } from "@/components/loan-xray/verification-card";
 import { ClauseViewer } from "@/components/loan-xray/clause-viewer";
@@ -15,11 +16,19 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { CtaArrow } from "@/components/ui/cta-arrow";
 import {
   checkBudgetHref,
+  checkCostHref,
+  defaultConfirmation,
+  INITIAL_CONFIRMATION,
   loadCheckSession,
+  loanInputsFromAuditFields,
   sanitizeAuditForSession,
   saveCheckSession,
+  sessionNeedsConfirmation,
   type CheckSession,
+  type ConfirmationState,
 } from "@/lib/check-session";
+import { confirmAuditApi } from "@/lib/api-client";
+import { getAuditFile } from "@/lib/audit-file-store";
 import {
   unconfirmedRequiredFields,
   type CitationTarget,
@@ -42,12 +51,15 @@ import {
 
 /** Reference verdict + severity-ordered flag cards bound to the check session. */
 export function CheckRisksScreen({ id }: { id: string }) {
+  const router = useRouter();
   const reduceMotion = useReducedMotionSafe();
   const [session, setSession] = React.useState<CheckSession | null | undefined>(undefined);
   const [selectedFlagId, setSelectedFlagId] = React.useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const [missingOpen, setMissingOpen] = React.useState(false);
   const [selectedCitation, setSelectedCitation] = React.useState<CitationTarget | null>(null);
+  const [confirmation, setConfirmation] =
+    React.useState<ConfirmationState>(INITIAL_CONFIRMATION);
 
   React.useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect -- SSR/hydration parity requires null-first render + mount hydration */
@@ -63,32 +75,61 @@ export function CheckRisksScreen({ id }: { id: string }) {
   }, [auditForMap]);
 
   const applyConfirmedAudit = React.useCallback(
-    (next: AuditResponse) => {
-      setSession((current) => {
-        if (!current) return current;
-        const updated: CheckSession = {
-          ...current,
-          loan: {
-            principal: next.fields.principal.value ?? current.loan.principal,
-            emi: next.fields.emi.value ?? current.loan.emi,
-            tenure: next.fields.tenure.value ?? current.loan.tenure,
-            deductions: next.fields.deductions.value ?? current.loan.deductions,
-            advertisedRate: next.fields.advertised_rate.value ?? current.loan.advertisedRate,
-          },
-          uncertain: unconfirmedRequiredFields(next.fields),
-          reviewVersion: current.reviewVersion + 1,
-          confirmed: unconfirmedRequiredFields(next.fields).length === 0,
-          audit: sanitizeAuditForSession(next),
-          insurancePremium:
-            typeof next.fields.bundled_insurance?.value === "number"
-              ? next.fields.bundled_insurance.value
-              : current.insurancePremium,
-        };
-        saveCheckSession(updated);
-        return updated;
-      });
+    async (next: AuditResponse) => {
+      const previous = session?.audit ?? null;
+      if (!previous) {
+        setConfirmation(
+          defaultConfirmation(
+            "error",
+            "The extracted figures are no longer available. Upload the offer again.",
+          ),
+        );
+        return;
+      }
+      setConfirmation(defaultConfirmation("submitting"));
+      try {
+        const confirmed = await confirmAuditApi({ previous, fields: next.fields });
+        const loan = loanInputsFromAuditFields(confirmed.fields);
+        const uncertain = unconfirmedRequiredFields(confirmed.fields);
+        const success = defaultConfirmation(
+          uncertain.length === 0 ? "success" : "needs_info",
+          uncertain.length === 0
+            ? "Confirmed. Opening your loan cost…"
+            : "Some required figures are still missing. Nothing is calculated until they are confirmed.",
+        );
+        setSession((current) => {
+          if (!current) return current;
+          const updated: CheckSession = {
+            ...current,
+            loan,
+            uncertain,
+            reviewVersion: current.reviewVersion + 1,
+            confirmed: uncertain.length === 0,
+            confirmedLoan: uncertain.length === 0 ? loan : null,
+            confirmation: success,
+            audit: sanitizeAuditForSession(confirmed),
+            insurancePremium:
+              typeof confirmed.fields.bundled_insurance?.value === "number"
+                ? confirmed.fields.bundled_insurance.value
+                : current.insurancePremium,
+          };
+          saveCheckSession(updated);
+          return updated;
+        });
+        setConfirmation(success);
+        if (uncertain.length === 0) router.push(checkCostHref(id));
+      } catch (cause) {
+        setConfirmation(
+          defaultConfirmation(
+            "error",
+            cause instanceof Error
+              ? cause.message
+              : "These figures could not be confirmed. Nothing was calculated.",
+          ),
+        );
+      }
     },
-    [],
+    [id, router, session?.audit],
   );
 
   if (session === undefined) {
@@ -99,7 +140,7 @@ export function CheckRisksScreen({ id }: { id: string }) {
   }
 
   const audit = session.audit;
-  const needsConfirm = audit !== null && session.uncertain.length > 0;
+  const needsConfirm = audit !== null && sessionNeedsConfirmation(session);
   const verifiedAudit = audit !== null && !needsConfirm;
   const flags = verifiedAudit ? sortFlagsByCost(auditResponseFlags(audit)) : [];
   const selectedFlag = flags.find((flag) => flag.id === selectedFlagId) ?? flags[0] ?? null;
@@ -253,7 +294,18 @@ export function CheckRisksScreen({ id }: { id: string }) {
                 key={session.reviewVersion}
                 audit={audit}
                 sourceType={audit.source_type}
-                onConfirmed={applyConfirmedAudit}
+                confirmation={confirmation}
+                initialOverrides={{
+                  principal: session.loan.principal,
+                  emi: session.loan.emi,
+                  tenure: session.loan.tenure,
+                  deductions: session.loan.deductions,
+                  advertised_rate: session.loan.advertisedRate,
+                }}
+                onConfirm={applyConfirmedAudit}
+                onNeedsInfo={(message) =>
+                  setConfirmation(defaultConfirmation("needs_info", message))
+                }
                 onOpenCitation={setSelectedCitation}
               />
             </div>
@@ -382,7 +434,7 @@ export function CheckRisksScreen({ id }: { id: string }) {
       {needsConfirm && selectedCitation && (
         <ClauseViewer
           target={selectedCitation}
-          file={null}
+          file={getAuditFile(id)}
           sourceLabel={audit?.source_label ?? "Loan offer"}
           onClose={() => setSelectedCitation(null)}
         />

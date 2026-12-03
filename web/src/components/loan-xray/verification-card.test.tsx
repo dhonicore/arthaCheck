@@ -15,7 +15,7 @@ function render(variant: "pasted" | "document"): string {
     React.createElement(FieldReviewWorkspace, {
       audit,
       sourceType: audit.source_type,
-      onConfirmed: () => undefined,
+      onConfirm: () => undefined,
       onOpenCitation: () => undefined,
     }),
   );
@@ -30,7 +30,41 @@ describe("field review workspace", () => {
       expect(html).toContain(`data-testid="field-source-${name}"`);
     }
     expect(html).toContain('id="review-heading"');
-    expect(html).toContain("Confirm figures &amp; calculate");
+    expect(html).toContain("Confirm and see my loan cost");
+  });
+
+  it("explains what confirmation unlocks before the math runs", () => {
+    const html = render("document");
+    expect(html).toContain("Confirmation unlocks your True APR");
+    expect(html).toContain("confirm to unlock the True APR");
+    expect(html).toContain('data-confirmation-state="editing"');
+  });
+
+  it("shows submitting and success states from the shared confirmation model", () => {
+    const audit = fixture.document as unknown as AuditResponse;
+    const submitting = renderToString(
+      React.createElement(FieldReviewWorkspace, {
+        audit,
+        sourceType: audit.source_type,
+        confirmation: { status: "submitting", message: null, updatedAt: 0 },
+        onConfirm: () => undefined,
+        onOpenCitation: () => undefined,
+      }),
+    );
+    expect(submitting).toContain("Confirming…");
+    expect(submitting).toContain("Saving your confirmed figures");
+
+    const succeeded = renderToString(
+      React.createElement(FieldReviewWorkspace, {
+        audit,
+        sourceType: audit.source_type,
+        confirmation: { status: "success", message: "Confirmed.", updatedAt: 0 },
+        onConfirm: () => undefined,
+        onOpenCitation: () => undefined,
+      }),
+    );
+    expect(succeeded).toContain("Confirmed");
+    expect(succeeded).toContain("Confirmed.");
   });
 
   it("distinguishes missing and verify values with their quotes", () => {

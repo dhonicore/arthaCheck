@@ -19,6 +19,19 @@ export const COMPARE_DRAFT_VERSION = 1;
 export const LATEST_CHECK_KEY = "arthacheck.check.latest";
 export const COMPARE_DRAFT_KEY = "arthacheck.compare.current";
 
+/** How the borrower supplied the loan figures. Manual entry never needs a
+ *  document confirmation; upload/paste always do. */
+export type EntryMethod = "upload" | "paste" | "numbers";
+
+/** Observable confirmation lifecycle shared by every entry method. */
+export type ConfirmationStatus = "editing" | "submitting" | "needs_info" | "error" | "success";
+
+export interface ConfirmationState {
+  status: ConfirmationStatus;
+  message: string | null;
+  updatedAt: number;
+}
+
 const CHECK_KEY_PREFIX = "arthacheck.check.";
 /** Opaque ids: UUIDs we mint plus short nanoid-style ids (tolerant reader). */
 const ID_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;
@@ -40,7 +53,13 @@ export interface CheckSession {
   /** Required fields still awaiting one-tap confirmation. Empty = verified. */
   uncertain: ReviewFieldName[];
   reviewVersion: number;
+  /** True only after an explicit confirmation (or a valid manual entry). */
   confirmed: boolean;
+  /** Figures captured at the moment confirmation succeeded. Any later edit
+   *  invalidates confirmation instead of silently reusing the old result. */
+  confirmedLoan: CheckLoanInputs | null;
+  confirmation: ConfirmationState;
+  entryMethod: EntryMethod;
   /** Sanitized audit only (see `sanitizeAuditForSession`). Never raw text. */
   audit: AuditResponse | null;
   insurancePremium: number | null;
@@ -188,6 +207,90 @@ function sanitizeLoan(raw: unknown): CheckLoanInputs {
   };
 }
 
+function sanitizeLoanOrNull(raw: unknown): CheckLoanInputs | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const loan = sanitizeLoan(raw);
+  const hasFigure =
+    loan.principal !== null ||
+    loan.emi !== null ||
+    loan.tenure !== null ||
+    loan.deductions !== null ||
+    loan.advertisedRate !== null;
+  return hasFigure ? loan : null;
+}
+
+export function loanInputsEqual(
+  left: CheckLoanInputs | null | undefined,
+  right: CheckLoanInputs | null | undefined,
+): boolean {
+  if (!left || !right) return false;
+  return (
+    left.principal === right.principal &&
+    left.emi === right.emi &&
+    left.tenure === right.tenure &&
+    left.deductions === right.deductions &&
+    left.advertisedRate === right.advertisedRate
+  );
+}
+
+/** True when a document/paste check still requires the explicit review gate. */
+export function sessionNeedsConfirmation(session: CheckSession): boolean {
+  if (session.entryMethod === "numbers" && session.audit === null) return false;
+  if (!session.confirmed || session.uncertain.length > 0) return true;
+  // A later edit invalidates the confirmed snapshot even if the old flag was
+  // left behind by an interrupted write.
+  return session.confirmedLoan !== null && !loanInputsEqual(session.loan, session.confirmedLoan);
+}
+
+export function defaultConfirmation(
+  status: ConfirmationStatus = "editing",
+  message: string | null = null,
+): ConfirmationState {
+  return { status, message, updatedAt: Date.now() };
+}
+
+/** SSR-safe initial value: no clock read during prerender. */
+export const INITIAL_CONFIRMATION: ConfirmationState = {
+  status: "editing",
+  message: null,
+  updatedAt: 0,
+};
+
+function sanitizeConfirmation(
+  raw: unknown,
+  confirmed: boolean,
+): ConfirmationState {
+  const source = (raw ?? {}) as Record<string, unknown>;
+  const statuses: ConfirmationStatus[] = [
+    "editing",
+    "submitting",
+    "needs_info",
+    "error",
+    "success",
+  ];
+  const requested = statuses.includes(source.status as ConfirmationStatus)
+    ? (source.status as ConfirmationStatus)
+    : confirmed
+      ? "success"
+      : "editing";
+  // A stale "submitting" state can never survive a reload; the request is gone.
+  const status: ConfirmationStatus = requested === "submitting" ? "editing" : requested;
+  const message = typeof source.message === "string" ? source.message : null;
+  return {
+    status: status === "success" && !confirmed ? "editing" : status,
+    message,
+    updatedAt:
+      typeof source.updatedAt === "number" && Number.isFinite(source.updatedAt)
+        ? source.updatedAt
+        : Date.now(),
+  };
+}
+
+function sanitizeEntryMethod(raw: unknown, hasAudit: boolean): EntryMethod {
+  if (raw === "upload" || raw === "paste" || raw === "numbers") return raw;
+  return hasAudit ? "upload" : "numbers";
+}
+
 function sanitizeOffer(raw: unknown): OfferDraftValues | null {
   if (typeof raw !== "object" || raw === null) return null;
   const source = raw as Record<string, unknown>;
@@ -209,6 +312,19 @@ export function parseCheckSession(raw: unknown): CheckSession | null {
     return null;
   }
   const id = candidate.id as string;
+  const audit = sanitizeAuditForSession(candidate.audit);
+  const entryMethod = sanitizeEntryMethod(candidate.entryMethod, audit !== null);
+  let confirmed = candidate.confirmed === true;
+  let confirmedLoan = sanitizeLoanOrNull(candidate.confirmedLoan);
+  if (confirmed && !confirmedLoan) {
+    // Legacy manual sessions have no snapshot; document sessions must not be
+    // trusted as confirmed because older builds set the flag before review.
+    if (entryMethod === "numbers" && audit === null) {
+      confirmedLoan = sanitizeLoan(candidate.loan);
+    } else {
+      confirmed = false;
+    }
+  }
   return {
     version: CHECK_SESSION_VERSION,
     id,
@@ -220,11 +336,26 @@ export function parseCheckSession(raw: unknown): CheckSession | null {
       typeof candidate.reviewVersion === "number" && Number.isFinite(candidate.reviewVersion)
         ? Math.max(0, Math.floor(candidate.reviewVersion))
         : 0,
-    confirmed: candidate.confirmed === true,
-    audit: sanitizeAuditForSession(candidate.audit),
+    confirmed,
+    confirmedLoan,
+    confirmation: sanitizeConfirmation(candidate.confirmation, confirmed),
+    entryMethod,
+    audit,
     insurancePremium: toNonNegativeOrNull(candidate.insurancePremium),
     sampleLoan: candidate.sampleLoan === true,
   };
+}
+
+/** Project extracted fields into the session's eligible loan figures.
+ *  Values are copied verbatim; confidence remains in the audit payload. */
+export function loanInputsFromAuditFields(fields: AuditResponse["fields"]): CheckLoanInputs {
+  return sanitizeLoan({
+    principal: fields?.principal?.value,
+    emi: fields?.emi?.value,
+    tenure: fields?.tenure?.value,
+    deductions: fields?.deductions?.value,
+    advertisedRate: fields?.advertised_rate?.value,
+  });
 }
 
 export function parseCompareDraft(raw: unknown): CompareDraft | null {
@@ -247,7 +378,14 @@ export function parseCompareDraft(raw: unknown): CompareDraft | null {
 
 export function createCheckSession(
   loan: Partial<CheckLoanInputs> = {},
-  options: { sampleLoan?: boolean; id?: string } = {},
+  options: {
+    sampleLoan?: boolean;
+    id?: string;
+    entryMethod?: EntryMethod;
+    audit?: AuditResponse | null;
+    uncertain?: ReviewFieldName[];
+    reviewVersion?: number;
+  } = {},
 ): CheckSession {
   const id = options.id && isCheckId(options.id) ? options.id : mintCheckId();
   const now = Date.now();
@@ -257,10 +395,16 @@ export function createCheckSession(
     createdAt: now,
     updatedAt: now,
     loan: sanitizeLoan(loan),
-    uncertain: [],
-    reviewVersion: 0,
+    uncertain: sanitizeUncertain(options.uncertain),
+    reviewVersion:
+      typeof options.reviewVersion === "number" && Number.isFinite(options.reviewVersion)
+        ? Math.max(0, Math.floor(options.reviewVersion))
+        : 0,
     confirmed: false,
-    audit: null,
+    confirmedLoan: null,
+    confirmation: defaultConfirmation("editing"),
+    entryMethod: options.entryMethod ?? "numbers",
+    audit: sanitizeAuditForSession(options.audit),
     insurancePremium: null,
     sampleLoan: options.sampleLoan === true,
   };

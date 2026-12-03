@@ -4,7 +4,7 @@ import * as React from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Check, FileText, Pencil } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { confirmAuditApi } from "@/lib/api-client";
+import type { ConfirmationState } from "@/lib/check-session";
 import {
   checkPopMotion,
   pressMotion,
@@ -42,77 +42,119 @@ function parseCorrection(raw: string): number | null | "invalid" {
 export function FieldReviewWorkspace({
   audit,
   sourceType,
-  onConfirmed,
+  confirmation,
+  initialOverrides,
+  onConfirm,
+  onNeedsInfo,
   onOpenCitation,
 }: {
   audit: AuditResponse;
   sourceType: SourceType;
-  onConfirmed: (next: AuditResponse) => void;
+  confirmation?: ConfirmationState;
+  /** Values edited on Start after extraction. They prefill the review so the
+   *  user confirms what they actually see, without rewriting provenance. */
+  initialOverrides?: Partial<Record<ReviewFieldName, number | null>>;
+  onConfirm: (next: AuditResponse) => void | Promise<void>;
+  onNeedsInfo?: (message: string) => void;
   onOpenCitation: (target: CitationTarget) => void;
 }) {
   const fieldsByName = audit.fields as unknown as Record<string, ExtractedField>;
   const [drafts, setDrafts] = React.useState<Record<string, string>>(() =>
     Object.fromEntries(
-      Object.keys(FIELD_LABELS).map((name) => [name, draftForField(fieldsByName[name])]),
+      Object.keys(FIELD_LABELS).map((name) => {
+        const fieldName = name as ReviewFieldName;
+        const override = initialOverrides?.[fieldName];
+        const base = draftForField(fieldsByName[fieldName]);
+        return [name, override !== undefined && override !== null ? String(override) : base];
+      }),
     ),
   );
   const [selected, setSelected] = React.useState<ReviewFieldName>("principal");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [localError, setLocalError] = React.useState<string | null>(null);
   const reduceMotion = useReducedMotion();
+  const busy = confirmation?.status === "submitting";
+  const succeeded = confirmation?.status === "success";
+  const statusMessage =
+    localError ??
+    confirmation?.message ??
+    (confirmation?.status === "needs_info"
+      ? "Some required figures still need your attention."
+      : null);
 
   const selectedField = fieldsByName[selected];
   const selectedTarget = citationTargetFromField(selected, selectedField, sourceType);
   const selectedComponents = derivedComponents(selectedField?.source);
 
   // Required-field progress (display only — gating unchanged in confirm()).
-  // A field counts as ready when its draft parses to a number.
-  const requiredReady = REQUIRED_FIELD_NAMES.filter(
-    (name) => parseCorrection(drafts[name] ?? "") !== null,
-  ).length;
+  // A field counts as ready when its draft parses to a positive number.
+  const requiredReady = REQUIRED_FIELD_NAMES.filter((name) => {
+    const parsed = parseCorrection(drafts[name] ?? "");
+    return typeof parsed === "number" && parsed > 0;
+  }).length;
   const requiredTotal = REQUIRED_FIELD_NAMES.length;
 
   const confirm = async () => {
-    setError(null);
-    if (REQUIRED_FIELD_NAMES.some((name) => parseCorrection(drafts[name] ?? "") === null)) {
-      setError("Enter the sanctioned amount, monthly EMI and tenure before calculating. Nothing is assumed.");
+    if (busy || succeeded) return;
+    setLocalError(null);
+    const missing = REQUIRED_FIELD_NAMES.filter((name) => {
+      const parsed = parseCorrection(drafts[name] ?? "");
+      return typeof parsed !== "number" || parsed <= 0;
+    });
+    if (missing.length > 0) {
+      const message = `Enter the sanctioned amount, monthly EMI and tenure before calculating. Still missing: ${missing
+        .map((name) => FIELD_LABELS[name])
+        .join(", ")}. Nothing is assumed.`;
+      setLocalError(message);
+      onNeedsInfo?.(message);
       return;
     }
     if (Object.values(drafts).some((raw) => parseCorrection(raw) === "invalid")) {
-      setError("Use a positive number in each field you edit. Blank optional fields stay blank.");
+      const message =
+        "Use a positive number in each field you edit. Blank optional fields stay blank.";
+      setLocalError(message);
+      onNeedsInfo?.(message);
       return;
     }
-    setBusy(true);
+    const fields = { ...audit.fields } as unknown as Record<string, ExtractedField>;
+    for (const name of Object.keys(FIELD_LABELS) as ReviewFieldName[]) {
+      const parsed = parseCorrection(drafts[name] ?? "");
+      const current = fields[name];
+      fields[name] = {
+        ...current,
+        value: parsed === "invalid" ? current.value : parsed,
+        // A blank optional field stays a missing `verify` field: it is never
+        // turned into a zero or used as if it had been read from the KFS.
+        confidence: parsed === null ? "verify" : "high",
+        requires_confirmation: parsed === null,
+      };
+    }
+    const requiredRemaining = REQUIRED_FIELD_NAMES.filter((name) => {
+      const field = fields[name];
+      return !field || field.value === null || field.value <= 0;
+    });
+    const next: AuditResponse = {
+      ...audit,
+      fields: fields as unknown as AuditResponse["fields"],
+      needs_verification: requiredRemaining,
+      math_ready: requiredRemaining.length === 0,
+    };
     try {
-      const fields = { ...audit.fields } as unknown as Record<string, ExtractedField>;
-      for (const name of Object.keys(FIELD_LABELS) as ReviewFieldName[]) {
-        const parsed = parseCorrection(drafts[name] ?? "");
-        const current = fields[name];
-        fields[name] = {
-          ...current,
-          value: parsed === "invalid" ? current.value : parsed,
-          // A blank optional field stays a missing `verify` field: it is never
-          // turned into a zero or used as if it had been read from the KFS.
-          confidence: parsed === null ? "verify" : "high",
-          requires_confirmation: parsed === null,
-        };
-      }
-      const next = await confirmAuditApi({
-        previous: audit,
-        fields: fields as unknown as AuditResponse["fields"],
-      });
-      onConfirmed(next);
+      await onConfirm(next);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "These figures could not be confirmed.");
-    } finally {
-      setBusy(false);
+      // The parent normally owns API errors and writes the session state. This
+      // fallback keeps an unexpected rejection observable rather than silent.
+      setLocalError(
+        cause instanceof Error ? cause.message : "These figures could not be confirmed.",
+      );
     }
   };
 
   return (
     <motion.section
       aria-labelledby="review-heading"
+      aria-busy={busy}
       data-testid="verification-card"
+      data-confirmation-state={confirmation?.status ?? "editing"}
       className="surface-card overflow-hidden"
       variants={staggerParent(reduceMotion)}
       initial="initial"
@@ -125,8 +167,9 @@ export function FieldReviewWorkspace({
               Check what we read.
             </h2>
             <p className="mt-2 max-w-[62ch] text-[13px] leading-relaxed text-label">
-              Every figure below came from {audit.source_label}. Edit anything that looks wrong, then
-              confirm the fields you are sure about. Missing values stay missing — nothing is guessed.
+              Every figure below came from {audit.source_label}. Edit anything that looks wrong,
+              then confirm. Confirmation unlocks your True APR and cost — we do not calculate until
+              the three required figures are confirmed, and nothing is guessed.
             </p>
           </div>
           <span className="rounded-pill border border-hairline bg-sandbox px-3 py-1.5 text-[11px] font-medium text-muted-ink">
@@ -143,7 +186,7 @@ export function FieldReviewWorkspace({
         >
           <div className="flex items-center justify-between gap-3">
             <p className="text-[12px] font-medium text-amber-ink" aria-live="polite">
-              {requiredReady} of {requiredTotal} required ready — tap to verify before the math runs.
+              {requiredReady} of {requiredTotal} required ready — confirm to unlock the True APR.
             </p>
             <p className="tabular-figures shrink-0 text-[11px] text-muted-ink">
               {requiredReady}/{requiredTotal}
@@ -233,11 +276,12 @@ export function FieldReviewWorkspace({
                           inputMode="decimal"
                           value={raw}
                           placeholder="—"
+                          disabled={busy || succeeded}
                           onChange={(event) =>
                             setDrafts((current) => ({ ...current, [name]: event.target.value }))
                           }
                           onFocus={() => setSelected(name)}
-                          className="h-12 rounded-[12px] border-border-strong bg-surface px-3 text-[15px] tabular-figures focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15"
+                          className="h-12 rounded-[12px] border-border-strong bg-surface px-3 text-[15px] tabular-figures focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 disabled:cursor-not-allowed disabled:opacity-60"
                         />
                         <div className="min-w-0 sm:w-[44%]">
                           {derivedComponents(field?.source).length > 0 ? (
@@ -393,22 +437,50 @@ export function FieldReviewWorkspace({
         <motion.button
           type="button"
           onClick={confirm}
-          disabled={busy}
+          disabled={busy || succeeded}
+          aria-describedby="confirm-help"
           data-testid="confirm-extracted-fields"
           {...pressMotion(reduceMotion)}
           className="inline-flex min-h-12 items-center justify-center rounded-[14px] bg-ink px-5 text-[13px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
         >
-          {busy ? "Confirming…" : "Confirm figures & calculate"}
+          {busy
+            ? "Confirming…"
+            : succeeded
+              ? "Confirmed"
+              : confirmation?.status === "error"
+                ? "Try confirmation again"
+                : "Confirm and see my loan cost"}
         </motion.button>
-        <p className="max-w-[42ch] text-[11px] leading-relaxed text-muted-ink">
-          Corrections stay on this device until you confirm. The mathematics remain deterministic.
+        <p id="confirm-help" className="max-w-[42ch] text-[11px] leading-relaxed text-muted-ink">
+          Confirmation saves these figures and opens the shared cost result. Corrections stay on
+          this device until you confirm; the mathematics remain deterministic.
         </p>
       </div>
-      {error && (
-        <p role="alert" className="mx-5 mb-5 rounded-[12px] bg-shock-tint px-4 py-3 text-[12px] text-danger sm:mx-7">
-          {error}
-        </p>
-      )}
+      <div aria-live="polite" className="px-5 pb-5 sm:px-7">
+        {statusMessage ? (
+          <p
+            role={confirmation?.status === "error" || confirmation?.status === "needs_info" ? "alert" : "status"}
+            data-testid="confirmation-status"
+            className={`rounded-[12px] px-4 py-3 text-[12px] leading-relaxed ${
+              confirmation?.status === "error" || confirmation?.status === "needs_info"
+                ? "bg-shock-tint text-danger"
+                : confirmation?.status === "success"
+                  ? "bg-mint-tint text-mint-ink"
+                  : "bg-sandbox text-label"
+            }`}
+          >
+            {statusMessage}
+          </p>
+        ) : busy ? (
+          <p role="status" data-testid="confirmation-status" className="rounded-[12px] bg-sandbox px-4 py-3 text-[12px] leading-relaxed text-label">
+            Saving your confirmed figures and calculating your loan cost…
+          </p>
+        ) : succeeded ? (
+          <p role="status" data-testid="confirmation-status" className="rounded-[12px] bg-mint-tint px-4 py-3 text-[12px] leading-relaxed text-mint-ink">
+            Confirmed. Opening your loan cost…
+          </p>
+        ) : null}
+      </div>
     </motion.section>
   );
 }

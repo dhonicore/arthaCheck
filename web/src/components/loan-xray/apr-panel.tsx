@@ -43,6 +43,8 @@ interface AprPanelProps {
   onOpenReceipt?: () => void;
   variant?: "live" | "receipt";
   className?: string;
+  /** Honest placeholder copy while figures are missing or unconfirmed. */
+  emptyMessage?: string;
   /** Shared identity between the entry hero and the receipt APR card. */
   layoutId?: string;
   /** Freezes the hero's 3D layers while layout projection drives the move. */
@@ -58,6 +60,7 @@ export function AprPanel({
   onOpenReceipt,
   variant = "live",
   className,
+  emptyMessage,
   layoutId,
   transitionLocked = false,
   onSharedLayoutComplete,
@@ -100,7 +103,9 @@ export function AprPanel({
 
   const gapSentence = (() => {
     if (!fieldsReady) {
-      return "Enter the loan amount, monthly EMI and tenure to see the true cost.";
+      return (
+        emptyMessage ?? "Enter the loan amount, monthly EMI and tenure to see the true cost."
+      );
     }
     if (!result || result.trueApr === null) {
       return result?.aprError?.message ?? "The true cost is unavailable for these figures.";
@@ -133,6 +138,9 @@ export function AprPanel({
   );
 
   const hasDeductions = barRatios.deductionsPercent > 0;
+  // A deliberately empty placeholder explains the gate; an empty haircut bar
+  // would imply figures that do not exist yet.
+  const showBar = fieldsReady || emptyMessage === undefined;
 
   const card = (
     <AprTiltCard
@@ -191,55 +199,57 @@ export function AprPanel({
               {gapSentence}
             </p>
 
-            <motion.div
-              initial={false}
-              animate={{ opacity: barRevealed ? 1 : 0 }}
-              transition={{ duration: DURATION_SLOW_SECONDS, ease: MOTION_EASE }}
-              aria-hidden={!barRevealed}
-              inert={!barRevealed}
-            >
-            <div className="mt-6 sm:mt-8">
-              <div
-                role="img"
-                aria-label={
-                  barVisible
-                    ? `Cash credited ${barRatios.creditedPercent} percent, upfront deductions ${barRatios.deductionsPercent} percent`
-                    : "Haircut bar unavailable until valid loan figures are entered"
-                }
-                className="flex h-2 w-full gap-[3px] overflow-hidden rounded-full bg-light/[0.08]"
+            {showBar && (
+              <motion.div
+                initial={false}
+                animate={{ opacity: barRevealed ? 1 : 0 }}
+                transition={{ duration: DURATION_SLOW_SECONDS, ease: MOTION_EASE }}
+                aria-hidden={!barRevealed}
+                inert={!barRevealed}
               >
-                {barVisible && (
-                  <>
-                    <div
-                      className={`h-full bg-mint motion-standard transition-[flex-grow] ${
-                        hasDeductions ? "rounded-l-full rounded-r-[4px]" : "rounded-full"
-                      }`}
-                      style={{ flexGrow: barRatios.creditedPercent, flexBasis: 0 }}
-                    />
-                    {hasDeductions && (
-                      <div
-                        className="h-full rounded-l-[4px] rounded-r-full bg-amber-solid motion-standard transition-[flex-grow]"
-                        style={{ flexGrow: barRatios.deductionsPercent, flexBasis: 0 }}
-                      />
+                <div className="mt-6 sm:mt-8">
+                  <div
+                    role="img"
+                    aria-label={
+                      barVisible
+                        ? `Cash credited ${barRatios.creditedPercent} percent, upfront deductions ${barRatios.deductionsPercent} percent`
+                        : "Haircut bar unavailable until valid loan figures are entered"
+                    }
+                    className="flex h-2 w-full gap-[3px] overflow-hidden rounded-full bg-light/[0.08]"
+                  >
+                    {barVisible && (
+                      <>
+                        <div
+                          className={`h-full bg-mint motion-standard transition-[flex-grow] ${
+                            hasDeductions ? "rounded-l-full rounded-r-[4px]" : "rounded-full"
+                          }`}
+                          style={{ flexGrow: barRatios.creditedPercent, flexBasis: 0 }}
+                        />
+                        {hasDeductions && (
+                          <div
+                            className="h-full rounded-l-[4px] rounded-r-full bg-amber-solid motion-standard transition-[flex-grow]"
+                            style={{ flexGrow: barRatios.deductionsPercent, flexBasis: 0 }}
+                          />
+                        )}
+                      </>
                     )}
-                  </>
-                )}
-              </div>
-              <div className="mt-2.5 flex items-center justify-between text-[12px] text-apr-muted sm:mt-3 sm:text-[13px]">
-                <span>Reaches your bank</span>
-                <JargonTooltip
-                  bare
-                  term="Deducted"
-                  className="text-[12px] sm:text-[13px]"
-                  explanation={
-                    fieldsReady && result && inputs.deductions > 0
-                      ? `Upfront deductions of ${formatINR(inputs.deductions)} are taken before disbursal, so ${formatINR(result.netCash)} reaches your bank.`
-                      : "Nothing is deducted upfront for these figures, so the full sanctioned amount reaches your bank."
-                  }
-                />
-              </div>
-            </div>
-            </motion.div>
+                  </div>
+                  <div className="mt-2.5 flex items-center justify-between text-[12px] text-apr-muted sm:mt-3 sm:text-[13px]">
+                    <span>Reaches your bank</span>
+                    <JargonTooltip
+                      bare
+                      term="Deducted"
+                      className="text-[12px] sm:text-[13px]"
+                      explanation={
+                        fieldsReady && result && inputs.deductions > 0
+                          ? `Upfront deductions of ${formatINR(inputs.deductions)} are taken before disbursal, so ${formatINR(result.netCash)} reaches your bank.`
+                          : "Nothing is deducted upfront for these figures, so the full sanctioned amount reaches your bank."
+                      }
+                    />
+                  </div>
+                </div>
+              </motion.div>
+            )}
 
             {variant === "live" && (
               <AnimatePresence initial={false}>

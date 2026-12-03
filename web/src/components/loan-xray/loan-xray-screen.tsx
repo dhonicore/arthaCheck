@@ -19,15 +19,26 @@ import { ClauseViewer } from "./clause-viewer";
 import { calculateReceipt, type ReceiptInputs } from "@/lib/receipt";
 import { canCalculateLoan, enteredField } from "@/lib/values";
 import { auditBudgetHref } from "@/lib/routes";
-import { auditDocumentApi, computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
+import {
+  auditDocumentApi,
+  computeFinanceApi,
+  confirmAuditApi,
+  localFallbackEnabled,
+} from "@/lib/api-client";
 import { auditResponseFlags, toLoanResult } from "@/lib/m8-adapters";
 import {
   checkCostHref,
   createCheckSession,
+  defaultConfirmation,
+  INITIAL_CONFIRMATION,
   isCheckId,
   loadCheckSession,
+  loanInputsEqual,
+  loanInputsFromAuditFields,
   sanitizeAuditForSession,
   saveCheckSession,
+  type ConfirmationState,
+  type EntryMethod,
 } from "@/lib/check-session";
 import {
   unconfirmedRequiredFields,
@@ -37,6 +48,7 @@ import { REQUIRED_FIELD_NAMES, type ReviewFieldName } from "@/lib/review-fields"
 import { financeRequestKey, selectCurrentValue, type KeyedValue } from "@/lib/finance-freshness";
 import type { AuditResponse, OcrSpan, SourceType } from "@/lib/m8-types";
 import { saveAuditSession } from "@/lib/audit-session";
+import { rememberAuditFile } from "@/lib/audit-file-store";
 import { FieldReviewWorkspace } from "./verification-card";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 
@@ -79,6 +91,9 @@ export function LoanXRayScreen() {
   const [findingsOpen, setFindingsOpen] = React.useState(false);
   const [reviewVersion, setReviewVersion] = React.useState(0);
   const [uncertainRequired, setUncertainRequired] = React.useState<ReviewFieldName[]>([]);
+  const [entryMethod, setEntryMethod] = React.useState<EntryMethod>("numbers");
+  const [confirmation, setConfirmation] =
+    React.useState<ConfirmationState>(INITIAL_CONFIRMATION);
   const [scrubbed, setScrubbed] = React.useState(false);
   // Session sync: mirrors eligible in-memory loan state into the opaque
   // tab-scoped check session so /check/[id]/* destinations can render it.
@@ -194,6 +209,12 @@ export function LoanXRayScreen() {
             setAuditResponse(session.audit);
             setUncertainRequired(session.uncertain);
             setReviewVersion(session.reviewVersion);
+            setEntryMethod(session.entryMethod);
+            setConfirmation(
+              session.confirmation.status === "submitting"
+                ? defaultConfirmation("editing")
+                : session.confirmation,
+            );
           }
           setIntent("numbers");
           setView("entry");
@@ -237,6 +258,8 @@ export function LoanXRayScreen() {
   }, []);
 
   // Mirrors eligible loan state into the mount check session (no visual change).
+  // Confirmation is only preserved while the confirmed snapshot still matches;
+  // editing any figure invalidates it instead of silently reusing the old result.
   React.useEffect(() => {
     const hasFigures =
       values.amount !== null ||
@@ -251,19 +274,29 @@ export function LoanXRayScreen() {
     const id = mountCheckId.current;
     const existing = loadCheckSession(id);
     if (!existing) return;
+    const loan = {
+      principal: values.amount,
+      emi: values.emi,
+      tenure: values.tenure,
+      deductions: values.deductions,
+      advertisedRate: values.advertisedRate,
+    };
+    const stillConfirmed =
+      confirmation.status === "success" &&
+      uncertainRequired.length === 0 &&
+      loanInputsEqual(loan, existing.confirmedLoan);
     saveCheckSession({
       ...existing,
-      loan: {
-        principal: values.amount,
-        emi: values.emi,
-        tenure: values.tenure,
-        deductions: values.deductions,
-        advertisedRate: values.advertisedRate,
-      },
+      loan,
       uncertain: uncertainRequired,
       reviewVersion,
-      confirmed:
-        existing.confirmed || (auditResponse !== null && uncertainRequired.length === 0),
+      confirmed: stillConfirmed,
+      confirmedLoan: stillConfirmed ? existing.confirmedLoan : null,
+      confirmation:
+        stillConfirmed || confirmation.status !== "success"
+          ? confirmation
+          : defaultConfirmation("editing"),
+      entryMethod: auditResponse ? entryMethod : "numbers",
       audit: sanitizeAuditForSession(auditResponse),
       insurancePremium:
         typeof auditResponse?.fields.bundled_insurance?.value === "number"
@@ -281,6 +314,8 @@ export function LoanXRayScreen() {
     auditResponse,
     uncertainRequired,
     reviewVersion,
+    entryMethod,
+    confirmation,
   ]);
 
   const handleFieldChange = (key: keyof ManualValues, value: number | null) => {    setValues((current) => ({ ...current, [key]: value }));
@@ -307,7 +342,31 @@ export function LoanXRayScreen() {
     if (!mountCheckId.current) {
       mountCheckId.current = createCheckSession().id;
     }
-    router.push(checkCostHref(mountCheckId.current));
+    const id = mountCheckId.current;
+    // Manual entry is validated on this screen, so it is confirmed by the
+    // explicit "See what this costs" action — no document review gate.
+    const loan = {
+      principal: values.amount,
+      emi: values.emi,
+      tenure: values.tenure,
+      deductions: values.deductions,
+      advertisedRate: values.advertisedRate,
+    };
+    const existing = loadCheckSession(id);
+    if (existing) {
+      const success = defaultConfirmation("success", null);
+      saveCheckSession({
+        ...existing,
+        loan,
+        uncertain: [],
+        confirmed: true,
+        confirmedLoan: loan,
+        confirmation: success,
+        entryMethod: existing.audit ? existing.entryMethod : "numbers",
+      });
+      setConfirmation(success);
+    }
+    router.push(checkCostHref(id));
   };
 
   const handleCompare = () => {
@@ -324,6 +383,12 @@ export function LoanXRayScreen() {
   ) => {
     if (auditInFlight.current) return;
     auditInFlight.current = true;
+    if (!mountCheckId.current) {
+      mountCheckId.current = createCheckSession().id;
+    }
+    // Keep the original bytes only for this tab so citation highlights survive
+    // the move to the shared cost/risks routes. Never persisted.
+    rememberAuditFile(mountCheckId.current, file);
     // No sample figures are substituted for a missing extraction. An unknown
     // value stays unknown until the user confirms or enters it.
     const emi = values.emi ?? extractFigure(text, EMI_PATTERN);
@@ -339,6 +404,8 @@ export function LoanXRayScreen() {
     setAuditPrincipal(principal);
     setSelectedCitation(null);
     setFindingsOpen(false);
+    setEntryMethod(sourceType === "pasted_text" ? "paste" : "upload");
+    setConfirmation(defaultConfirmation("editing"));
     setReviewVersion((current) => current + 1);
     try {
       const response = await auditDocumentApi({
@@ -382,19 +449,75 @@ export function LoanXRayScreen() {
     }
   };
 
-  const applyConfirmedAudit = (next: AuditResponse) => {
-    setAuditResponse(next);
-    setValues((current) => ({
-      ...current,
-      amount: next.fields.principal.value ?? current.amount,
-      emi: next.fields.emi.value ?? current.emi,
-      tenure: next.fields.tenure.value ?? current.tenure,
-      deductions: next.fields.deductions.value ?? current.deductions,
-      advertisedRate: next.fields.advertised_rate.value ?? current.advertisedRate,
-    }));
-    setUncertainRequired(unconfirmedRequiredFields(next.fields));
-    setReviewVersion((current) => current + 1);
-    setFindingsOpen(true);
+  const applyConfirmedAudit = async (next: AuditResponse) => {
+    const previous = auditResponse;
+    if (!previous) {
+      setConfirmation(
+        defaultConfirmation(
+          "error",
+          "The extracted figures are no longer available. Upload the offer again.",
+        ),
+      );
+      return;
+    }
+    setConfirmation(defaultConfirmation("submitting"));
+    try {
+      const confirmed = await confirmAuditApi({ previous, fields: next.fields });
+      const loan = loanInputsFromAuditFields(confirmed.fields);
+      const uncertain = unconfirmedRequiredFields(confirmed.fields);
+      const success = defaultConfirmation(
+        uncertain.length === 0 ? "success" : "needs_info",
+        uncertain.length === 0
+          ? "Confirmed. Opening your loan cost…"
+          : "Some required figures are still missing. Nothing is calculated until they are confirmed.",
+      );
+      setAuditResponse(confirmed);
+      setValues((current) => ({
+        ...current,
+        amount: loan.principal ?? current.amount,
+        emi: loan.emi ?? current.emi,
+        tenure: loan.tenure ?? current.tenure,
+        deductions: loan.deductions ?? current.deductions,
+        advertisedRate: loan.advertisedRate ?? current.advertisedRate,
+      }));
+      setUncertainRequired(uncertain);
+      setReviewVersion((current) => current + 1);
+      setConfirmation(success);
+      if (uncertain.length > 0) return;
+
+      if (!mountCheckId.current) {
+        mountCheckId.current = createCheckSession().id;
+      }
+      const id = mountCheckId.current;
+      const existing = loadCheckSession(id);
+      if (existing) {
+        saveCheckSession({
+          ...existing,
+          loan,
+          uncertain,
+          reviewVersion: existing.reviewVersion + 1,
+          confirmed: true,
+          confirmedLoan: loan,
+          confirmation: success,
+          entryMethod,
+          audit: sanitizeAuditForSession(confirmed),
+          insurancePremium:
+            typeof confirmed.fields.bundled_insurance?.value === "number"
+              ? confirmed.fields.bundled_insurance.value
+              : existing.insurancePremium,
+        });
+      }
+      router.push(checkCostHref(id));
+    } catch (cause) {
+      setConfirmation(
+        defaultConfirmation(
+          "error",
+          cause instanceof Error
+            ? cause.message
+            : "These figures could not be confirmed. Nothing was calculated.",
+        ),
+      );
+    }
   };
 
   const goBudget = () => {
@@ -476,7 +599,11 @@ export function LoanXRayScreen() {
               key={reviewVersion}
               audit={auditResponse}
               sourceType={auditResponse.source_type}
-              onConfirmed={applyConfirmedAudit}
+              confirmation={confirmation}
+              onConfirm={applyConfirmedAudit}
+              onNeedsInfo={(message) =>
+                setConfirmation(defaultConfirmation("needs_info", message))
+              }
               onOpenCitation={setSelectedCitation}
             />
 

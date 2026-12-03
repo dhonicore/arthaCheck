@@ -5,22 +5,35 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { AprPanel } from "@/components/loan-xray/apr-panel";
+import { ClauseViewer } from "@/components/loan-xray/clause-viewer";
 import { Logomark } from "@/components/loan-xray/logomark";
 import { PrivacyPill } from "@/components/loan-xray/privacy-pill";
+import { FieldReviewWorkspace } from "@/components/loan-xray/verification-card";
 import { ReceiptCard } from "@/components/loan-truth/receipt-card";
 import { CheckProgress, CheckSteps } from "@/components/ui/check-steps";
 import { CtaArrow } from "@/components/ui/cta-arrow";
 import { MissingCheckSession } from "@/components/ui/missing-check-session";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
-import { computeFinanceApi, localFallbackEnabled } from "@/lib/api-client";
+import { computeFinanceApi, confirmAuditApi, localFallbackEnabled } from "@/lib/api-client";
+import { getAuditFile } from "@/lib/audit-file-store";
 import {
   checkBudgetHref,
   checkRisksHref,
   COMPARE_ROUTE,
+  defaultConfirmation,
+  INITIAL_CONFIRMATION,
   loadCheckSession,
+  loanInputsEqual,
+  loanInputsFromAuditFields,
+  sanitizeAuditForSession,
+  saveCheckSession,
+  sessionNeedsConfirmation,
   type CheckSession,
+  type ConfirmationState,
 } from "@/lib/check-session";
+import { unconfirmedRequiredFields, type CitationTarget } from "@/lib/field-review";
 import { financeRequestKey, selectCurrentValue, type KeyedValue } from "@/lib/finance-freshness";
+import type { AuditResponse } from "@/lib/m8-types";
 import { calculateReceipt, type ReceiptInputs } from "@/lib/receipt";
 import { toLoanResult } from "@/lib/m8-adapters";
 import { formatINR } from "@/lib/math";
@@ -90,6 +103,9 @@ export function CheckCostScreen({ id }: { id: string }) {
   const reduceMotion = useReducedMotionSafe();
   const router = useRouter();
   const [session, setSession] = React.useState<CheckSession | null | undefined>(undefined);
+  const [confirmation, setConfirmation] =
+    React.useState<ConfirmationState>(INITIAL_CONFIRMATION);
+  const [selectedCitation, setSelectedCitation] = React.useState<CitationTarget | null>(null);
 
   React.useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect -- SSR/hydration parity requires null-first render + mount hydration */
@@ -107,9 +123,16 @@ export function CheckCostScreen({ id }: { id: string }) {
     }),
     [loan?.principal, loan?.emi, loan?.tenure, loan?.deductions],
   );
+  const needsConfirmation = Boolean(session && sessionNeedsConfirmation(session));
   const verified = React.useMemo(() => {
     if (!session) return false;
     if (session.uncertain.length > 0) return false;
+    if (session.audit !== null && !session.confirmed) return false;
+    // A later edit invalidates the confirmation snapshot; the old result is
+    // never silently reused for different figures.
+    if (session.confirmedLoan && !loanInputsEqual(session.loan, session.confirmedLoan)) {
+      return false;
+    }
     return canCalculateLoan({
       principal: enteredField(loan?.principal ?? null),
       emi: enteredField(loan?.emi ?? null),
@@ -169,6 +192,49 @@ export function CheckCostScreen({ id }: { id: string }) {
   if (session === null) {
     return <MissingCheckSession id={id} />;
   }
+
+  const confirmFigures = async (next: AuditResponse) => {
+    const previous = session.audit;
+    if (!previous) return;
+    setConfirmation(defaultConfirmation("submitting"));
+    try {
+      const confirmed = await confirmAuditApi({ previous, fields: next.fields });
+      const confirmedLoan = loanInputsFromAuditFields(confirmed.fields);
+      const uncertain = unconfirmedRequiredFields(confirmed.fields);
+      const success = defaultConfirmation(
+        uncertain.length === 0 ? "success" : "needs_info",
+        uncertain.length === 0
+          ? "Confirmed. Your True APR is ready."
+          : "Some required figures are still missing. Nothing is calculated until they are confirmed.",
+      );
+      const updated: CheckSession = {
+        ...session,
+        loan: confirmedLoan,
+        uncertain,
+        reviewVersion: session.reviewVersion + 1,
+        confirmed: uncertain.length === 0,
+        confirmedLoan: uncertain.length === 0 ? confirmedLoan : null,
+        confirmation: success,
+        audit: sanitizeAuditForSession(confirmed),
+        insurancePremium:
+          typeof confirmed.fields.bundled_insurance?.value === "number"
+            ? confirmed.fields.bundled_insurance.value
+            : session.insurancePremium,
+      };
+      saveCheckSession(updated);
+      setSession(updated);
+      setConfirmation(success);
+    } catch (cause) {
+      setConfirmation(
+        defaultConfirmation(
+          "error",
+          cause instanceof Error
+            ? cause.message
+            : "These figures could not be confirmed. Nothing was calculated.",
+        ),
+      );
+    }
+  };
 
   const result = verified ? selectCurrentValue(localResult, remoteLoan, loanKey) : null;
   const extraSentence =
@@ -281,6 +347,62 @@ export function CheckCostScreen({ id }: { id: string }) {
               />
             </div>
           </motion.div>
+        ) : session.audit && needsConfirmation ? (
+          <motion.div {...panelMotion(reduceMotion)} className="mt-9">
+            <div className="grid gap-8 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] xl:items-start xl:gap-12">
+              <div className="min-w-0">
+                <p className="text-[12px] font-medium tracking-[0.08em] text-muted-ink uppercase">
+                  Verdict · awaiting confirmation
+                </p>
+                <h1 className="mt-2 max-w-[18ch] font-serif text-[32px] leading-[1.1] tracking-[-0.02em] text-ink sm:text-[50px] sm:leading-[1.05]">
+                  One tap from your true cost.
+                </h1>
+                <p className="mt-3 max-w-[54ch] text-[14px] leading-relaxed text-muted-ink sm:text-[16px]">
+                  We read the offer. Confirm the three required figures to unlock your True APR,
+                  cash in hand and total payback. Nothing is calculated until then.
+                </p>
+                <p className="mt-4 inline-flex items-center gap-2 rounded-pill border border-hairline bg-surface px-3 py-1.5 text-[12px] font-medium text-amber-ink">
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-amber" />
+                  Confirmation required before the math runs
+                </p>
+              </div>
+              <div className="min-w-0">
+                <AprPanel
+                  result={null}
+                  fieldsReady={false}
+                  inputs={inputs}
+                  advertisedRate={loan?.advertisedRate ?? null}
+                  variant="receipt"
+                  emptyMessage="Confirm the three required figures to unlock your True APR, cash in hand and total payback."
+                />
+                <p className="mt-3 text-[12px] leading-relaxed text-muted-ink">
+                  The card stays blank until confirmation. We do not estimate a rate from
+                  unverified figures.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-10">
+              <FieldReviewWorkspace
+                key={session.reviewVersion}
+                audit={session.audit}
+                sourceType={session.audit.source_type}
+                confirmation={confirmation}
+                initialOverrides={{
+                  principal: session.loan.principal,
+                  emi: session.loan.emi,
+                  tenure: session.loan.tenure,
+                  deductions: session.loan.deductions,
+                  advertised_rate: session.loan.advertisedRate,
+                }}
+                onConfirm={confirmFigures}
+                onNeedsInfo={(message) =>
+                  setConfirmation(defaultConfirmation("needs_info", message))
+                }
+                onOpenCitation={setSelectedCitation}
+              />
+            </div>
+          </motion.div>
         ) : (
           <div className="mt-9 max-w-[62ch]">
             <p className="text-[12px] font-medium tracking-[0.08em] text-muted-ink uppercase">
@@ -290,11 +412,18 @@ export function CheckCostScreen({ id }: { id: string }) {
               These figures need attention first.
             </h1>
             <p className="mt-3 text-[14px] leading-relaxed text-muted-ink sm:text-[15px]">
-              {session.uncertain.length > 0
-                ? "Some required fields are still awaiting confirmation. Confirm them on the risks check before the math runs."
+              {session.audit !== null
+                ? "Some required figures still need confirmation before the math runs. Nothing is assumed."
                 : "The sanctioned amount, monthly EMI and tenure are missing or invalid. Nothing is assumed."}{" "}
-              <Link href="/" className="text-ink underline underline-offset-4">
-                Enter figures →
+              <Link
+                href={
+                  session.audit !== null
+                    ? `/?edit-check=${encodeURIComponent(id)}`
+                    : "/"
+                }
+                className="text-ink underline underline-offset-4"
+              >
+                {session.audit !== null ? "Review figures →" : "Enter figures →"}
               </Link>
             </p>
             <div className="mt-6">
@@ -308,6 +437,15 @@ export function CheckCostScreen({ id }: { id: string }) {
           </div>
         )}
       </motion.main>
+
+      {session.audit && selectedCitation && (
+        <ClauseViewer
+          target={selectedCitation}
+          file={getAuditFile(id)}
+          sourceLabel={session.audit.source_label}
+          onClose={() => setSelectedCitation(null)}
+        />
+      )}
 
       {verified && result && result.trueApr !== null && <CostStickyBar id={id} />}
     </div>
