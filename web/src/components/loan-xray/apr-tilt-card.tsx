@@ -11,6 +11,7 @@ import {
 } from "motion/react";
 
 import type { MotionValue } from "motion/react";
+import { PRESS_SPRING } from "@/lib/motion-presets";
 
 function subscribeFinePointer(notify: () => void): () => void {
   const query = window.matchMedia("(hover: hover) and (pointer: fine)");
@@ -58,10 +59,11 @@ interface AprTiltCardProps {
 /**
  * Interactive 3D tilt for the hero True APR card only.
  * - Tilt: max 6deg per axis, perspective 1200px, velocity-aware spring return.
+ * - Hover elevation (-5px) and gentle press compression (0.985), springs only.
  * - Subtle inner parallax + cursor glare + tilt-linked shadow (transform only).
  * - No continuous idle floating: card rests; only user motion moves it.
  * - Motion values + springs only; no React state per pointer move.
- * - Disabled on touch devices and prefers-reduced-motion (SSR-safe).
+ * - Touch: press feedback only, never cursor tilt. Reduced motion: fully static.
  */
 export function AprTiltCard({ children, className, active = true, paused = false }: AprTiltCardProps) {
   const reduceMotion = useReducedMotion();
@@ -185,6 +187,20 @@ export function AprTiltCard({ children, className, active = true, paused = false
   }, [px, py]);
 
   if (!enabled) {
+    // Touch devices get gentle press feedback without cursor tilt; reduced
+    // motion and transition locks stay fully static. Plain div on the server
+    // so the first paint matches (no layout shift after hydration).
+    if (!finePointer && !reduceMotion && !paused) {
+      return (
+        <motion.div
+          whileTap={{ scale: 0.985 }}
+          transition={PRESS_SPRING}
+          className={className}
+        >
+          {children(stillLayers)}
+        </motion.div>
+      );
+    }
     return <div className={className}>{children(stillLayers)}</div>;
   }
 
@@ -204,9 +220,10 @@ export function AprTiltCard({ children, className, active = true, paused = false
           className="pointer-events-none absolute -bottom-5 right-10 left-10 h-9 rounded-full bg-black/45 blur-2xl"
         />
         <motion.div
-          whileHover={enabled ? { y: -3 } : undefined}
+          whileHover={enabled ? { y: -5 } : undefined}
+          whileTap={enabled ? { scale: 0.985 } : undefined}
           transition={
-            enabled ? { type: "spring", stiffness: 260, damping: 28 } : { duration: 0 }
+            enabled ? { type: "spring", stiffness: 580, damping: 34 } : { duration: 0 }
           }
           style={{
             rotateX,
