@@ -65,8 +65,8 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
       </h2>
 
       {/* Reference order: Sanctioned / Deducted upfront / Cash in hand / You pay back.
-          The deducted row is desktop-only per the mobile reference board; the
-          haircut bar still communicates deductions on small screens. */}
+          The four-row receipt stays complete on mobile so the gap between the
+          sanctioned amount and cash in hand is never left unexplained. */}
       <div className="rounded-[14px] bg-surface px-4 py-0.5 shadow-card sm:rounded-[16px] sm:px-6 sm:py-1.5">
         <motion.div layout={!reduceMotion} className="flex items-baseline justify-between gap-4 border-b border-divider py-3 sm:py-[14px]">
           <p className="text-[13px] text-ink sm:text-[15px]">Sanctioned</p>
@@ -75,7 +75,7 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
           </p>
         </motion.div>
 
-        <motion.div layout={!reduceMotion} className="hidden items-baseline justify-between gap-4 border-b border-divider py-3 sm:flex sm:py-[14px]">
+        <motion.div layout={!reduceMotion} className="flex items-baseline justify-between gap-4 border-b border-divider py-3 sm:py-[14px]">
           <p className="text-[13px] text-ink sm:text-[15px]">Deducted upfront</p>
           <p
             className={`tabular-figures text-[13px] font-medium sm:text-[15px] ${

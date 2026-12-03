@@ -29,6 +29,7 @@ import {
 } from "@/lib/check-session";
 import { confirmAuditApi } from "@/lib/api-client";
 import { getAuditFile } from "@/lib/audit-file-store";
+import { summarizeLoanConditions } from "@/lib/loan-conditions";
 import {
   unconfirmedRequiredFields,
   type CitationTarget,
@@ -140,6 +141,7 @@ export function CheckRisksScreen({ id }: { id: string }) {
   }
 
   const audit = session.audit;
+  const conditions = summarizeLoanConditions(audit);
   const needsConfirm = audit !== null && sessionNeedsConfirmation(session);
   const verifiedAudit = audit !== null && !needsConfirm;
   const flags = verifiedAudit ? sortFlagsByCost(auditResponseFlags(audit)) : [];
@@ -317,14 +319,10 @@ export function CheckRisksScreen({ id }: { id: string }) {
                 Verdict
               </p>
               <h1 className="mt-2 font-serif text-[32px] leading-[1.1] tracking-[-0.02em] text-ink sm:text-[48px] sm:leading-[1.05]">
-                {flags.length === 0
-                  ? "No clauses flagged in the checked text."
-                  : `${flags.length} clause${flags.length === 1 ? "" : "s"} to question before you sign.`}
+                {conditions.risksHeading}
               </h1>
               <p className="mt-3 max-w-[62ch] text-[14px] leading-relaxed text-muted-ink sm:text-[15px]">
-                {flags.length === 0
-                  ? "No red-flag wording was found — this is not a clearance. Verify the full KFS and fee schedule before signing."
-                  : "Ordered by how much they can cost you. Each links to the exact line in your document."}
+                {conditions.risksDetail}
               </p>
 
               {missingRequired.length > 0 && (

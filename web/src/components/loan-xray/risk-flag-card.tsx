@@ -39,14 +39,18 @@ export function RiskFlagCard({
         Ask
       </span>
     );
+  // The rupee impact is a full sentence, not a short figure: giving it its own
+  // row keeps the title readable and prevents it from overflowing narrow cards.
   const header = (
     <>
-      {pill}
-      <span className="min-w-0 flex-1 text-[14px] font-bold leading-snug text-ink sm:text-[16px]">
-        {title}
+      <span className="flex min-w-0 items-center gap-2">
+        {pill}
+        <span className="min-w-0 flex-1 text-[14px] font-bold leading-snug text-ink sm:text-[16px]">
+          {title}
+        </span>
       </span>
       {impactLabel ? (
-        <span className="tabular-figures shrink-0 font-mono text-[12px] text-ink sm:text-[14px]">
+        <span className="tabular-figures block font-mono text-[12px] leading-snug text-ink sm:self-end sm:text-[13px]">
           {impactLabel}
         </span>
       ) : null}
@@ -59,12 +63,14 @@ export function RiskFlagCard({
           type="button"
           onClick={onViewSource}
           aria-label={`View source clause for ${title}`}
-          className="flex w-full items-center gap-2 text-left focus-visible:outline-none sm:hidden"
+          className="flex w-full flex-col gap-1 text-left focus-visible:outline-none sm:hidden"
         >
           {header}
         </button>
       ) : null}
-      <div className={`w-full items-center gap-2 ${onViewSource ? "hidden sm:flex" : "flex"}`}>
+      <div
+        className={`w-full flex-col gap-1 ${onViewSource ? "hidden sm:flex" : "flex"}`}
+      >
         {header}
       </div>
       <p className="mt-1.5 text-[13px] leading-relaxed text-muted-ink sm:mt-2 sm:text-[14px]">

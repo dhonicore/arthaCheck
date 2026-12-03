@@ -16,6 +16,7 @@ import { MissingCheckSession } from "@/components/ui/missing-check-session";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { computeFinanceApi, confirmAuditApi, localFallbackEnabled } from "@/lib/api-client";
 import { getAuditFile } from "@/lib/audit-file-store";
+import { summarizeLoanConditions, type LoanConditionsTone } from "@/lib/loan-conditions";
 import {
   checkBudgetHref,
   checkRisksHref,
@@ -45,10 +46,26 @@ import {
 } from "@/lib/motion-presets";
 import { canCalculateLoan, enteredField } from "@/lib/values";
 
+function conditionChipClass(tone: LoanConditionsTone): string {
+  if (tone === "safe") return "bg-mint-tint text-mint-ink";
+  if (tone === "caution") return "bg-amber-tint text-amber-ink";
+  return "bg-sandbox text-muted-ink";
+}
+
 /** Mobile sticky next-step: single primary, hidden while typing. */
 function CostStickyBar({ id }: { id: string }) {
   const reduceMotion = useReducedMotionSafe();
   const [inputFocused, setInputFocused] = React.useState(false);
+  const [revealed, setRevealed] = React.useState(false);
+
+  // Keep the receipt and cash-in-hand unobstructed on first paint; the bar
+  // joins once the reader has started moving through the page.
+  React.useEffect(() => {
+    const onScroll = () => setRevealed(window.scrollY > 180);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   React.useEffect(() => {
     const onFocusIn = (event: FocusEvent) => {
@@ -72,11 +89,9 @@ function CostStickyBar({ id }: { id: string }) {
     };
   }, []);
 
-  if (inputFocused) return null;
-
   return (
     <AnimatePresence initial={false}>
-      {!inputFocused && (
+      {!inputFocused && revealed && (
         <motion.div
           key="cost-sticky"
           initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
@@ -90,7 +105,7 @@ function CostStickyBar({ id }: { id: string }) {
             href={checkRisksHref(id)}
             className="group flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
           >
-            Next: check risks <CtaArrow />
+            Review loan conditions <CtaArrow />
           </Link>
         </motion.div>
       )}
@@ -237,6 +252,7 @@ export function CheckCostScreen({ id }: { id: string }) {
   };
 
   const result = verified ? selectCurrentValue(localResult, remoteLoan, loanKey) : null;
+  const conditions = summarizeLoanConditions(session.audit);
   const extraSentence =
     inputs.deductions > 0 ? (
       <>
@@ -247,7 +263,7 @@ export function CheckCostScreen({ id }: { id: string }) {
     );
 
   return (
-    <div className="min-h-dvh bg-canvas pb-24 sm:pb-16">
+    <div className="min-h-dvh bg-canvas pb-28 sm:pb-16">
       <header className="bg-canvas">
         <div className="app-shell flex h-16 items-center justify-between gap-3 sm:h-[72px]">
           <Link href="/" className="flex min-h-11 min-w-11 items-center gap-2.5 focus-visible:outline-none">
@@ -299,8 +315,7 @@ export function CheckCostScreen({ id }: { id: string }) {
                 <span className="sm:hidden">a month</span>
                 <span className="hidden sm:inline">every month</span>
                 {" for "}
-                {inputs.tenure} months.{" "}
-                <span className="hidden sm:inline">{extraSentence}</span>
+                {inputs.tenure} months. {extraSentence}
               </p>
 
               <div className="mt-6">
@@ -315,26 +330,41 @@ export function CheckCostScreen({ id }: { id: string }) {
                 />
               </div>
 
-              <div className="mt-6 hidden items-center gap-5 sm:flex">
-                <Link
-                  href={checkRisksHref(id)}
-                  className="group inline-flex min-h-12 items-center rounded-[12px] bg-ink px-7 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
-                >
-                  Next: check risks <CtaArrow />
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => router.push(`/?edit-check=${encodeURIComponent(id)}`)}
-                  className="inline-flex min-h-11 items-center text-[14px] font-medium text-ink underline decoration-underline underline-offset-4 hover:decoration-ink focus-visible:outline-none"
-                >
-                  Edit figures
-                </button>
-                <Link
-                  href={COMPARE_ROUTE}
-                  className="inline-flex min-h-11 items-center text-[14px] font-medium text-ink underline decoration-underline underline-offset-4 hover:decoration-ink focus-visible:outline-none"
-                >
-                  Compare
-                </Link>
+              <div className="mt-8 border-t border-hairline pt-6">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <h2 className="text-[12px] font-medium tracking-[0.08em] text-muted-ink uppercase">
+                    Loan conditions
+                  </h2>
+                  <span
+                    className={`inline-flex min-h-7 items-center rounded-pill px-2.5 text-[12px] font-medium ${conditionChipClass(conditions.tone)}`}
+                  >
+                    {conditions.statusLabel}
+                  </span>
+                </div>
+                <p className="mt-2 max-w-[58ch] text-[13px] leading-relaxed text-muted-ink">
+                  {conditions.detail}
+                </p>
+                <div className="mt-5 hidden items-center gap-5 sm:flex">
+                  <Link
+                    href={checkRisksHref(id)}
+                    className="group inline-flex min-h-12 items-center rounded-[12px] bg-ink px-7 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+                  >
+                    {conditions.label} <CtaArrow />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/?edit-check=${encodeURIComponent(id)}`)}
+                    className="inline-flex min-h-11 items-center text-[14px] font-medium text-ink underline decoration-underline underline-offset-4 hover:decoration-ink focus-visible:outline-none"
+                  >
+                    Edit figures
+                  </button>
+                  <Link
+                    href={COMPARE_ROUTE}
+                    className="inline-flex min-h-11 items-center text-[14px] font-medium text-ink underline decoration-underline underline-offset-4 hover:decoration-ink focus-visible:outline-none"
+                  >
+                    Compare
+                  </Link>
+                </div>
               </div>
             </div>
             <div className="order-1 mt-4 min-w-0 xl:order-2 xl:mt-0 xl:self-start">
