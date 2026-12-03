@@ -44,8 +44,8 @@ interface AprTiltCardProps {
   children: (layers: AprTiltLayers) => React.ReactNode;
   className?: string;
   /**
-   * Master switch for the effect. The landing-page hero passes true;
-   * the receipt variant passes false so it stays stationary.
+   * Master switch for the effect. Both the landing-page hero and the Cost
+   * receipt card pass true; the card itself stays fully interactive.
    * Touch and reduced-motion safeguards apply on top of this.
    */
   active?: boolean;
@@ -57,7 +57,8 @@ interface AprTiltCardProps {
 }
 
 /**
- * Interactive 3D tilt for the hero True APR card only.
+ * Interactive 3D tilt for the True APR card (hero and Cost receipt).
+ * Styling stays with the caller; this component only owns the interaction.
  * - Tilt: max 6deg per axis, perspective 1200px, velocity-aware spring return.
  * - Hover elevation (-5px) and gentle press compression (0.985), springs only.
  * - Subtle inner parallax + cursor glare + tilt-linked shadow (transform only).

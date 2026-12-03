@@ -145,7 +145,7 @@ export function AprPanel({
   const card = (
     <AprTiltCard
       className={layoutId ? undefined : className}
-      active={variant === "live"}
+      active
       paused={transitionLocked}
     >
       {({ figureStyle, infoStyle, glareBackground, glareOpacity }) => (
