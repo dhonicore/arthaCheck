@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { FieldReviewWorkspace } from "@/components/loan-xray/verification-card";
 import { ClauseViewer } from "@/components/loan-xray/clause-viewer";
 import { Logomark } from "@/components/loan-xray/logomark";
@@ -61,6 +61,39 @@ export function CheckRisksScreen({ id }: { id: string }) {
   const [selectedCitation, setSelectedCitation] = React.useState<CitationTarget | null>(null);
   const [confirmation, setConfirmation] =
     React.useState<ConfirmationState>(INITIAL_CONFIRMATION);
+  const [risksInputFocused, setRisksInputFocused] = React.useState(false);
+  const [risksBarRevealed, setRisksBarRevealed] = React.useState(false);
+
+  // Keep finding cards unobstructed on first paint; the sticky next-step
+  // joins only after the reader starts moving, and hides while typing.
+  React.useEffect(() => {
+    const onScroll = () => setRisksBarRevealed(window.scrollY > 180);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  React.useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        setRisksInputFocused(true);
+      }
+    };
+    const onFocusOut = () => setRisksInputFocused(false);
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
 
   React.useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect -- SSR/hydration parity requires null-first render + mount hydration */
@@ -184,7 +217,7 @@ export function CheckRisksScreen({ id }: { id: string }) {
     : [];
 
   return (
-    <div className="min-h-dvh bg-canvas pb-16">
+    <div className="min-h-dvh bg-canvas pb-28 sm:pb-16">
       <header className="bg-canvas">
         <div className="app-shell flex h-16 items-center justify-between gap-3 sm:h-[72px]">
           <Link href="/" className="flex min-h-11 min-w-11 items-center gap-2.5 focus-visible:outline-none">
@@ -418,15 +451,24 @@ export function CheckRisksScreen({ id }: { id: string }) {
         )}
       </motion.main>
 
-      {verifiedAudit && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas px-5 pt-3.5 sm:hidden" style={{ paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}>
-          <Link
-            href={checkBudgetHref(id)}
-            className="group flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+      {verifiedAudit && !risksInputFocused && risksBarRevealed && (
+        <AnimatePresence initial={false}>
+          <motion.div
+            key="risks-sticky"
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
+            className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas px-5 pt-3.5 sm:hidden" style={{ paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}
           >
-            Next: check affordability <CtaArrow />
-          </Link>
-        </div>
+            <Link
+              href={checkBudgetHref(id)}
+              className="group flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-5 text-[15px] font-medium text-on-ink transition-colors hover:bg-ink-hover focus-visible:outline-none"
+            >
+              Next: check affordability <CtaArrow />
+            </Link>
+          </motion.div>
+        </AnimatePresence>
       )}
 
       {needsConfirm && selectedCitation && (

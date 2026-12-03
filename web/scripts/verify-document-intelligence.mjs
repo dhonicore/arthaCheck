@@ -286,6 +286,36 @@ for (const viewport of VIEWPORTS) {
     const risks = await diagnose(page);
     check(`upload ${tag}: risks has no horizontal overflow`, !risks.overflow);
     await shot(page, `12-risks-${tag}`);
+
+    // Sticky next-step must never cover content: hidden on first paint, and
+    // the last finding card stays fully above the bar once it appears.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(400);
+    check(
+      `upload ${tag}: sticky hidden on first paint`,
+      !(await page.locator('div.fixed a:visible:has-text("Next: check affordability")').count()),
+    );
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(600);
+    const stickyOverlap = await page.evaluate(() => {
+      const bar = [...document.querySelectorAll("div.fixed a")]
+        .map((a) => a.getBoundingClientRect())
+        .find((r) => r.height > 0 && r.bottom > window.innerHeight - 120);
+      if (!bar) return { bar: false, overlapped: 0 };
+      const cards = [...document.querySelectorAll("article")].map((c) =>
+        c.getBoundingClientRect(),
+      );
+      return {
+        bar: true,
+        overlapped: cards.filter((r) => r.bottom > bar.top + 4 && r.top < bar.bottom - 4).length,
+      };
+    });
+    check(
+      `upload ${tag}: sticky never covers finding cards`,
+      stickyOverlap.overlapped === 0,
+      JSON.stringify(stickyOverlap),
+    );
+    await shot(page, `12b-risks-bottom-${tag}`);
     await page.goBack();
     await page.waitForURL(/\/cost/, { timeout: 30_000 });
     await page.locator("h1").filter({ hasText: "extra for" }).waitFor();
@@ -329,6 +359,15 @@ await runScenario("confirm-error-retry", VIEWPORTS[0], async (page) => {
   await page.getByTestId("confirm-extracted-fields").click();
   const status = page.locator('[data-testid="confirmation-status"]');
   await status.waitFor();
+  // The status passes through "Saving…" before the failed confirm resolves;
+  // wait for the terminal error state instead of sampling mid-flight.
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[data-testid="confirmation-status"]')
+        ?.textContent?.includes("temporarily unavailable") ?? false,
+    { timeout: 30000 },
+  );
   const text = (await status.innerText()).replace(/\s+/g, " ");
   check("retry: error is observable", text.includes("temporarily unavailable"), text);
   check("retry: stays on review", page.url() === `${base}/`);
