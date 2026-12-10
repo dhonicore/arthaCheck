@@ -46,3 +46,10 @@ backend/artifacts/
 docs/references/
 *.tmp.mjs
 web/e2e-kfs.tmp.mjs
+
+# Local agent-generated audit drafts — analysis, not product documentation.
+# Keep them outside the repository; they are never part of the shipped app.
+/AI_ENGINEERING_AUDIT.md
+/ARTHACHECK_DATA_FLOW.md
+/ARTHACHECK_USER_FLOW_AUDIT.md
+/docs/UX_IMPLEMENTATION_SPEC.md
