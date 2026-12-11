@@ -12,6 +12,10 @@ pass but remain in Git history; the consolidated outcome is `FINAL_AUDIT.md`.
   any conflict)
 - `FINANCE_CONTRACT.md` — deterministic finance interface between
   backend Python and the client fallback
+- `HARDENING_PLAN.md` — verified privacy, finance, compliance and reliability
+  findings plus the phased hardening acceptance criteria
+- `HARDENING_REPORT.md` — final hardening evidence, before/after examples,
+  tests, latency and residual risks
 - `finance-golden-vectors.json` + `M7_GOLDEN_VECTORS.md` — golden vectors both
   implementations must satisfy
 

@@ -118,7 +118,7 @@ Steps:
 
 Notes:
 - `TRUST_PROXY_HEADERS=true` assumes Render is the only public ingress. If another proxy or a direct origin is exposed, set it to `false` or put an authenticating gateway in front.
-- The rate limiter is in-process and therefore per instance. With more than one Render instance, move it to a shared store (e.g. Render Key Value) before treating it as a hard cap.
+- The rate limiter is in-process and therefore per instance. Its sliding-window and AI-concurrency caps are atomic under concurrent requests (`backend/tests/test_rate_limit_concurrency.py`), but they are not shared across instances. With more than one Render instance, move the counters to a shared atomic store (e.g. Render Key Value) before treating them as a hard cap. No shared store was added in this pass because the deployment is single-instance and no multi-instance need was demonstrated.
 - API responses set `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options`.
 
 ---
@@ -196,7 +196,7 @@ All values below are actual outputs from this workspace or operator-reported dep
 | Frontend Vitest | **15 files, 89 tests passed** (two PDF.js `standardFontDataUrl` warnings, non-failing) |
 | Frontend production build (`next build`) | PASS — routes `/`, `/budget` (partial prerender), `/tokens`, `/icon.svg` |
 | Vercel fail-fast | With `VERCEL=1` and no `BACKEND_API_URL`, build stops with `BACKEND_API_URL must be the HTTPS Render service URL when deploying to Vercel.` |
-| Gemini live (`verify_gemini_live.py`) | **PASS** — `{"status": "PASS", "model": "gemini-3.5-flash-lite", "fields_returned": [9 fields], "semantic_flags": 1, "pii_sent": false}` |
+| Gemini live (`verify_gemini_live.py`) | **PASS** — `{"status": "PASS", "model": "gemini-3.5-flash-lite", "fields_returned": [9 fields], "semantic_flags": 1, "pii_sent": false}`. The flag is a request-body assertion, not proof of anonymisation. |
 | Supabase connectivity | Reachable at the configured `*.supabase.co` host. |
 | Service-role writes | `insert` into `benchmark_anonymous` and two `session_snapshot` rows: **OK**; readback of each row: **1 row**. |
 | RLS / anonymous access | `scheme_rule` select **ALLOWED**; anon `select`, `insert`, `delete` on private tables and anon cleanup RPC: **DENIED** (`42501`). Anon read/delete of a live synthetic snapshot: **DENIED** (`42501`). |

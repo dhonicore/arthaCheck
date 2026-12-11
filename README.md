@@ -63,7 +63,7 @@ An AI model (Gemini) is used only to read clauses into a fixed format with a con
 | Document AI | `backend/app/services/{ingestion,regulatory,gemini,pii}.py` | PyMuPDF/pdfplumber coordinates, RBI checks, strict Gemini structured output |
 | Data (optional) | `backend/supabase/migrations/`, `backend/app/services/data_store.py` | Anonymized benchmarks, sourced scheme rules, expiring sanitized snapshots |
 
-Next.js serves the two interactive screens and deploys to Vercel. TypeScript catches type errors early and lets the browser carry the checked fallback copy of the finance logic. FastAPI plus Pydantic gives a small Python API where every request is validated (whole rupees, no strings or missing fields) before any calculation runs. PyMuPDF and pdfplumber locate words inside PDFs on the server side, which is what backs citations for uploaded documents. Supabase is optional and stores only benchmarks, scheme rules and expiring snapshots.
+Next.js serves the two interactive screens and deploys to Vercel. TypeScript catches type errors early and lets the browser carry the checked fallback copy of the finance logic. FastAPI plus Pydantic gives a small Python API where every request is validated (whole rupees, no strings or missing fields) before any calculation runs. PDF.js extracts digital text and locates clause quotes in the browser, which is what backs citation boxes for uploaded documents; PyMuPDF/pdfplumber remain a development-only server path, and production rejects raw PDF bytes. Supabase is optional and stores only benchmarks, scheme rules and expiring snapshots.
 
 ## Quick start
 
