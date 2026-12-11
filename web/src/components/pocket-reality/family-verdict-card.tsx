@@ -137,7 +137,7 @@ export function FamilyVerdictCard({ data }: { data: ShareData }) {
     ctx.fillStyle = "#6B685F";
     ctx.font = "400 24px Geist, sans-serif";
     ctx.fillText("Simulation only · not a credit score, offer or approval.", 104, 1160);
-    ctx.fillText("Exact salary is never shown or stored in this image.", 104, 1204);
+    ctx.fillText("Exact take-home pay is never shown or stored in this image.", 104, 1204);
     return canvas;
   };
 
@@ -186,7 +186,7 @@ export function FamilyVerdictCard({ data }: { data: ShareData }) {
         Take the numbers home
       </h2>
       <p className="mt-1 text-[13px] leading-relaxed text-muted-ink">
-        A short voice note and a shareable card for the person who signs with you. No salary figure is
+        A short voice note and a shareable card for the person who signs with you. No take-home pay figure is
         ever shown.
       </p>
 
@@ -274,7 +274,7 @@ export function FamilyVerdictCard({ data }: { data: ShareData }) {
               {shared ? <Check className="size-4" /> : <Share2 className="size-4" />}
             </motion.span>
           </AnimatePresence>
-          {shared ? "Shared — salary never included" : "Share Verdict Image"}
+          {shared ? "Shared — take-home pay never included" : "Share Verdict Image"}
         </Button>
         <p aria-live="polite" className="mt-2 text-[12px] text-muted-ink">
           {shareStatus || "WhatsApp-ready PNG · shows only Cash in Hand, Total Interest and Safety Rating."}

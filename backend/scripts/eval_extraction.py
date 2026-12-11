@@ -40,6 +40,7 @@ from app.services.audit import (
     run_audit,
 )
 from app.services.gemini import GeminiClient, GeminiUnavailable
+from app.services.llm_excerpt import build_llm_excerpt
 from app.services.pii import scrub_pii
 from app.services.regulatory import deterministic_flags, merge_flags
 
@@ -246,10 +247,13 @@ def evaluate_deterministic(fixtures: list[dict]) -> dict:
 
 def evaluate_mocked(fixtures: list[dict]) -> dict:
     predictions, sources_list, rows, latencies = [], [], [], []
+    sent = 0
     for fixture in fixtures:
         payload = _perfect_ai_payload(fixture["expected_fields"])
+        calls: list[httpx.Request] = []
 
         def handler(request: httpx.Request, _payload=payload) -> httpx.Response:
+            calls.append(request)
             return httpx.Response(
                 200,
                 json={"candidates": [{"content": {"parts": [{"text": json.dumps(_payload)}]}}]},
@@ -268,6 +272,8 @@ def evaluate_mocked(fixtures: list[dict]) -> dict:
         predictions.append(predicted)
         sources_list.append(sources)
         expected = fixture["expected_fields"]
+        excerpt_sent = bool(calls)
+        sent += int(excerpt_sent)
         rows.append(
             {
                 "id": fixture["id"],
@@ -277,12 +283,18 @@ def evaluate_mocked(fixtures: list[dict]) -> dict:
                 # harness ceiling is recorded here and never as model accuracy.
                 "raw_mocked_mismatches": [],
                 "final_mismatches": [n for n in FIELDS if not values_match(predicted[n], expected.get(n))],
+                # A fixture with no allowlisted financial/clause line is
+                # intentionally not sent to the model. The row records that
+                # skip instead of pretending a semantic call happened.
+                "excerpt_sent": excerpt_sent,
                 "ai_status": outcome.response.ai_status,
             }
         )
     field_scores = score_predictions(predictions, sources_list, fixtures)
     summary = {
         "fixtures": len(fixtures),
+        "excerpts_sent": sent,
+        "excerpts_skipped_no_allowlisted_content": len(fixtures) - sent,
         "raw_mocked_note": "harness ceiling 1.0 by construction (perfect mock); not a model claim",
         **field_scores,
         "schema_validity_rate": 1.0,
@@ -352,16 +364,23 @@ def evaluate_live(
     attempted = succeeded = 0
     stopped_on_429 = False
     skipped_quota = 0
+    skipped_no_excerpt = 0
     failures: dict[str, int] = {}
     for position, fixture in enumerate(selected):
         if delay_s > 0 and position > 0:
             time.sleep(delay_s)
         scrubbed = scrub_pii(fixture["text"])
         assert "ABCDE1234F" not in scrubbed.text
+        excerpt = build_llm_excerpt(scrubbed.text)
+        if not excerpt:
+            # Same gate as production: no allowlisted content means no call.
+            skipped_no_excerpt += 1
+            rows.append({"id": fixture["id"], "skipped": "no_allowlisted_content"})
+            continue
         expected = fixture["expected_fields"]
         started = time.perf_counter()
         try:
-            raw = client.generate_audit(scrubbed.text)
+            raw = client.generate_audit(excerpt)
             elapsed_ms = (time.perf_counter() - started) * 1000
             attempted += 1
             succeeded += 1
@@ -370,7 +389,7 @@ def evaluate_live(
             raw_values = {n: (raw.fields[n].value if n in raw.fields else None) for n in FIELDS}
             raw_sources = {n: (raw.fields[n] if n in raw.fields else None) for n in FIELDS}
             final_values, final_sources, merged_flag_families, raw_flag_families = _final_from_raw(
-                raw, scrubbed.text
+                raw, excerpt
             )
             raw_predictions.append(raw_values)
             raw_sources_list.append(raw_sources)
@@ -418,6 +437,7 @@ def evaluate_live(
         "succeeded": succeeded,
         "failed": attempted - succeeded,
         "skipped_quota": skipped_quota,
+        "skipped_no_allowlisted_content": skipped_no_excerpt,
         "stopped_on_429": stopped_on_429,
         "failures_by_reason": failures,
     }
@@ -479,9 +499,13 @@ def evaluate_replay(fixtures: list[dict], capture: list[dict]) -> dict:
         attempted += 1
         succeeded += 1
         scrubbed = scrub_pii(fixture["text"]).text
+        # Ground exactly what production would have transmitted.
+        text_for_grounding = build_llm_excerpt(scrubbed)
         raw_values = {n: (raw.fields[n].value if n in raw.fields else None) for n in FIELDS}
         raw_sources = {n: (raw.fields[n] if n in raw.fields else None) for n in FIELDS}
-        final_values, final_sources, merged_flag_families, raw_flag_families = _final_from_raw(raw, scrubbed)
+        final_values, final_sources, merged_flag_families, raw_flag_families = _final_from_raw(
+            raw, text_for_grounding
+        )
         raw_predictions.append(raw_values)
         raw_sources_list.append(raw_sources)
         final_predictions.append(final_values)

@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.services.loan_math import DeductionBreakdown, calculate_loan, emi_for_rate, net_disbursal
 from app.services.scheme_math import SchemeComparisonInput, compare_schemes
-from app.services.survival_math import SurvivalInputs, calculate_survival, months_to_save_for_purchase
+from app.services.survival_math import SurvivalInputs, calculate_survival, months_to_save
 
 ROOT = Path(__file__).resolve().parents[2]
 VECTORS = json.loads((ROOT / "docs" / "finance-golden-vectors.json").read_text(encoding="utf-8"))
@@ -79,7 +79,7 @@ def actual_for(vector: dict) -> dict:
         return {"gst": result.gst, "specified": result.total_deductions, "netCash": result.net_cash}
     if vector_id in {"apr-sample", "apr-zero-fee", "apr-zero-interest", "apr-fee-heavy"}:
         loan = calculate_loan(inputs["principal"], inputs["emi"], inputs["tenure"], inputs["deductions"])
-        actual = {"apr": loan.true_apr}
+        actual = {"apr": loan.true_apr, "eay": loan.effective_annual_yield}
         if vector_id == "apr-sample":
             actual.update(
                 {
@@ -110,15 +110,26 @@ def actual_for(vector: dict) -> dict:
             for key in snake(expected)
         }
     if vector_id == "save-instead":
+        target = inputs["principal"] - inputs["deductions"]
         return {
-            "months": months_to_save_for_purchase(inputs["principal"], inputs["emi"]),
-            "boundaryAt100000": months_to_save_for_purchase(100_000, inputs["emi"]),
+            "target": target,
+            "months": months_to_save(target, inputs["emi"]),
+            "boundaryAt100000": months_to_save(100_000, inputs["emi"]),
         }
     if vector_id == "scheme-comparison":
         output: dict = {}
         for purpose in ("business", "vending", "home"):
             rows = compare_schemes(
-                SchemeComparisonInput(inputs["principal"], inputs["tenure"], inputs["apr"], purpose, "yes", "yes")  # type: ignore[arg-type]
+                SchemeComparisonInput(
+                    principal=inputs["principal"],
+                    tenure=inputs["tenure"],
+                    apr=inputs["apr"],
+                    purpose=purpose,  # type: ignore[arg-type]
+                    new_activity="yes",
+                    has_official_document="yes",
+                    annual_income=inputs.get("annualIncome"),
+                    area=inputs.get("area", "not_sure"),
+                )
             )
             output[purpose] = [
                 {"id": row.scheme_id, "status": row.status, "saving": row.monthly_saving} for row in rows

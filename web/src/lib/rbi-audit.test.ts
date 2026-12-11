@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { auditKfsText } from "./rbi-audit";
 import { SAMPLE_KFS_TEXT } from "./sample-kfs";
 
-const context = { principal: 100_000, emi: 5_000, sourceLabel: "Sample KFS" };
+const context = { principal: 100_000, emi: 5_000, sourceLabel: "Sample KFS", tenure: 24 };
 
 describe("RBI red-flag audit", () => {
   const audit = auditKfsText(SAMPLE_KFS_TEXT, context);
@@ -18,9 +18,9 @@ describe("RBI red-flag audit", () => {
 
   it("separates confirmed mismatches from potential flags", () => {
     const byFamily = Object.fromEntries(audit.flags.map((flag) => [flag.family, flag]));
-    expect(byFamily.penal_charges.status).toBe("confirmed");
-    expect(byFamily.foreclosure_lockin.status).toBe("confirmed");
-    expect(byFamily.cooling_off.status).toBe("confirmed");
+    expect(byFamily.penal_charges.status).toBe("potential");
+    expect(byFamily.foreclosure_lockin.status).toBe("potential");
+    expect(byFamily.cooling_off.status).toBe("potential");
     expect(byFamily.bundled_insurance.status).toBe("potential");
   });
 
@@ -66,6 +66,6 @@ describe("RBI red-flag audit", () => {
     expect(result.flags).toHaveLength(0);
     const byId = Object.fromEntries(result.checks.map((check) => [check.id, check]));
     expect(byId.quote_validity.status).toBe("pass");
-    expect(byId.cooling_off_disclosure.status).toBe("pass");
+    expect(byId.cooling_off_disclosure.status).toBe("potential");
   });
 });

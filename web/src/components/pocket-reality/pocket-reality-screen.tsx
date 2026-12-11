@@ -25,6 +25,8 @@ import {
 } from "@/lib/survival";
 import { ContextualActions } from "./contextual-actions";
 import { FoirMeterCard } from "./foir-meter-card";
+import { LanguageSelector } from "@/components/ui/language-selector";
+import { useLanguage } from "@/lib/i18n";
 import { PocketInputsCard } from "./pocket-inputs-card";
 import { UsualMonthVerdict, WhatIfControls } from "./usual-month-hero";
 
@@ -56,6 +58,7 @@ export function PocketRealityScreen({
   redacted?: boolean;
 }) {
   const reduceMotion = useReducedMotion();
+  const { t } = useLanguage();
   const [salary, setSalary] = React.useState<number>(DEFAULT_SURVIVAL_INPUTS.salary);
   const [expenses, setExpenses] = React.useState<number>(DEFAULT_SURVIVAL_INPUTS.expenses);
   const [existingEmis, setExistingEmis] = React.useState<number>(
@@ -71,6 +74,9 @@ export function PocketRealityScreen({
     DEFAULT_SURVIVAL_INPUTS.unexpectedExpense,
   );
   const [shockMode, setShockMode] = React.useState<ShockMode>(DEFAULT_SURVIVAL_INPUTS.shockMode);
+  const [realWorldBufferPercent, setRealWorldBufferPercent] = React.useState<number>(
+    DEFAULT_SURVIVAL_INPUTS.realWorldBufferPercent,
+  );
   const [draggingSlider, setDraggingSlider] = React.useState(false);
   // SSR-safe initial state: identical on server and during hydration.
   // Browser-only session data is hydrated after mounting (see effect below),
@@ -117,6 +123,7 @@ export function PocketRealityScreen({
         incomeChangePercent,
         unexpectedExpense,
         shockMode,
+        realWorldBufferPercent,
       ]),
     [
       initialContext.principal,
@@ -130,6 +137,7 @@ export function PocketRealityScreen({
       incomeChangePercent,
       unexpectedExpense,
       shockMode,
+      realWorldBufferPercent,
     ],
   );
   const remoteMatches = Boolean(remoteSurvival && remoteSurvival.key === financeKey);
@@ -146,6 +154,7 @@ export function PocketRealityScreen({
         incomeChangePercent,
         unexpectedExpense,
         shockMode,
+        realWorldBufferPercent,
       }),
     [
       salary,
@@ -156,6 +165,7 @@ export function PocketRealityScreen({
       incomeChangePercent,
       unexpectedExpense,
       shockMode,
+      realWorldBufferPercent,
     ],
   );
 
@@ -194,6 +204,7 @@ export function PocketRealityScreen({
           income_change_percent: incomeChangePercent,
           unexpected_expense: unexpectedExpense,
           shock_mode: shockMode,
+          real_world_buffer_percent: realWorldBufferPercent,
         },
       })
         .then((finance) => {
@@ -222,6 +233,7 @@ export function PocketRealityScreen({
     incomeChangePercent,
     unexpectedExpense,
     shockMode,
+    realWorldBufferPercent,
     initialContext.principal,
     initialContext.tenure,
     initialContext.deductions,
@@ -265,6 +277,7 @@ export function PocketRealityScreen({
       incomeChangePercent?: number;
       unexpectedExpense?: number;
       shockMode?: ShockMode;
+      realWorldBufferPercent?: number;
     }) => {
       const nextResult = calculateSurvival({
         salary,
@@ -276,6 +289,7 @@ export function PocketRealityScreen({
         incomeChangePercent: nextInputs.incomeChangePercent ?? incomeChangePercent,
         unexpectedExpense: nextInputs.unexpectedExpense ?? unexpectedExpense,
         shockMode: nextInputs.shockMode ?? shockMode,
+        realWorldBufferPercent: nextInputs.realWorldBufferPercent ?? realWorldBufferPercent,
       });
 
       const crossed = didCrossPositiveToNegative(previousSurplusRef.current, nextResult);
@@ -306,6 +320,7 @@ export function PocketRealityScreen({
       incomeChangePercent,
       unexpectedExpense,
       shockMode,
+      realWorldBufferPercent,
       reduceMotion,
     ],
   );
@@ -334,9 +349,15 @@ export function PocketRealityScreen({
     setShockMode(nextMode);
   };
 
+  const handleRealWorldBufferChange = (nextPercent: number) => {
+    fireBoundaryHapticIfCrossed({ realWorldBufferPercent: nextPercent });
+    setRealWorldBufferPercent(nextPercent);
+  };
+
   const handleResetSliders = () => {
     setIncomeChangePercent(0);
     setUnexpectedExpense(0);
+    setRealWorldBufferPercent(DEFAULT_SURVIVAL_INPUTS.realWorldBufferPercent);
   };
 
   const legacyEditHref = editLoanHref({
@@ -349,20 +370,24 @@ export function PocketRealityScreen({
   const resolvedEditHref = editHref ?? legacyEditHref;
 
   const statusNote = !hydrated
-    ? "Preparing calculation…"
+    ? t("status.preparing")
     : remoteMatches && financeSource === "backend"
-      ? "Checked."
+      ? t("status.checked")
       : financeSource === "fallback"
-        ? "Checked on this device."
+        ? t("status.checkedFallback")
         : financeSource === "unavailable"
-          ? "Checked on this device — server unavailable."
-          : "Checking…";
+          ? t("status.checkedUnavailable")
+          : t("status.checking");
 
   const foirZoneWord =
-    result.foirZone === "safe" ? "safe zone" : result.foirZone === "caution" ? "tight buffer" : "danger zone";
+    result.foirZone === "safe"
+      ? t("foir.safeZone")
+      : result.foirZone === "caution"
+        ? t("foir.tightBuffer")
+        : t("foir.dangerZone");
   const foirTitle = result.incomeMissing
-    ? "How much of your pay goes to loans · income missing"
-    : `How much of your pay goes to loans · ${formatFoirPercent(result.foir)}% of salary, ${foirZoneWord}`;
+    ? `${t("foir.title")} · ${t("foir.incomeMissing")}`
+    : `${t("foir.title")} · ${formatFoirPercent(result.foir)}% ${t("foir.ofTakeHome")}, ${foirZoneWord}`;
 
   const lenderMessage = React.useMemo(
     () =>
@@ -414,7 +439,7 @@ export function PocketRealityScreen({
         <div className="mx-auto flex h-16 w-full max-w-[1120px] items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-8">
           <Link
             href={resolvedEditHref}
-            className="flex min-h-12 min-w-0 items-center gap-2.5 rounded-[10px] pr-2 focus-visible:outline-none"
+            className="flex min-h-12 min-w-0 items-center gap-2 rounded-[10px] pr-1 focus-visible:outline-none sm:gap-2.5 sm:pr-2"
           >
             <Logomark className="size-[26px] shrink-0" />
             <span className="truncate text-[16px] font-semibold tracking-[-0.01em] text-ink">
@@ -428,6 +453,7 @@ export function PocketRealityScreen({
               </span>
             )}
             <PrivacyPill active={redacted} shortLabel="On this device" />
+            <LanguageSelector />
             <ThemeToggle />
           </div>
         </div>
@@ -479,7 +505,7 @@ export function PocketRealityScreen({
             </motion.div>
 
             <motion.div variants={riseChild(reduceMotion)} className="mt-2.5">
-              <Disclosure id="scenarios-detail" title="What if pay drops or a big expense comes?">
+              <Disclosure id="scenarios-detail" title={t("scenarios.title")}>
                 <WhatIfControls
                   result={result}
                   incomeChangePercent={incomeChangePercent}
@@ -493,12 +519,14 @@ export function PocketRealityScreen({
                   includePlannedSavings={includePlannedSavings}
                   onTogglePlannedSavings={setIncludePlannedSavings}
                   onShockModeChange={handleShockModeChange}
+                  realWorldBufferPercent={realWorldBufferPercent}
+                  onRealWorldBufferChange={handleRealWorldBufferChange}
                 />
               </Disclosure>
             </motion.div>
 
             <motion.div variants={riseChild(reduceMotion)} className="mt-2.5">
-              <Disclosure id="next-steps" title="Next steps · talk to your lender, other options, save or share">
+              <Disclosure id="next-steps" title={t("actions.nextSteps")}>
                 <ContextualActions
                   context={{
                     emi: newEmi,

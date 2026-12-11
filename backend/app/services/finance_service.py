@@ -35,6 +35,7 @@ def compute_finance(payload: FinanceComputeRequest) -> FinanceComputeResponse:
             income_change_percent=payload.survival.income_change_percent,
             unexpected_expense=payload.survival.unexpected_expense,
             shock_mode=payload.survival.shock_mode,
+            real_world_buffer_percent=payload.survival.real_world_buffer_percent,
         )
     )
     schemes = None
@@ -49,6 +50,8 @@ def compute_finance(payload: FinanceComputeRequest) -> FinanceComputeResponse:
                     purpose=payload.scheme.purpose,
                     new_activity=payload.scheme.new_activity,
                     has_official_document=payload.scheme.has_official_document,
+                    annual_income=payload.scheme.annual_income,
+                    area=payload.scheme.area,
                 )
             )
         ]

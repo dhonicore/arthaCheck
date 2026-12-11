@@ -19,6 +19,7 @@ ShockMode = Literal["emergency_5000", "pay_drop_10"]
 
 DEFAULT_SHOCK_EMERGENCY = 5_000
 DEFAULT_PLANNED_SAVINGS = 4_000
+DEFAULT_REAL_WORLD_BUFFER_PERCENT = 15
 SAVINGS_MICRO_NOTE = "Kept separate because you can pause savings in an emergency, but you cannot pause an EMI."
 SHOCK_CIBIL_WARNING = (
     "This is a simulated shortfall, not a missed payment. If it happened in a real month, "
@@ -41,6 +42,7 @@ class SurvivalInputs:
     income_change_percent: int = 0
     unexpected_expense: int = 0
     shock_mode: ShockMode = "emergency_5000"
+    real_world_buffer_percent: int = DEFAULT_REAL_WORLD_BUFFER_PERCENT
 
 
 @dataclass(frozen=True)
@@ -56,13 +58,15 @@ class SurvivalResult:
     savings_applied: int
     include_planned_savings: bool
     upi_leakage: int
+    real_world_buffer_percent: int
     unexpected_expense: int
     shock_mode: ShockMode
     shock_buffer: int
     income_missing: bool
-    foir: float
+    foir: float | None
     foir_zone: FoirZone
     foir_status_label: str
+    affordability_amount: int
     planned_surplus: int
     real_world_surplus: int
     shock_surplus: int
@@ -71,7 +75,9 @@ class SurvivalResult:
     shock_warning: str
 
 
-def classify_foir_zone(foir: float) -> FoirZone:
+def classify_foir_zone(foir: float | None) -> FoirZone:
+    if foir is None:
+        return "danger"
     if foir < 40:
         return "safe"
     if foir <= 50:
@@ -79,14 +85,16 @@ def classify_foir_zone(foir: float) -> FoirZone:
     return "danger"
 
 
-def format_foir_status_label(foir: float, zone: FoirZone | None = None) -> str:
+def format_foir_status_label(foir: float | None, zone: FoirZone | None = None) -> str:
+    if foir is None:
+        return "Danger Zone (income missing — High EMI Bounce Risk)"
     pct = format_percent_1(foir)
     resolved = zone or classify_foir_zone(foir)
     if resolved == "safe":
-        return f"Safe Zone ({pct}% of salary)"
+        return f"Safe Zone ({pct}% of take-home pay)"
     if resolved == "caution":
-        return f"Tight Buffer ({pct}% of salary)"
-    return f"Danger Zone ({pct}% of salary — High EMI Bounce Risk)"
+        return f"Tight Buffer ({pct}% of take-home pay)"
+    return f"Danger Zone ({pct}% of take-home pay — High EMI Bounce Risk)"
 
 
 def calculate_survival(raw: SurvivalInputs) -> SurvivalResult:
@@ -98,6 +106,7 @@ def calculate_survival(raw: SurvivalInputs) -> SurvivalResult:
     planned_savings = clamp_non_negative(raw.planned_savings)
     income_change_percent = clamp_range(raw.income_change_percent, -20, 20)
     unexpected_expense = clamp_range(raw.unexpected_expense, 0, 15_000)
+    real_world_buffer_percent = clamp_range(raw.real_world_buffer_percent, 0, 50)
 
     effective_salary = max(0, round_half_up(base_salary * (1 + income_change_percent / 100)))
     salary_delta = effective_salary - base_salary
@@ -106,7 +115,7 @@ def calculate_survival(raw: SurvivalInputs) -> SurvivalResult:
 
     # Zero income makes FOIR undefined, not 100%: neutral dash + danger label.
     income_missing = effective_salary <= 0
-    foir = 0.0 if income_missing else (total_emis / effective_salary) * 100
+    foir = None if income_missing else (total_emis / effective_salary) * 100
     foir_zone: FoirZone = "danger" if income_missing else classify_foir_zone(foir)
     foir_status_label = (
         "Danger Zone (income missing — High EMI Bounce Risk)"
@@ -114,16 +123,20 @@ def calculate_survival(raw: SurvivalInputs) -> SurvivalResult:
         else format_foir_status_label(foir, foir_zone)
     )
 
-    upi_leakage = round_half_up(UPI_LEAKAGE_RATE * expenses)
+    # The usual-month buffer is a displayed, editable assumption, not a hidden
+    # constant. 15% remains the default; the user can change it from 0-50%.
+    upi_leakage = round_half_up((real_world_buffer_percent / 100) * expenses)
     shock_buffer = (
         round_half_up(PAY_DROP_SHOCK_RATE * base_salary)
         if raw.shock_mode == "pay_drop_10"
         else DEFAULT_SHOCK_EMERGENCY
     )
 
-    planned_surplus = (
-        effective_salary - (expenses + existing_emis + new_emi + savings_applied) - unexpected_expense
-    )
+    # Affordability amount = take-home pay left after living bills and every
+    # EMI, before optional savings or simulated shocks. Savings never enter EMIs
+    # or FOIR; planned surplus is this amount minus whatever the user opts into.
+    affordability_amount = effective_salary - expenses - total_emis
+    planned_surplus = affordability_amount - savings_applied - unexpected_expense
     real_world_surplus = planned_surplus - upi_leakage
     shock_surplus = real_world_surplus - shock_buffer
     shock_warning = SHOCK_CIBIL_WARNING if shock_surplus < 0 else SHOCK_BUFFER_NOTE
@@ -140,6 +153,7 @@ def calculate_survival(raw: SurvivalInputs) -> SurvivalResult:
         savings_applied=savings_applied,
         include_planned_savings=raw.include_planned_savings,
         upi_leakage=upi_leakage,
+        real_world_buffer_percent=real_world_buffer_percent,
         unexpected_expense=unexpected_expense,
         shock_mode=raw.shock_mode,
         shock_buffer=shock_buffer,
@@ -147,6 +161,7 @@ def calculate_survival(raw: SurvivalInputs) -> SurvivalResult:
         foir=foir,
         foir_zone=foir_zone,
         foir_status_label=foir_status_label,
+        affordability_amount=affordability_amount,
         planned_surplus=planned_surplus,
         real_world_surplus=real_world_surplus,
         shock_surplus=shock_surplus,
@@ -156,10 +171,15 @@ def calculate_survival(raw: SurvivalInputs) -> SurvivalResult:
     )
 
 
-def months_to_save_for_purchase(principal: int | None, emi: int) -> int | None:
-    if principal is None or principal <= 0 or emi <= 0:
+def months_to_save(target: int | None, monthly_saving: int) -> int | None:
+    """Months to reach an explicit savings target.
+
+    The target is supplied by the caller; the UI passes net disbursal as a
+    labelled proxy. This function never infers a target from the EMI.
+    """
+    if target is None or target <= 0 or monthly_saving <= 0:
         return None
-    return max(1, math_ceil_div(principal, emi))
+    return max(1, math_ceil_div(target, monthly_saving))
 
 
 def math_ceil_div(numerator: int, denominator: int) -> int:

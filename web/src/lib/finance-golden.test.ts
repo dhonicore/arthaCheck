@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { calculateLoan, solveTrueApr } from "./math";
 import { gstFor } from "./receipt";
 import { calculateSurvival } from "./survival";
-import { monthsToSaveForPurchase } from "./actions";
+import { monthsToSave } from "./actions";
 import { compareSchemes, emiForRate } from "./schemes";
 import { costPerHundred } from "./comparison";
 
@@ -34,7 +34,11 @@ describe("M7 shared golden vectors — UI engines match the canonical Python ser
       const inputs = v.inputs as Record<string, number>;
       const solved = solveTrueApr(inputs as never);
       expect(solved.ok).toBe(true);
-      if (solved.ok) expect(solved.apr).toBeCloseTo(v.expected.apr as number, 7);
+      if (solved.ok) {
+        expect(solved.apr).toBeCloseTo(v.expected.apr as number, 7);
+        const loan = calculateLoan(inputs as never);
+        expect(loan.effectiveAnnualYield).toBeCloseTo(v.expected.eay as number, 7);
+      }
     }
   });
 
@@ -45,6 +49,7 @@ describe("M7 shared golden vectors — UI engines match the canonical Python ser
     expect(result.totalPayback).toBe(v.expected.totalPayback);
     expect(result.totalInterestAndFees).toBe(v.expected.totalInterestAndFees);
     expect(result.trueApr).toBeCloseTo(v.expected.apr as number, 7);
+    expect(result.effectiveAnnualYield).toBeCloseTo(v.expected.eay as number, 7);
     expect(costPerHundred(result)).toBeCloseTo(v.expected.costPerHundred as number, 8);
   });
 
@@ -101,6 +106,7 @@ describe("M7 shared golden vectors — UI engines match the canonical Python ser
 
     const zero = byId("zero-income");
     const missing = calculateSurvival(zero.inputs as never);
+    expect(missing.foir).toBeNull();
     const resultKeys: Record<string, keyof typeof missing> = {
       zone: "foirZone",
       label: "foirStatusLabel",
@@ -113,10 +119,13 @@ describe("M7 shared golden vectors — UI engines match the canonical Python ser
   it("save-instead and scheme vectors match", () => {
     const saved = byId("save-instead");
     const inputs = saved.inputs as Record<string, number>;
-    expect(monthsToSaveForPurchase(inputs.principal, inputs.emi)).toBe(saved.expected.months);
+    const target = inputs.principal - inputs.deductions;
+    expect(target).toBe(saved.expected.target);
+    expect(monthsToSave(target, inputs.emi)).toBe(saved.expected.months);
+    expect(monthsToSave(100_000, inputs.emi)).toBe(saved.expected.boundaryAt100000);
 
     const schemes = byId("scheme-comparison");
-    const loanInputs = schemes.inputs as Record<string, number>;
+    const loanInputs = schemes.inputs as Record<string, number | string>;
     for (const purpose of ["business", "vending", "home"] as const) {
       const rows = compareSchemes({
         ...loanInputs,

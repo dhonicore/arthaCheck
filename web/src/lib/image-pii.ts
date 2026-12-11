@@ -90,8 +90,119 @@ async function runExclusive<T>(job: () => Promise<T>): Promise<T> {
   }
 }
 
-const PII_WORD =
-  /(?:\b[A-Z]{5}[0-9]{4}[A-Z]\b|\b\d{4}[-\s]?\d{4}[-\s]?\d{4}\b|(?:\+91[-\s]?)?(?:\b0)?\b[6-9]\d{4}[-\s]?\d{5}\b|\b\d{9,18}\b)/;
+const OCR_IDENTIFIERS: { name: string; regex: RegExp }[] = [
+  { name: "PAN", regex: /\b[A-Z]{5}[0-9]{4}[A-Z]\b/gi },
+  { name: "Aadhaar", regex: /\b\d{4}[-\s]?\d{4}[-\s]?\d{4}\b/g },
+  { name: "Phone", regex: /(?:\+?91[-\s]?)?(?:\b0)?\b[6-9]\d{4}[-\s]?\d{5}\b/g },
+  { name: "Email", regex: /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi },
+  { name: "IFSC", regex: /\b[A-Z]{4}0[A-Z0-9]{6}\b/gi },
+  {
+    name: "Card",
+    regex: /(?:\b(?:card|credit\s+card|debit\s+card)(?:\s*(?:no\.?|number|#))?\s*[:=-]?\s*)((?:\d[ -]?){13,19})/gi,
+  },
+  {
+    name: "Passport",
+    regex: /(?:\bpassport(?:\s*(?:no\.?|number|#))?\s*[:=-]?\s*)([A-Z][0-9]{7})/gi,
+  },
+  {
+    name: "Voter ID",
+    regex: /(?:\b(?:voter|epic)(?:\s*(?:id|no\.?|number|#))?\s*[:=-]?\s*)([A-Z]{3}[0-9]{7})/gi,
+  },
+  {
+    name: "Driving licence",
+    regex:
+      /(?:\b(?:driving|driver'?s?)\s*(?:licence|license)(?:\s*(?:no\.?|number|#))?\s*[:=-]?\s*)([A-Z]{2}[-\s]?\d{2}[-\s]?\d{4}[-\s]?\d{7})/gi,
+  },
+  {
+    name: "Customer ID",
+    regex:
+      /(?:\b(?:customer|client|borrower|loan|application|app|reference|member)(?:\s*(?:id|no\.?|number|#|account))?\s*[:=-]\s*)([A-Z0-9][A-Z0-9/_-]{5,24})/gi,
+  },
+  {
+    name: "Name",
+    regex:
+      /(?:\b(?:name|borrower|applicant|co-applicant|co-borrower|guarantor)\s*[:=-]\s*)([A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,4})/gi,
+  },
+  {
+    name: "Name",
+    regex: /\b(?:Mr|Mrs|Ms|Dr|Shri|Smt|Sri)\.?\s+([A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,3})/gi,
+  },
+  {
+    name: "DOB",
+    regex: /(?:\b(?:dob|date\s+of\s+birth|born)\s*[:=-]?\s*)(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})/gi,
+  },
+  {
+    name: "Address",
+    regex: /(?:\b(?:pin|pincode|pin\s+code|postal\s+code)\s*[:=-]?\s*)(\d{6})\b/gi,
+  },
+  { name: "Account", regex: /\b\d{9,18}(?:[-\s]\d+)*\b/g },
+];
+
+interface OcrPiiBoxes {
+  boxes: OcrWord[];
+  categories: Set<string>;
+}
+
+/**
+ * Map detected identifiers back to OCR word boxes. A label or a split
+ * Aadhaar/phone is matched on the joined reading-order text, then every word
+ * touched by the match is redacted. If a category is detected in the text but
+ * no box can be located, the caller must refuse the image.
+ */
+function detectOcrPiiBoxes(words: OcrWord[]): OcrPiiBoxes {
+  const ordered = [...words].sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0);
+  const boxes: OcrWord[] = [];
+  const categories = new Set<string>();
+  const joined = ordered.map((word) => word.text).join(" ");
+  const starts: number[] = [];
+  let cursor = 0;
+  for (const word of ordered) {
+    starts.push(cursor);
+    cursor += word.text.length + 1;
+  }
+
+  const addRange = (start: number, end: number, category: string) => {
+    if (end <= start) return;
+    categories.add(category);
+    ordered.forEach((word, index) => {
+      const wordStart = starts[index];
+      const wordEnd = wordStart + word.text.length;
+      if (wordStart < end && wordEnd > start) boxes.push(word);
+    });
+  };
+
+  for (const { name, regex } of OCR_IDENTIFIERS) {
+    regex.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(joined)) !== null) {
+      if (match[0].length === 0) {
+        regex.lastIndex += 1;
+        continue;
+      }
+      if (match[1]) {
+        const captureStart = match.index + match[0].indexOf(match[1]);
+        addRange(captureStart, captureStart + match[1].length, name);
+      } else {
+        addRange(match.index, match.index + match[0].length, name);
+      }
+    }
+  }
+
+  // Address lines are hard to bound with one regex; redact the rest of the
+  // label's visual line. A financial label on the same line is rare in a KFS
+  // header, and over-redaction is safer than leaving a street address visible.
+  ordered.forEach((word, index) => {
+    if (!/^(?:address|residential|communication|permanent|current|postal)[:=.-]?$/i.test(word.text)) return;
+    categories.add("Address");
+    const baseline = word.bbox.y0;
+    for (let next = index + 1; next < ordered.length; next += 1) {
+      if (Math.abs(ordered[next].bbox.y0 - baseline) > 8) break;
+      boxes.push(ordered[next]);
+    }
+  });
+
+  return { boxes, categories };
+}
 
 export async function redactImagePii(source: File): Promise<RedactedImage> {
   // Serialised on the shared worker: a second scan waits instead of racing
@@ -143,6 +254,23 @@ export async function redactImagePii(source: File): Promise<RedactedImage> {
     throw new Error("No text could be read from this image. Try a clearer screenshot or paste the offer text.");
   }
 
+  // Fail closed before any canvas work: every category the text scrubber
+  // found must have a locatable word box. Otherwise a name or split identifier
+  // could remain visible in the image that would be sent.
+  const textCheck = scrubPii(ocrText);
+  if (!textCheck.safeToTransmit) {
+    throw new Error(
+      "This image contains an identifier that could not be redacted reliably. Nothing was sent. Try a clearer image or paste the offer text.",
+    );
+  }
+  const detected = detectOcrPiiBoxes(words);
+  const unmapped = textCheck.redactions.filter((category) => !detected.categories.has(category));
+  if (unmapped.length > 0) {
+    throw new Error(
+      `This image contains ${unmapped.join(", ")} that could not be located for redaction. Nothing was sent. Paste the offer text instead.`,
+    );
+  }
+
   const imageUrl = URL.createObjectURL(source);
   try {
     const image = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -175,42 +303,22 @@ export async function redactImagePii(source: File): Promise<RedactedImage> {
     }
     context.drawImage(image, 0, 0);
 
-    const redactions = new Set<string>();
-    const ordered = [...words].sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0);
-    for (let index = 0; index < ordered.length; index += 1) {
-      const word = ordered[index];
-      const shouldRedact = PII_WORD.test(word.text);
-      if (shouldRedact) redactions.add("Identifier in image");
-
-      if (/^name[:=]?$/i.test(word.text)) {
-        redactions.add("Name");
-        for (let offset = 1; offset <= 3 && index + offset < ordered.length; offset += 1) {
-          const candidate = ordered[index + offset].text;
-          if (!/^[A-Z][a-z]+$/.test(candidate)) break;
-          const box = ordered[index + offset].bbox;
-          context.fillStyle = "#F5F4F0";
-          context.fillRect(box.x0 - 2, box.y0 - 2, box.x1 - box.x0 + 4, box.y1 - box.y0 + 4);
-        }
-      }
-
-      if (shouldRedact) {
-        context.fillStyle = "#F5F4F0";
-        context.fillRect(
-          word.bbox.x0 - 2,
-          word.bbox.y0 - 2,
-          word.bbox.x1 - word.bbox.x0 + 4,
-          word.bbox.y1 - word.bbox.y0 + 4,
-        );
-      }
+    context.fillStyle = "#F5F4F0";
+    const redactedBoxes = new Set<OcrWord>();
+    for (const word of detected.boxes) {
+      if (redactedBoxes.has(word)) continue;
+      redactedBoxes.add(word);
+      const box = word.bbox;
+      context.fillRect(box.x0 - 2, box.y0 - 2, box.x1 - box.x0 + 4, box.y1 - box.y0 + 4);
     }
 
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) throw new Error("The redacted image could not be prepared.");
     const name = source.name.replace(/\.[^.]+$/, "") + "-redacted.png";
     return {
-      text: scrubPii(ocrText).text,
+      text: textCheck.text,
       file: new File([blob], name, { type: "image/png" }),
-      redactions: [...redactions],
+      redactions: [...detected.categories],
       spans,
     };
   } finally {

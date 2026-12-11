@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import "@fontsource/inter/400.css";
 import "@fontsource/inter/500.css";
 import "@fontsource/inter/600.css";
@@ -9,6 +10,7 @@ import "@fontsource/jetbrains-mono/600.css";
 import "@fontsource/instrument-serif/400.css";
 import "@fontsource/instrument-serif/400-italic.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { LanguageProvider } from "@/lib/i18n";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,7 +18,7 @@ export const metadata: Metadata = {
   description: "Borrower-first loan audit and cashflow survival simulator.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -29,7 +31,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
       </head>
       <body className="min-h-dvh bg-canvas font-sans text-ink antialiased">
-        <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
+        <LanguageProvider>
+          <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

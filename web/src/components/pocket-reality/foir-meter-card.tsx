@@ -5,6 +5,7 @@ import { AnimatedFigure } from "@/components/loan-xray/spring-figure";
 import { JargonTooltip } from "@/components/ui/jargon-tooltip";
 import { formatINR } from "@/lib/math";
 import { formatFoirPercent, type SurvivalResult } from "@/lib/survival";
+import { useLanguage } from "@/lib/i18n";
 
 interface FoirMeterCardProps {
   result: SurvivalResult;
@@ -12,7 +13,10 @@ interface FoirMeterCardProps {
 }
 
 export function FoirMeterCard({ result, instant = false }: FoirMeterCardProps) {
-  const clampedGauge = Math.min(100, Math.max(0, result.foir));
+  const { t } = useLanguage();
+  const hasFoir = result.foir !== null;
+  const clampedGauge =
+    result.foir === null ? 0 : Math.min(100, Math.max(0, result.foir));
   const reduceMotion = useReducedMotion();
 
   const pillClasses =
@@ -41,12 +45,12 @@ export function FoirMeterCard({ result, instant = false }: FoirMeterCardProps) {
           <p id="foir-meter-heading" className="eyebrow">
             <JargonTooltip
               term="FOIR"
-              explanation={`Your ${formatINR(result.existingEmis)} existing EMI plus ${formatINR(result.newEmi)} new EMI is ${result.incomeMissing ? "undefined" : `${result.foir.toFixed(1)}%`} of your ${result.incomeMissing ? "—" : formatINR(result.effectiveSalary)} take-home pay.`}
+              explanation={`Your ${formatINR(result.existingEmis)} existing EMI plus ${formatINR(result.newEmi)} new EMI is ${hasFoir ? `${result.foir?.toFixed(1)}%` : "undefined"} of your ${hasFoir ? formatINR(result.effectiveSalary) : "—"} take-home pay.`}
             />{" "}
             Debt-Load Meter
           </p>
           <p className="mt-1 text-[13px] text-muted-ink">
-            Fixed Obligation to Income Ratio — total EMIs as a share of net monthly salary.
+            {t("foir.explanation")}
           </p>
         </div>
 
@@ -65,13 +69,13 @@ export function FoirMeterCard({ result, instant = false }: FoirMeterCardProps) {
 
       <div className="mt-5 flex flex-wrap items-baseline justify-between gap-4">
         <div className="flex items-baseline gap-1.5">
-          {result.incomeMissing ? (
+          {!hasFoir ? (
             <span className="font-serif text-[52px] leading-none tracking-[-0.03em] text-muted-ink sm:text-[64px]">
               —
             </span>
           ) : (
             <AnimatedFigure
-              value={result.foir}
+              value={result.foir ?? 0}
               precision={1}
               instant={instant}
               formatter={(val) => `${formatFoirPercent(val)}%`}
@@ -101,11 +105,11 @@ export function FoirMeterCard({ result, instant = false }: FoirMeterCardProps) {
           aria-label="FOIR debt-load gauge"
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-valuenow={result.incomeMissing ? undefined : Math.round(clampedGauge * 10) / 10}
+          aria-valuenow={hasFoir ? Math.round(clampedGauge * 10) / 10 : undefined}
           aria-valuetext={result.foirStatusLabel}
           className="relative h-4 w-full overflow-hidden rounded-full bg-sandbox p-0.5"
         >
-          {!result.incomeMissing && (
+          {hasFoir && (
             <>
               <div className="grid h-full w-full grid-cols-[40fr_10fr_50fr] gap-0.5 overflow-hidden rounded-full opacity-30">
                 <div className="bg-mint" />

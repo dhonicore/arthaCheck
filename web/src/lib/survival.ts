@@ -4,7 +4,9 @@ export type FoirZone = "safe" | "caution" | "danger";
 export type ShockMode = "emergency_5000" | "pay_drop_10";
 
 export const DEFAULT_SHOCK_EMERGENCY = 5_000;
-export const UPI_LEAKAGE_RATE = 0.15;
+export const DEFAULT_REAL_WORLD_BUFFER_PERCENT = 15;
+/** @deprecated Use the editable `realWorldBufferPercent` input. */
+export const UPI_LEAKAGE_RATE = DEFAULT_REAL_WORLD_BUFFER_PERCENT / 100;
 export const PAY_DROP_SHOCK_RATE = 0.1;
 export const STEPPER_STEP = 1_000;
 
@@ -47,6 +49,8 @@ export interface SurvivalInputs {
   incomeChangePercent?: number;
   unexpectedExpense?: number;
   shockMode?: ShockMode;
+  /** Editable usual-month small-spend assumption, 0-50% of living bills. */
+  realWorldBufferPercent?: number;
 }
 
 export interface SurvivalResult {
@@ -61,14 +65,18 @@ export interface SurvivalResult {
   savingsApplied: number;
   includePlannedSavings: boolean;
   upiLeakage: number;
+  realWorldBufferPercent: number;
   unexpectedExpense: number;
   shockMode: ShockMode;
   shockBuffer: number;
   /** True when effective take-home income is zero, so FOIR is undefined. */
   incomeMissing: boolean;
-  foir: number;
+  /** Null when effective take-home pay is zero: the ratio is undefined. */
+  foir: number | null;
   foirZone: FoirZone;
   foirStatusLabel: string;
+  /** Take-home pay left after living bills and every EMI, before savings/shocks. */
+  affordabilityAmount: number;
   plannedSurplus: number;
   realWorldSurplus: number;
   shockSurplus: number;
@@ -86,6 +94,7 @@ export const DEFAULT_SURVIVAL_INPUTS: Required<SurvivalInputs> = {
   incomeChangePercent: 0,
   unexpectedExpense: 0,
   shockMode: "emergency_5000",
+  realWorldBufferPercent: DEFAULT_REAL_WORLD_BUFFER_PERCENT,
 };
 
 function clampNonNegative(value: number): number {
@@ -103,23 +112,33 @@ function clampUnexpectedExpense(value: number): number {
   return Math.min(15_000, Math.max(0, Math.round(value)));
 }
 
-export function formatFoirPercent(foir: number): string {
-  if (!Number.isFinite(foir) || foir <= 0) return "0";
+function clampRealWorldBuffer(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_REAL_WORLD_BUFFER_PERCENT;
+  return Math.min(50, Math.max(0, Math.round(value)));
+}
+
+export function formatFoirPercent(foir: number | null): string {
+  if (foir === null || !Number.isFinite(foir) || foir <= 0) return "0";
   const rounded = Math.round(foir * 10) / 10;
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
-export function classifyFoirZone(foir: number): FoirZone {
+export function classifyFoirZone(foir: number | null): FoirZone {
+  if (foir === null) return "danger";
   if (foir < 40) return "safe";
   if (foir <= 50) return "caution";
   return "danger";
 }
 
-export function formatFoirStatusLabel(foir: number, zone: FoirZone = classifyFoirZone(foir)): string {
+export function formatFoirStatusLabel(
+  foir: number | null,
+  zone: FoirZone = classifyFoirZone(foir),
+): string {
+  if (foir === null) return "Danger Zone (income missing — High EMI Bounce Risk)";
   const pct = formatFoirPercent(foir);
-  if (zone === "safe") return `Safe Zone (${pct}% of salary)`;
-  if (zone === "caution") return `Tight Buffer (${pct}% of salary)`;
-  return `Danger Zone (${pct}% of salary — High EMI Bounce Risk)`;
+  if (zone === "safe") return `Safe Zone (${pct}% of take-home pay)`;
+  if (zone === "caution") return `Tight Buffer (${pct}% of take-home pay)`;
+  return `Danger Zone (${pct}% of take-home pay — High EMI Bounce Risk)`;
 }
 
 export function formatSignedINR(amount: number): string {
@@ -163,6 +182,9 @@ export function calculateSurvival(raw: SurvivalInputs): SurvivalResult {
   const incomeChangePercent = clampSliderPercent(raw.incomeChangePercent ?? 0);
   const unexpectedExpense = clampUnexpectedExpense(raw.unexpectedExpense ?? 0);
   const shockMode: ShockMode = raw.shockMode ?? "emergency_5000";
+  const realWorldBufferPercent = clampRealWorldBuffer(
+    raw.realWorldBufferPercent ?? DEFAULT_REAL_WORLD_BUFFER_PERCENT,
+  );
 
   const effectiveSalary = Math.max(0, Math.round(baseSalary * (1 + incomeChangePercent / 100)));
   const salaryDelta = effectiveSalary - baseSalary;
@@ -172,20 +194,22 @@ export function calculateSurvival(raw: SurvivalInputs): SurvivalResult {
   // FOIR divides by take-home pay. At zero income the ratio is undefined, not
   // 100%: render a neutral dash and a danger label instead of a fabricated %.
   const incomeMissing = effectiveSalary <= 0;
-  const foir = incomeMissing ? 0 : (totalEmis / effectiveSalary) * 100;
+  const foir = incomeMissing ? null : (totalEmis / effectiveSalary) * 100;
   const foirZone = incomeMissing ? "danger" : classifyFoirZone(foir);
-  const foirStatusLabel = incomeMissing
-    ? "Danger Zone (income missing — High EMI Bounce Risk)"
-    : formatFoirStatusLabel(foir, foirZone);
+  const foirStatusLabel = formatFoirStatusLabel(foir, foirZone);
 
-  const upiLeakage = Math.round(UPI_LEAKAGE_RATE * expenses);
+  // The usual-month buffer is a displayed, editable assumption, not a hidden
+  // constant. 15% remains the default; the user can change it from 0-50%.
+  const upiLeakage = Math.round((realWorldBufferPercent / 100) * expenses);
   const shockBuffer =
     shockMode === "pay_drop_10"
       ? Math.round(PAY_DROP_SHOCK_RATE * baseSalary)
       : DEFAULT_SHOCK_EMERGENCY;
 
-  const plannedSurplus =
-    effectiveSalary - (expenses + existingEmis + newEmi + savingsApplied) - unexpectedExpense;
+  // Affordability amount = take-home pay left after living bills and every
+  // EMI, before optional savings or simulated shocks.
+  const affordabilityAmount = effectiveSalary - expenses - totalEmis;
+  const plannedSurplus = affordabilityAmount - savingsApplied - unexpectedExpense;
   const realWorldSurplus = plannedSurplus - upiLeakage;
   const shockSurplus = realWorldSurplus - shockBuffer;
 
@@ -201,6 +225,7 @@ export function calculateSurvival(raw: SurvivalInputs): SurvivalResult {
     savingsApplied,
     includePlannedSavings,
     upiLeakage,
+    realWorldBufferPercent,
     unexpectedExpense,
     shockMode,
     shockBuffer,
@@ -208,6 +233,7 @@ export function calculateSurvival(raw: SurvivalInputs): SurvivalResult {
     foir,
     foirZone,
     foirStatusLabel,
+    affordabilityAmount,
     plannedSurplus,
     realWorldSurplus,
     shockSurplus,

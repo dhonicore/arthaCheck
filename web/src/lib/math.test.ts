@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   calculateLoan,
+  effectiveAnnualYield,
   formatINR,
   formatPercent,
   parseINRInput,
@@ -103,6 +104,7 @@ describe("math", () => {
       expect(result.totalPayback).toBe(120000);
       expect(result.totalInterestAndFees).toBe(20000);
       expect(result.trueApr).toBeCloseTo(18.2, 1);
+      expect(result.effectiveAnnualYield).toBeCloseTo(19.7, 1);
       expect(result.aprError).toBeNull();
     });
 
@@ -115,6 +117,15 @@ describe("math", () => {
       });
       expect(result.netCash).toBe(94800);
       expect(result.totalInterestAndFees).toBe(25200);
+    });
+
+    it("keeps nominal APR and compounded yield as separate figures", () => {
+      const result = calculateLoan({ principal: 100_000, emi: 5_000, tenure: 24 });
+      expect(result.trueApr).not.toBeNull();
+      expect(result.effectiveAnnualYield).not.toBeNull();
+      expect(result.effectiveAnnualYield!).toBeGreaterThan(result.trueApr!);
+      expect(effectiveAnnualYield(null)).toBeNull();
+      expect(effectiveAnnualYield(0)).toBe(0);
     });
 
     it("exposes a typed error and a null APR when the schedule is invalid", () => {

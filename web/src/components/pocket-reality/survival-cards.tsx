@@ -5,6 +5,7 @@ import { AlertTriangle, Info } from "lucide-react";
 import { iconSwapMotion, pressMotion, TAB_INDICATOR_SPRING } from "@/lib/motion-presets";
 import { AnimatedFigure } from "@/components/loan-xray/spring-figure";
 import { formatINR } from "@/lib/math";
+import { useLanguage } from "@/lib/i18n";
 import {
   buildShockWarning,
   formatSignedINR,
@@ -24,6 +25,7 @@ export function SurvivalCards({
   onShockModeChange,
   instant = false,
 }: SurvivalCardsProps) {
+  const { t } = useLanguage();
   const plannedCopy = formatSurvivalCopy(result.plannedSurplus);
   const realCopy = formatSurvivalCopy(result.realWorldSurplus);
   const shockCopy = formatSurvivalCopy(result.shockSurplus);
@@ -34,10 +36,10 @@ export function SurvivalCards({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p id="survival-cards-heading" className="eyebrow">
-            Good, usual and tough months
+            {t("survival.heading")}
           </p>
           <p className="mt-1 text-[13px] text-muted-ink">
-            Your plan, real life with small spends, and a month with an emergency.
+            {t("survival.sub")}
           </p>
         </div>
 
@@ -91,7 +93,7 @@ export function SurvivalCards({
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4">
         {/* Card 1 — Planned Month */}
         <motion.article
           data-testid="survival-card-planned"
@@ -100,8 +102,8 @@ export function SurvivalCards({
           className="surface-card flex flex-col justify-between p-5"
         >
           <div>
-            <h3 className="text-[14px] font-semibold text-ink">Planned Month</h3>
-            <p className="mt-1 text-[12px] text-muted-ink">Your ideal paper budget</p>
+            <h3 className="text-[14px] font-semibold text-ink">{t("survival.plannedMonth")}</h3>
+            <p className="mt-1 text-[12px] text-muted-ink">{t("survival.plannedSub")}</p>
 
             <div className="mt-4 flex flex-wrap items-baseline gap-2">
               <AnimatedFigure
@@ -123,7 +125,7 @@ export function SurvivalCards({
           </div>
 
           <p className="mt-4 border-t border-divider pt-3 font-mono text-[11.5px] leading-relaxed text-muted-ink tabular-nums">
-            {formatINR(result.effectiveSalary)} salary − ({formatINR(result.expenses)} bills +{" "}
+            {formatINR(result.effectiveSalary)} take-home − ({formatINR(result.expenses)} bills +{" "}
             {formatINR(result.totalEmis)} EMIs
             {result.includePlannedSavings ? ` + ${formatINR(result.savingsApplied)} savings` : ""}
             {result.unexpectedExpense > 0
@@ -133,7 +135,7 @@ export function SurvivalCards({
           </p>
         </motion.article>
 
-        {/* Card 2 — Real-World Month (+15% UPI Spend) */}
+        {/* Card 2 — Usual Month (editable small-spend buffer) */}
         <motion.article
           data-testid="survival-card-real"
           layout={!reduceMotion}
@@ -141,12 +143,8 @@ export function SurvivalCards({
           className="surface-card flex flex-col justify-between p-5"
         >
           <div>
-            <h3 className="text-[14px] font-semibold text-ink">
-              Real-World Month (+15% UPI Spend)
-            </h3>
-            <p className="mt-1 text-[12px] text-muted-ink">
-              Accounts for untracked daily micro-expenses
-            </p>
+            <h3 className="text-[14px] font-semibold text-ink">{t("survival.usualMonth")}</h3>
+            <p className="mt-1 text-[12px] text-muted-ink">{t("survival.usualSub")}</p>
 
             <div className="mt-4 flex flex-wrap items-baseline gap-2">
               <AnimatedFigure
@@ -168,8 +166,8 @@ export function SurvivalCards({
           </div>
 
           <p className="mt-4 border-t border-divider pt-3 font-mono text-[11.5px] leading-relaxed text-muted-ink tabular-nums">
-            Deducts {formatINR(result.upiLeakage)}/mo (15% of {formatINR(result.expenses)} living
-            bills)
+            Deducts {formatINR(result.upiLeakage)}/mo ({result.realWorldBufferPercent}% of{" "}
+            {formatINR(result.expenses)} living bills)
           </p>
         </motion.article>
 
@@ -184,8 +182,8 @@ export function SurvivalCards({
           <div>
             <h3 className="text-[14px] font-semibold text-ink">
               {result.shockMode === "pay_drop_10"
-                ? "Shock Month (10% Pay Drop)"
-                : "Shock Month (₹5,000 Emergency)"}
+                ? `${t("survival.toughMonth")} (10% Pay Drop)`
+                : `${t("survival.toughMonth")} (₹5,000 Emergency)`}
             </h3>
             <p className="mt-1 text-[12px] text-label">
               {result.shockMode === "pay_drop_10"

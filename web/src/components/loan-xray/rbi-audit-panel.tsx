@@ -22,7 +22,13 @@ const CHECKLIST = [
 interface PanelCheck {
   id: string;
   label: string;
-  status: "pass" | "potential" | "confirmed";
+  status:
+    | "pass"
+    | "potential"
+    | "confirmed"
+    | "insufficient_info"
+    | "not_applicable"
+    | "outside_scope";
   detail: string;
   citationId: RbiCitationId;
 }
@@ -104,10 +110,10 @@ export function RbiAuditPanel({
           What the KFS <em className="italic">may</em> be hiding.
         </h1>
         <p className="mt-3 max-w-[640px] text-[14px] leading-relaxed text-muted-ink">
-          Potential flags are prompts to verify against the document, not legal findings. Confirmed
-          mismatches are deterministic text comparisons against the cited RBI circular — verify loan
-          purpose, borrower type, lender layer and contract context before treating any flag as a
-          regulatory non-compliance.
+          Flags are prompts to verify against the document, not legal findings. Rule checks marked
+          Mismatch are deterministic text comparisons against the cited RBI circular; a missing clause
+          is shown as Not enough info, never as compliance. Verify loan purpose, borrower type, lender
+          layer and contract context before treating any finding as a regulatory non-compliance.
         </p>
         <p data-testid="ai-status" className="mt-2 text-[12px] font-medium text-amber-ink">
           {aiStatus === "semantic_complete"
@@ -192,7 +198,13 @@ export function RbiAuditPanel({
                     ? "Mismatch"
                     : check.status === "potential"
                       ? "Verify"
-                      : "No flag"}
+                      : check.status === "pass"
+                        ? "No flag"
+                        : check.status === "not_applicable"
+                          ? "Not applicable"
+                          : check.status === "outside_scope"
+                            ? "Outside scope"
+                            : "Not enough info"}
                 </Badge>
               </div>
             );

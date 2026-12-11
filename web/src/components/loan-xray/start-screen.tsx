@@ -292,7 +292,9 @@ export function StartScreen({
           </div>
         </div>
         <p className="mt-5 max-w-[640px] text-[13px] leading-relaxed text-muted-ink">
-          Documents are read and redacted on this device. Only sanitized text is sent for analysis.
+          Documents are read and redacted on this device. Only sanitized text and a locally redacted
+          image may be sent for analysis. Redaction is pattern/context based — not guaranteed
+          anonymization; manual entry is always available.
         </p>
     </main>
   );

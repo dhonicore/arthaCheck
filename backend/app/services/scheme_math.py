@@ -16,6 +16,7 @@ from app.services.rounding import format_percent_1, round_half_up
 SchemeId = Literal["pm_mudra", "pmegp", "pm_svanidhi", "pmay_u2"]
 LoanPurpose = Literal["business", "vending", "home", "personal"]
 YesNo = Literal["yes", "no"]
+SchemeArea = Literal["urban", "rural", "not_sure"]
 SchemeStatus = Literal["worth_checking", "check_conditions", "not_for_this_purpose"]
 BenefitKind = Literal["none", "rate_subsidy", "principal_subsidy"]
 
@@ -115,6 +116,8 @@ class SchemeComparisonInput:
     purpose: LoanPurpose
     new_activity: YesNo
     has_official_document: YesNo
+    annual_income: int | None = None
+    area: SchemeArea = "not_sure"
 
 
 @dataclass(frozen=True)
@@ -126,6 +129,17 @@ class SchemeComparisonRow:
     reference_emi: int | None
     monthly_saving: int | None
     assumption: str | None
+
+
+def _benefit_for(scheme: SchemeFact, inputs: SchemeComparisonInput) -> SchemeBenefit:
+    """Published benefit for the selected conditions; never a guessed rate."""
+    if scheme.id == "pmegp" and inputs.area == "rural":
+        return SchemeBenefit(
+            "principal_subsidy",
+            share=0.25,
+            label="25% general-category margin money (rural) of project cost",
+        )
+    return scheme.benefit
 
 
 def _applicability(scheme: SchemeFact, inputs: SchemeComparisonInput) -> tuple[SchemeStatus, str]:
@@ -140,6 +154,21 @@ def _applicability(scheme: SchemeFact, inputs: SchemeComparisonInput) -> tuple[S
         return "check_conditions", f"Verify first: {scheme.document_to_verify}"
     if scheme.id == "pmegp" and inputs.new_activity == "no":
         return "check_conditions", "PMEGP guidance is for new units; existing subsidy-availed units are excluded."
+    if scheme.id == "pmay_u2" and inputs.annual_income is not None and inputs.annual_income > 900_000:
+        return (
+            "check_conditions",
+            "Published PMAY-U 2.0 household income ceiling is ₹9 lakh; verify the current guideline before applying.",
+        )
+    if scheme.id == "pmay_u2" and inputs.annual_income is None:
+        return (
+            "check_conditions",
+            "PMAY-U 2.0 has a ₹9 lakh household-income ceiling; confirm your income band in the official guidelines.",
+        )
+    if scheme.id == "pm_svanidhi" and inputs.area == "rural":
+        return (
+            "check_conditions",
+            "PM SVANidhi is administered through notified urban local bodies; verify that your location is covered.",
+        )
     return "worth_checking", "Published purpose matches. Official documents and lender decision still decide any outcome."
 
 
@@ -163,6 +192,7 @@ def compare_schemes(inputs: SchemeComparisonInput) -> list[SchemeComparisonRow]:
     rows: list[SchemeComparisonRow] = []
     for scheme in GOVERNMENT_SCHEMES:
         status, reason = _applicability(scheme, inputs)
+        benefit = _benefit_for(scheme, inputs)
         cap = scheme.comparison_cap or 0
         comparison_principal = min(principal, cap) if principal is not None and cap > 0 else principal
 
@@ -179,31 +209,31 @@ def compare_schemes(inputs: SchemeComparisonInput) -> list[SchemeComparisonRow]:
         baseline = emi_for_rate(comparison_principal, reference_rate, months)
         rate_text = f"this loan's True APR ({format_percent_1(reference_rate)}%)"
 
-        if scheme.benefit.kind == "none":
+        if benefit.kind == "none":
             reference_emi = baseline
             monthly_saving = 0
             assumption = (
                 "No scheme-wide rate subsidy is published; the lender sets the rate. "
                 "₹0 is the verified benefit from official terms, not an offered rate."
             )
-        elif scheme.benefit.kind == "principal_subsidy":
-            subsidised_principal = round_half_up(comparison_principal * (1 - scheme.benefit.share))
+        elif benefit.kind == "principal_subsidy":
+            subsidised_principal = round_half_up(comparison_principal * (1 - benefit.share))
             reference_emi = emi_for_rate(subsidised_principal, reference_rate, months)
             monthly_saving = (
                 max(0, baseline - reference_emi) if baseline is not None and reference_emi is not None else None
             )
             assumption = (
-                f"Uses {rate_text} as a common reference rate and the official {scheme.benefit.label}. "
+                f"Uses {rate_text} as a common reference rate and the official {benefit.label}. "
                 "Not an offer."
             )
         else:
-            subsidised_rate = max(0.0, reference_rate - scheme.benefit.points)
+            subsidised_rate = max(0.0, reference_rate - benefit.points)
             reference_emi = emi_for_rate(comparison_principal, subsidised_rate, months)
             monthly_saving = (
                 max(0, baseline - reference_emi) if baseline is not None and reference_emi is not None else None
             )
             assumption = (
-                f"Uses {rate_text} as a common reference rate less the official {scheme.benefit.label}, "
+                f"Uses {rate_text} as a common reference rate less the official {benefit.label}, "
                 "credited only on timely repayment. Not an offer."
             )
 

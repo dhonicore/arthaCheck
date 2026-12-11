@@ -51,6 +51,7 @@ import { saveAuditSession } from "@/lib/audit-session";
 import { rememberAuditFile } from "@/lib/audit-file-store";
 import { FieldReviewWorkspace } from "./verification-card";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { LanguageSelector } from "@/components/ui/language-selector";
 
 type View = "entry" | "audit";
 
@@ -548,6 +549,7 @@ export function LoanXRayScreen() {
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2">
             <PrivacyPill active={scrubbed} shortLabel="On this device" />
+            <LanguageSelector />
             <ThemeToggle />
           </div>
         </div>

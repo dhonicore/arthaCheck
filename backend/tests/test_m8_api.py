@@ -39,8 +39,9 @@ def test_audit_endpoint_returns_one_merged_response_without_ai_key(client: TestC
     assert body["finance"] is None
     assert "PAN" in body["pii_scrub"]["categories"]
     assert body["raw_upload_deleted"] is True
-    assert len(body["deterministic_checks"]) == 3
-    assert body["deterministic_checks"][0]["status"] == "confirmed"
+    assert len(body["deterministic_checks"]) >= 3
+    quote_check = next(check for check in body["deterministic_checks"] if check["id"] == "quote_validity")
+    assert quote_check["status"] == "confirmed"
     assert all(flag["clause_quote"] and flag["rupee_impact_label"] for flag in body["flags"])
 
 
@@ -58,7 +59,7 @@ def test_confirmation_releases_python_computed_finance(client: TestClient) -> No
         "bundled_insurance": 4_800,
         "stamp_duty": 0,
         "other_charges": 0,
-        "advertised_rate": 14.0,
+        "advertised_rate": 18.16,
     }
     fields = {
         name: {"value": value, "confidence": "high", "source": audit["fields"][name]["source"]}

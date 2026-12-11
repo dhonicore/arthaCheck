@@ -40,6 +40,7 @@ SchemeIdValue = Literal["pm_mudra", "pmegp", "pm_svanidhi", "pmay_u2"]
 LoanPurposeValue = Literal["business", "vending", "home", "personal"]
 YesNoValue = Literal["yes", "no"]
 SchemeStatusValue = Literal["worth_checking", "check_conditions", "not_for_this_purpose"]
+SchemeAreaValue = Literal["urban", "rural", "not_sure"]
 
 
 PositiveInt = Annotated[StrictInt, Field(gt=0)]
@@ -139,6 +140,7 @@ class SurvivalInput(StrictModel):
     income_change_percent: Annotated[StrictInt, Field(ge=-20, le=20)] = 0
     unexpected_expense: Annotated[StrictInt, Field(ge=0, le=15_000)] = 0
     shock_mode: ShockModeValue = "emergency_5000"
+    real_world_buffer_percent: Annotated[StrictInt, Field(ge=0, le=50)] = 15
 
 
 class SchemeInput(StrictModel):
@@ -148,6 +150,8 @@ class SchemeInput(StrictModel):
     purpose: LoanPurposeValue
     new_activity: YesNoValue = "yes"
     has_official_document: YesNoValue = "yes"
+    annual_income: NonNegativeInt | None = None
+    area: SchemeAreaValue = "not_sure"
 
     @field_validator("apr")
     @classmethod
@@ -168,6 +172,7 @@ class LoanResultSchema(StrictModel):
     total_payback: NonNegativeInt
     total_interest_and_fees: NonNegativeInt
     true_apr: StrictFloat | None
+    effective_annual_yield: StrictFloat | None
     apr_error: StrictStr | None
     tenure: NonNegativeInt
     emi: NonNegativeInt
@@ -186,13 +191,15 @@ class SurvivalResultSchema(StrictModel):
     savings_applied: NonNegativeInt
     include_planned_savings: StrictBool
     upi_leakage: NonNegativeInt
+    real_world_buffer_percent: NonNegativeInt
     unexpected_expense: NonNegativeInt
     shock_mode: ShockModeValue
     shock_buffer: NonNegativeInt
     income_missing: StrictBool
-    foir: RateFloat
+    foir: RateFloat | None
     foir_zone: FoirZoneValue
     foir_status_label: StrictStr
+    affordability_amount: StrictInt
     planned_surplus: StrictInt
     real_world_surplus: StrictInt
     shock_surplus: StrictInt

@@ -5,15 +5,15 @@ import type { FoirZone } from "./survival";
 
 export const SAVE_INSTEAD_LIMIT = 100_000;
 
-/** Months of saving the same EMI needed to buy the purchase without interest. */
-export function monthsToSaveForPurchase(principal: number | null, emi: number): number | null {
-  if (principal === null || !Number.isFinite(principal) || principal <= 0) return null;
-  if (!Number.isFinite(emi) || emi <= 0) return null;
-  return Math.max(1, Math.ceil(principal / emi));
+/** Months of setting aside a monthly amount until an explicit target is reached. */
+export function monthsToSave(target: number | null, monthlySaving: number): number | null {
+  if (target === null || !Number.isFinite(target) || target <= 0) return null;
+  if (!Number.isFinite(monthlySaving) || monthlySaving <= 0) return null;
+  return Math.max(1, Math.ceil(target / monthlySaving));
 }
 
-export function shouldShowSaveInstead(principal: number | null): boolean {
-  return principal !== null && Number.isFinite(principal) && principal > 0 && principal < SAVE_INSTEAD_LIMIT;
+export function shouldShowSaveInstead(target: number | null): boolean {
+  return target !== null && Number.isFinite(target) && target > 0 && target < SAVE_INSTEAD_LIMIT;
 }
 
 export interface ShareData {

@@ -8,6 +8,7 @@ import { formatINRInput } from "@/lib/math";
 import { STEPPER_STEP, stepAmount } from "@/lib/survival";
 import { numericErrorMessage, parseNumericInput, type NumericInputError } from "@/lib/values";
 import { formatINRInWords } from "@/lib/words";
+import { useLanguage } from "@/lib/i18n";
 
 interface PocketFieldStepperProps {
   id: string;
@@ -30,6 +31,7 @@ export function PocketFieldStepper({
   const wordsId = `${id}-words`;
 
   const reduceMotion = useReducedMotion();
+  const { language } = useLanguage();
 
   const [text, setText] = React.useState(formatINRInput(value));
   const [error, setError] = React.useState<NumericInputError>(null);
@@ -76,7 +78,10 @@ export function PocketFieldStepper({
   };
 
   const message = numericErrorMessage(error);
-  const words = value > 0 ? formatINRInWords(value) : allowZero ? "Zero rupees" : null;
+  // Number words are English-only for now; hide them in translated UI rather
+  // than mixing scripts. The numeric figure and ₹ formatting remain.
+  const words =
+    language === "en" ? (value > 0 ? formatINRInWords(value) : allowZero ? "Zero rupees" : null) : null;
 
   return (
     <div className="min-w-0">

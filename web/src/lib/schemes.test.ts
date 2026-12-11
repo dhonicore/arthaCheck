@@ -77,6 +77,26 @@ describe("M6 government-credit comparison (AC-M6.3 / AC-M6.4)", () => {
     expect(existingUnit.find((row) => row.scheme.id === "pmegp")?.status).toBe("check_conditions");
   });
 
+  it("applies published income, area and borrower conditions without claiming eligibility", () => {
+    const home = compareSchemes({ ...loan, purpose: "home", annualIncome: 1_000_000 });
+    const pmay = home.find((row) => row.scheme.id === "pmay_u2");
+    expect(pmay?.status).toBe("check_conditions");
+    expect(pmay?.reason).toContain("₹9 lakh");
+
+    const rural = compareSchemes({ ...loan, area: "rural" });
+    const pmegp = rural.find((row) => row.scheme.id === "pmegp");
+    expect(pmegp?.assumption).toContain("25% general-category margin money (rural)");
+    expect(pmegp?.monthlySaving).toBeGreaterThan(791);
+
+    const ruralVending = compareSchemes({ ...loan, purpose: "vending", area: "rural" });
+    expect(ruralVending.find((row) => row.scheme.id === "pm_svanidhi")?.status).toBe(
+      "check_conditions",
+    );
+    expect(
+      [...home, ...rural, ...ruralVending].every((row) => !/eligible|approved|qualify/i.test(row.reason)),
+    ).toBe(true);
+  });
+
   it("triggers only on >15% True APR or amber/red FOIR", () => {
     expect(shouldShowGovtMatcher({ apr: 15, foirZone: "safe" })).toBe(false);
     expect(shouldShowGovtMatcher({ apr: 15.1, foirZone: "safe" })).toBe(true);
