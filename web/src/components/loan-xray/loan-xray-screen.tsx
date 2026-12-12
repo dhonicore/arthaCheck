@@ -12,7 +12,7 @@ import {
 } from "@/lib/motion-presets";
 import { StartScreen, type StartIntent } from "./start-screen";
 import { EMPTY_MANUAL_VALUES, SAMPLE_MANUAL_VALUES, type ManualValues } from "./manual-form";
-import { Logomark } from "./logomark";
+import { BrandLockup } from "@/components/brand/brand-intro";
 import { PrivacyPill } from "./privacy-pill";
 import { RbiAuditPanel } from "./rbi-audit-panel";
 import { ClauseViewer } from "./clause-viewer";
@@ -542,10 +542,7 @@ export function LoanXRayScreen() {
       <header className="bg-canvas">
         <div className="app-shell flex h-16 items-center justify-between gap-3 sm:h-[72px]">
           <div className="flex min-w-0 items-center gap-2.5">
-            <Logomark className="size-[26px] shrink-0" />
-            <span className="truncate text-[16px] font-semibold tracking-[-0.01em] text-ink">
-              ArthaCheck
-            </span>
+            <BrandLockup />
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2">
             <PrivacyPill active={scrubbed} shortLabel="On this device" />

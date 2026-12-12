@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { pressMotion, riseChild, staggerParent } from "@/lib/motion-presets";
-import { Logomark } from "@/components/loan-xray/logomark";
+import { BrandLockup } from "@/components/brand/brand-intro";
 import { PrivacyPill } from "@/components/loan-xray/privacy-pill";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { CtaArrow } from "@/components/ui/cta-arrow";
@@ -441,10 +441,7 @@ export function PocketRealityScreen({
             href={resolvedEditHref}
             className="flex min-h-12 min-w-0 items-center gap-2 rounded-[10px] pr-1 focus-visible:outline-none sm:gap-2.5 sm:pr-2"
           >
-            <Logomark className="size-[26px] shrink-0" />
-            <span className="truncate text-[16px] font-semibold tracking-[-0.01em] text-ink">
-              ArthaCheck
-            </span>
+            <BrandLockup gapClassName="gap-2 sm:gap-2.5" />
           </Link>
           <div className="flex items-center gap-1 sm:gap-2">
             {sampleLoan && (

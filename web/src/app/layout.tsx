@@ -10,6 +10,7 @@ import "@fontsource/jetbrains-mono/600.css";
 import "@fontsource/instrument-serif/400.css";
 import "@fontsource/instrument-serif/400-italic.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { BrandIntroProvider } from "@/components/brand/brand-intro";
 import { LanguageProvider } from "@/lib/i18n";
 import "./globals.css";
 
@@ -31,9 +32,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         />
       </head>
       <body className="min-h-dvh bg-canvas font-sans text-ink antialiased">
-        <LanguageProvider>
-          <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
-        </LanguageProvider>
+        <BrandIntroProvider>
+          <LanguageProvider>
+            <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
+          </LanguageProvider>
+        </BrandIntroProvider>
       </body>
     </html>
   );
