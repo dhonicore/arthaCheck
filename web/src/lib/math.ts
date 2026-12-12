@@ -53,7 +53,10 @@ export interface LoanResult {
   netCash: number;
   totalPayback: number;
   totalInterestAndFees: number;
+  /** Nominal annualisation of the monthly IRR (RBI KFS convention). */
   trueApr: number | null; // annualised percentage, e.g. 21.8
+  /** Compounded annual yield of the same monthly IRR. */
+  effectiveAnnualYield: number | null;
   aprError: AprError | null;
   tenure: number;
   emi: number;
@@ -79,6 +82,13 @@ function presentValueFactor(monthlyRate: number, tenure: number): number {
 
 function annualise(monthlyRate: number): number {
   return monthlyRate * 12 * 100;
+}
+
+/** Compounded annual yield: (1 + monthly rate)^12 − 1. */
+export function effectiveAnnualYield(aprPercent: number | null): number | null {
+  if (aprPercent === null || !Number.isFinite(aprPercent) || aprPercent < 0) return null;
+  const monthlyRate = aprPercent / 100 / 12;
+  return (Math.pow(1 + monthlyRate, 12) - 1) * 100;
 }
 
 /**
@@ -196,13 +206,15 @@ export function calculateLoan(inputs: LoanInputs): LoanResult {
   const totalPayback = emi * tenure;
   const totalInterestAndFees = Math.max(0, totalPayback - netCash);
   const apr = solveTrueApr({ ...inputs, principal, emi, tenure, deductions });
+  const trueApr = apr.ok ? apr.apr : null;
   return {
     principal,
     deductions,
     netCash,
     totalPayback,
     totalInterestAndFees,
-    trueApr: apr.ok ? apr.apr : null,
+    trueApr,
+    effectiveAnnualYield: effectiveAnnualYield(trueApr),
     aprError: apr.ok ? null : apr.error,
     tenure,
     emi,

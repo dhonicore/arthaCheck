@@ -27,6 +27,7 @@ CitationId = Literal[
     "digitalLendingCoolingOff",
     "penalCharges",
     "prePaymentCharges",
+    "kfsApr",
 ]
 AiStatus = Literal["semantic_complete", "semantic_unavailable", "semantic_failed"]
 
@@ -37,6 +38,7 @@ ALLOWED_CITATIONS: tuple[CitationId, ...] = (
     "digitalLendingCoolingOff",
     "penalCharges",
     "prePaymentCharges",
+    "kfsApr",
 )
 
 
@@ -165,9 +167,23 @@ class SemanticFlagSchema(StrictModel):
 
 
 class RuleCheckSchema(StrictModel):
-    id: Literal["quote_validity", "cooling_off_disclosure", "unstated_charges"]
+    id: Literal[
+        "quote_validity",
+        "cooling_off_disclosure",
+        "unstated_charges",
+        "apr_reconciliation",
+        "flat_rate_pattern",
+        "repayment_structure",
+    ]
     label: StrictStr
-    status: Literal["pass", "potential", "confirmed"]
+    status: Literal[
+        "pass",
+        "potential",
+        "confirmed",
+        "insufficient_info",
+        "not_applicable",
+        "outside_scope",
+    ]
     detail: StrictStr
     citation_id: CitationId
     official_url: StrictStr
@@ -176,6 +192,11 @@ class RuleCheckSchema(StrictModel):
 class ScrubSummary(StrictModel):
     performed: StrictBool
     categories: list[StrictStr]
+    # A pass running is not proof that redaction succeeded. The residual list
+    # is the fail-closed signal; `safe_to_transmit` is false when any
+    # high-confidence identifier survived or the pass itself failed.
+    residual_categories: list[StrictStr] = Field(default_factory=list)
+    safe_to_transmit: StrictBool = False
     note: StrictStr
 
 

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { checkPopMotion, dropAnticipation, iconSwapMotion, pressMotion } from "@/lib/motion-presets";
 import { Textarea } from "@/components/ui/textarea";
 import { scrubPii } from "@/lib/pii-scrubber";
+import { prepareAuditText } from "@/lib/audit-handoff";
 import { extractPdfText, warmPdfEngine } from "@/lib/pdf-text";
 import { fileToBase64, redactImagePii, warmOcrEngine } from "@/lib/image-pii";
 import type { OcrSpan, SourceType } from "@/lib/m8-types";
@@ -23,6 +24,21 @@ const CHECKLIST = [
 // current genuine phase, derived from extraction + scrub + audit flags.
 
 type ProcessStageState = "done" | "active" | "pending";
+
+/** Honest status copy for the real audit phase, including a cold-start hint. */
+export function auditStatusText(
+  phase: "idle" | "extracting" | "auditing",
+  slow: boolean,
+  scrubbed: boolean,
+): string | null {
+  if (phase === "extracting") return "Reading your document on this device…";
+  if (phase === "auditing") {
+    return slow
+      ? "Starting the secure audit service… this can take a few seconds on a cold start."
+      : "Checking the sanitized terms…";
+  }
+  return scrubbed ? "Redacted on this device — only sanitized text was sent." : null;
+}
 
 export type AuditHandler = (
   text: string,
@@ -77,10 +93,10 @@ function scrubStatusText(
     return "Only the filename was checked on this device. The file contents have not been scanned or uploaded.";
   }
   if (scrubSource === "file" && fileTextExtracted) {
-    return `Text was extracted and detected PII was redacted on this device — redaction, not guaranteed anonymization. ${scrubbed.scrubbed ? `Masked ${scrubbed.redactions.join(", ")} locally.` : "No PII patterns were found."} Only sanitized text is sent for audit; the original stays here.`;
+    return `Text was extracted and detected identifiers were redacted on this device — redaction, not guaranteed anonymization. ${scrubbed.scrubbed ? `Masked ${scrubbed.redactions.join(", ")} locally.` : "No identifier patterns were found."} Only sanitized text is sent for audit; the original stays here.`;
   }
   if (!scrubbed.scrubbed) {
-    return "No PAN, Aadhaar, phone or account-number patterns were detected — that is redaction of known patterns, not guaranteed anonymization. Text stays on this device until audit; only the sanitized copy is sent.";
+    return "No PAN, Aadhaar, phone, email, name, address or account patterns were detected — that is redaction of known patterns, not guaranteed anonymization. Text stays on this device until audit; only the sanitized copy is sent.";
   }
   return `Masked ${scrubbed.redactions.join(", ")} on this device — detected patterns redacted, not guaranteed anonymization. Only the sanitized copy is sent for audit; raw text stays here. This check cannot catch every personal detail.`;
 }
@@ -106,6 +122,17 @@ function ProcessingCard({
 }) {
   const reduceMotion = useReducedMotion();
   const quickTransition = { duration: reduceMotion ? 0 : 0.25 };
+  const [slow, setSlow] = React.useState(false);
+
+  React.useEffect(() => {
+    if (phase !== "auditing") {
+      // Reset asynchronously so the effect body does not cascade a render.
+      const reset = window.setTimeout(() => setSlow(false), 0);
+      return () => window.clearTimeout(reset);
+    }
+    const timer = window.setTimeout(() => setSlow(true), 4_000);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
 
   const extracted = fileTextExtracted || Boolean(scrubbed);
   const redacted = Boolean(scrubbed);
@@ -119,14 +146,7 @@ function ProcessingCard({
     return "pending";
   };
 
-  const statusText =
-    phase === "extracting"
-      ? "Reading your document on this device…"
-      : phase === "auditing"
-        ? "Checking the sanitized terms…"
-        : scrubbed
-          ? "Redacted on this device — only sanitized text was sent."
-          : null;
+  const statusText = auditStatusText(phase, slow, Boolean(scrubbed));
 
   return (
     <AnimatePresence initial={false}>
@@ -292,23 +312,38 @@ export function UploadPanel({
         if (!text.trim()) {
           throw new Error("This PDF has no selectable text. Use a digital KFS for clause citations.");
         }
-        const checked = scrubPii(text);
+        const decision = prepareAuditText(text);
+        if (!decision.safe) {
+          throw new Error(
+            "Some identifiers could not be redacted reliably. Nothing was sent. Enter the figures manually or paste a redacted copy.",
+          );
+        }
         setFile(selected);
-        setScrubbed(checked);
+        setScrubbed(decision.scrub);
         setFileTextExtracted(true);
         onScrubStateChange?.(true);
         setUploadStatus(
           "Text was extracted and redacted on this device. Only sanitized text is sent for audit; the original PDF stays here.",
         );
         setError(null);
-        onAudit(checked.text, selected.name, selected, "digital_pdf_text");
+        onAudit(decision.text, selected.name, selected, "digital_pdf_text");
         return;
       }
 
       const redacted = await redactImagePii(selected);
+      const decision = prepareAuditText(redacted.text);
+      if (!decision.safe) {
+        throw new Error(
+          "Some identifiers in this image could not be redacted reliably. Nothing was sent. Try a clearer image or enter the figures manually.",
+        );
+      }
       const encoded = await fileToBase64(redacted.file);
       setFile(redacted.file);
-      setScrubbed({ text: redacted.text, scrubbed: true, redactions: redacted.redactions });
+      setScrubbed({
+        ...decision.scrub,
+        scrubbed: true,
+        redactions: redacted.redactions.length ? redacted.redactions : decision.scrub.redactions,
+      });
       setFileTextExtracted(true);
       onScrubStateChange?.(true);
       setUploadStatus(
@@ -316,7 +351,7 @@ export function UploadPanel({
       );
       setError(null);
       onAudit(
-        redacted.text,
+        decision.text,
         selected.name,
         redacted.file,
         "redacted_image",
@@ -511,15 +546,22 @@ export function PastePanel({
   const handleAnalyzePitch = () => {
     if (isBusy || submitLockRef.current) return;
     setError(null);
-    if (!pasted.trim()) {
-      setError("Paste a loan SMS or agent pitch before analyzing.");
+    const decision = prepareAuditText(pasted);
+    if (!decision.safe) {
+      setScrubbed(null);
+      onScrubStateChange?.(false);
+      setError(
+        decision.reason === "empty"
+          ? "Paste a loan SMS or agent pitch before analyzing."
+          : "Some identifiers could not be redacted reliably. Nothing was sent. Remove or mask them and try again, or type the three figures manually.",
+      );
+      submitLockRef.current = false;
       return;
     }
     submitLockRef.current = true;
-    const checked = scrubPii(pasted);
-    setScrubbed(checked);
+    setScrubbed(decision.scrub);
     onScrubStateChange?.(true);
-    onAudit(checked.text, "Pasted offer", null, "pasted_text");
+    onAudit(decision.text, "Pasted offer", null, "pasted_text");
   };
 
   return (

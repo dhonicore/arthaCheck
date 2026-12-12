@@ -162,7 +162,7 @@ export function AprPanel({
             >
               <JargonTooltip
                 term="True APR"
-                explanation={`On ${fieldsReady ? formatINR(inputs.principal) : "—"} sanctioned, ${fieldsReady && result ? formatINR(result.netCash) : "—"} reaches your bank. ${fieldsReady ? formatINR(inputs.emi) : "—"} a month for ${fieldsReady ? inputs.tenure : "—"} months makes the annual cost ${aprKnown ? `${result?.trueApr?.toFixed(1)}%` : "—"} on that cash.`}
+                explanation={`On ${fieldsReady ? formatINR(inputs.principal) : "—"} sanctioned, ${fieldsReady && result ? formatINR(result.netCash) : "—"} reaches your bank. ${fieldsReady ? formatINR(inputs.emi) : "—"} a month for ${fieldsReady ? inputs.tenure : "—"} months makes True APR ${aprKnown ? `${result?.trueApr?.toFixed(1)}%` : "—"} on that cash — the RBI KFS convention of monthly IRR × 12, not a compounded yield.${result?.effectiveAnnualYield != null ? ` Compounded monthly, the effective annual yield is ${result.effectiveAnnualYield.toFixed(1)}%.` : ""}`}
               />
             </p>
 

@@ -5,7 +5,14 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowUpRight, Landmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatINR } from "@/lib/math";
-import { shouldShowGovtMatcher, compareSchemes, LOAN_PURPOSE_OPTIONS, type LoanPurpose, type YesNo } from "@/lib/schemes";
+import {
+  shouldShowGovtMatcher,
+  compareSchemes,
+  LOAN_PURPOSE_OPTIONS,
+  type LoanPurpose,
+  type SchemeArea,
+  type YesNo,
+} from "@/lib/schemes";
 import { expandMotion } from "@/lib/motion-presets";
 import type { FoirZone } from "@/lib/survival";
 
@@ -27,6 +34,8 @@ export function GovernmentCreditCard({
   const [purpose, setPurpose] = React.useState<LoanPurpose | null>(null);
   const [newActivity, setNewActivity] = React.useState<YesNo>("yes");
   const [hasDocument, setHasDocument] = React.useState<YesNo>("yes");
+  const [incomeBand, setIncomeBand] = React.useState<"under_9l" | "over_9l" | "not_sure">("not_sure");
+  const [area, setArea] = React.useState<SchemeArea>("not_sure");
   const reduceMotion = useReducedMotion();
 
   const visible = shouldShowGovtMatcher({ apr, foirZone });
@@ -62,6 +71,8 @@ export function GovernmentCreditCard({
         purpose,
         newActivity,
         hasOfficialDocument: hasDocument,
+        annualIncome: incomeBand === "under_9l" ? 900_000 : incomeBand === "over_9l" ? 900_001 : null,
+        area,
       })
     : [];
 
@@ -103,7 +114,7 @@ export function GovernmentCreditCard({
             onClick={() => setPurpose(option.id)}
             className={`min-h-12 rounded-pill px-4 text-[12px] font-medium transition-transform duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none ${
               purpose === option.id
-                ? "border-ink bg-ink text-on-ink hover:bg-ink-hover"
+                ? "border-ink bg-ink text-on-ink hover:bg-ink-hover hover:text-on-ink"
                 : "border-hairline bg-surface text-ink hover:bg-sandbox"
             }`}
           >
@@ -121,8 +132,8 @@ export function GovernmentCreditCard({
             className="overflow-hidden"
           >
             <div className="mt-6 border-t border-divider pt-5">
-          <p className="eyebrow">Two screening answers</p>
-          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <p className="eyebrow">Screening answers</p>
+          <div className="mt-3 grid gap-4">
             <YesNoToggle
               id="govt-new-activity"
               label="Is this a new activity or first scheme loan?"
@@ -135,9 +146,34 @@ export function GovernmentCreditCard({
               value={hasDocument}
               onChange={setHasDocument}
             />
+            <ChoiceToggle
+              id="govt-income-band"
+              label="Annual household income"
+              value={incomeBand}
+              options={[
+                { id: "under_9l", label: "Up to ₹9 lakh" },
+                { id: "over_9l", label: "Above ₹9 lakh" },
+                { id: "not_sure", label: "Not sure" },
+              ]}
+              onChange={setIncomeBand}
+            />
+            <ChoiceToggle
+              id="govt-area"
+              label="Unit or home location"
+              value={area}
+              options={[
+                { id: "urban", label: "Urban" },
+                { id: "rural", label: "Rural" },
+                { id: "not_sure", label: "Not sure" },
+              ]}
+              onChange={setArea}
+            />
           </div>
+          <p className="mt-3 text-[11px] leading-relaxed text-muted-ink">
+            These answers only apply published scheme conditions. They never decide eligibility.
+          </p>
 
-          <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          <div className="mt-6 grid gap-4">
             {rows.map((row) => (
               <article
                 key={row.scheme.id}
@@ -214,6 +250,46 @@ export function GovernmentCreditCard({
   );
 }
 
+function ChoiceToggle<T extends string>({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: T;
+  options: readonly { id: T; label: string }[];
+  onChange: (next: T) => void;
+}) {
+  return (
+    <div data-testid={id} className="rounded-[14px] border border-hairline bg-sandbox/70 p-4">
+      <p id={`${id}-label`} className="text-[13px] font-medium text-label">
+        {label}
+      </p>
+      <div role="group" aria-labelledby={`${id}-label`} className="mt-2 flex flex-wrap gap-2">
+        {options.map((option) => (
+          <Button
+            key={option.id}
+            type="button"
+            variant="outline"
+            aria-pressed={value === option.id}
+            onClick={() => onChange(option.id)}
+            className={`min-h-12 rounded-[10px] px-3 text-[12px] transition-transform duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none ${
+              value === option.id
+                ? "border-ink bg-ink text-on-ink hover:bg-ink-hover hover:text-on-ink"
+                : "border-hairline bg-surface text-ink hover:bg-field"
+            }`}
+          >
+            {option.label}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function YesNoToggle({
   id,
   label,
@@ -240,7 +316,7 @@ function YesNoToggle({
             onClick={() => onChange(answer)}
             className={`min-h-12 min-w-[72px] rounded-[10px] px-4 text-[12px] transition-transform duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none ${
               value === answer
-                ? "border-ink bg-ink text-on-ink hover:bg-ink-hover"
+                ? "border-ink bg-ink text-on-ink hover:bg-ink-hover hover:text-on-ink"
                 : "border-hairline bg-surface text-ink hover:bg-field"
             }`}
           >

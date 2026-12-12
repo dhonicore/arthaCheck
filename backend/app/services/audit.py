@@ -33,8 +33,10 @@ from app.schemas.ingestion import (
 from app.services.finance_service import compute_finance
 from app.services.gemini import GeminiClient, GeminiUnavailable
 from app.services.ingestion import DocumentExtraction, TextSpan, extract_digital_pdf
-from app.services.pii import scrub_pii
-from app.services.regulatory import deterministic_checks, deterministic_flags, merge_flags
+from app.services.llm_excerpt import build_llm_excerpt
+from app.services.loan_math import emi_for_rate
+from app.services.pii import ScrubResult, scrub_pii
+from app.services.regulatory import apr_checks, deterministic_checks, deterministic_flags, merge_flags
 from app.services.rounding import round_half_up
 from app.services.telemetry import PipelineTelemetry
 
@@ -611,6 +613,62 @@ def _reconcile_deductions(
     )
 
 
+def _cross_check_extraction(
+    fields: ExtractedFieldsBundle,
+) -> tuple[ExtractedFieldsBundle, list[str]]:
+    """Deterministically cross-check extracted figures before any math runs.
+
+    Gemini confidence is not evidence that the numbers agree with each other.
+    When principal, EMI, tenure and a stated rate are all present, the EMI is
+    recomputed from the other three. A disagreement beyond whole-rupee
+    rounding downgrades the conflicting fields to `verify`; the user sees why
+    and confirms before the finance engine runs.
+    """
+    principal = fields.principal.value
+    emi = fields.emi.value
+    tenure = fields.tenure.value
+    rate = fields.advertised_rate.value
+    deductions = fields.deductions.value
+    reasons: list[str] = []
+    updates: dict[str, ExtractedFieldSchema] = {}
+
+    def downgrade(name: str) -> None:
+        field = getattr(fields, name)
+        if field.value is not None and field.confidence != "verify":
+            updates[name] = field.model_copy(update={"confidence": "verify"})
+
+    if isinstance(principal, (int, float)) and isinstance(emi, (int, float)) and isinstance(tenure, (int, float)):
+        if principal > 0 and emi > 0 and tenure > 0 and emi * tenure < principal:
+            downgrade("emi")
+            downgrade("tenure")
+            reasons.append(
+                "The EMI × tenure is below the loan amount, so the repayment figures disagree. "
+                "Confirm the EMI and tenure before relying on the cost."
+            )
+        if isinstance(rate, (int, float)) and rate >= 0:
+            expected = emi_for_rate(int(principal), float(rate), int(tenure))
+            if expected is not None:
+                tolerance = max(2, round_half_up(float(emi) * 0.005))
+                if abs(float(emi) - expected) > tolerance:
+                    downgrade("emi")
+                    downgrade("advertised_rate")
+                    reasons.append(
+                        f"The stated rate implies an EMI of about ₹{expected:,}, but the document "
+                        f"shows ₹{int(emi):,}. Confirm the rate, EMI and tenure before relying on the APR."
+                    )
+    if (
+        isinstance(principal, (int, float))
+        and isinstance(deductions, (int, float))
+        and deductions >= principal
+    ):
+        downgrade("deductions")
+        reasons.append("Upfront deductions are not below the loan amount. Confirm the fee figures.")
+
+    if not updates:
+        return fields, reasons
+    return fields.model_copy(update=updates), reasons
+
+
 def _validated_impact(impact: int | None, quote: str) -> tuple[int | None, str]:
     if impact is None:
         return None, "verify from KFS"
@@ -735,11 +793,23 @@ def run_audit(
 ) -> AuditOutcome:
     """Build the merged audit response. Caller supplies the Gemini client."""
     t_overall = time.perf_counter()
-    scrubbing = scrub_pii(request.text)
+    scrub_failed = False
+    try:
+        scrubbing = scrub_pii(request.text)
+    except Exception:  # noqa: BLE001 - fail closed, never send the original text
+        scrub_failed = True
+        scrubbing = ScrubResult(
+            text="",
+            categories=(),
+            performed=False,
+            ran=False,
+            residual_categories=("scrubber_error",),
+        )
     t_scrub = time.perf_counter()
     spans: tuple[TextSpan, ...] = ()
     extraction: DocumentExtraction | None = None
     source_type = request.source_type
+    extraction_scrub = scrubbing
 
     if pdf_bytes is not None:
         try:
@@ -748,10 +818,76 @@ def run_audit(
             source_type = "digital_pdf_text"
         except Exception:  # noqa: BLE001 - keep the sanitized text path usable
             extraction = None
+        if extraction is not None:
+            # The dev-only server PDF path must be scrubbed before any
+            # deterministic check or Gemini request. Production rejects raw
+            # PDF bytes entirely; this protects local/dev callers too.
+            try:
+                extraction_scrub = scrub_pii(extraction.text)
+                span_residual: list[str] = []
+                scrubbed_spans: list[TextSpan] = []
+                for span in extraction.spans:
+                    span_scrub = scrub_pii(span.text)
+                    span_residual.extend(span_scrub.residual_categories)
+                    scrubbed_spans.append(
+                        TextSpan(
+                            span.page,
+                            span_scrub.text,
+                            span.x0,
+                            span.y0,
+                            span.x1,
+                            span.y1,
+                        )
+                    )
+                if span_residual:
+                    extraction_scrub = ScrubResult(
+                        text=extraction_scrub.text,
+                        categories=extraction_scrub.categories,
+                        performed=extraction_scrub.performed,
+                        ran=extraction_scrub.ran,
+                        residual_categories=tuple(
+                            dict.fromkeys(
+                                [
+                                    *extraction_scrub.residual_categories,
+                                    *span_residual,
+                                ]
+                            )
+                        ),
+                    )
+                spans = tuple(scrubbed_spans)
+            except Exception:  # noqa: BLE001 - fail closed on scrub failure
+                extraction = None
+                extraction_scrub = ScrubResult(
+                    text="",
+                    categories=(),
+                    performed=False,
+                    ran=False,
+                    residual_categories=("scrubber_error",),
+                )
     t_extract = time.perf_counter()
 
+    residual_categories = tuple(
+        dict.fromkeys(
+            [
+                *scrubbing.residual_categories,
+                *extraction_scrub.residual_categories,
+            ]
+        )
+    )
+    safe_to_transmit = (
+        not scrub_failed
+        and scrubbing.ran
+        and extraction_scrub.ran
+        and not residual_categories
+    )
+    # Fail closed: if redaction is not demonstrably clean, no document text is
+    # parsed or sent. The browser still offers manual entry and paste-again.
+    effective_text = extraction_scrub.text if (extraction and safe_to_transmit) else (
+        scrubbing.text if safe_to_transmit else ""
+    )
+
     image_bytes: bytes | None = None
-    if request.redacted_image_base64:
+    if request.redacted_image_base64 and safe_to_transmit:
         try:
             image_bytes = base64.b64decode(request.redacted_image_base64, validate=True)
         except ValueError:
@@ -760,9 +896,26 @@ def run_audit(
 
     page_count = _page_count_of(spans) or (1 if source_type == "redacted_image" else None)
 
-    fields = _deterministic_fields(scrubbing.text, spans, source_type)
-    checks: list[RuleCheckSchema] = deterministic_checks(scrubbing.text)
-    text_for_flags = extraction.text if extraction else scrubbing.text
+    fields = _deterministic_fields(effective_text, spans, source_type)
+    tenure_value = fields.tenure.value
+    checks: list[RuleCheckSchema] = deterministic_checks(
+        effective_text,
+        tenure_months=int(tenure_value) if isinstance(tenure_value, (int, float)) else None,
+    )
+    checks.extend(
+        apr_checks(
+            principal=int(fields.principal.value) if isinstance(fields.principal.value, (int, float)) else None,
+            emi=int(fields.emi.value) if isinstance(fields.emi.value, (int, float)) else None,
+            tenure=int(tenure_value) if isinstance(tenure_value, (int, float)) else None,
+            stated_rate=(
+                float(fields.advertised_rate.value)
+                if isinstance(fields.advertised_rate.value, (int, float))
+                else None
+            ),
+            deductions=int(fields.deductions.value) if isinstance(fields.deductions.value, (int, float)) else 0,
+        )
+    )
+    text_for_flags = effective_text
     deterministic = deterministic_flags(
         text_for_flags,
         spans,
@@ -776,22 +929,39 @@ def run_audit(
     ai_status = "semantic_unavailable"
     notes: list[str] = []
     t_ai = t_deterministic
-    if client.configured():
-        try:
-            ai = client.generate_audit(
-                text_for_flags,
-                image_bytes,
-                request.image_mime_type if image_bytes else None,
+    if scrub_failed or not safe_to_transmit:
+        residue = ", ".join(residual_categories) if residual_categories else "redaction failure"
+        notes.append(
+            f"Automatic redaction could not confirm a clean result ({residue}). "
+            "No external AI audit was sent. Enter the figures manually or paste a redacted copy."
+        )
+    elif client.configured():
+        excerpt = build_llm_excerpt(text_for_flags)
+        if not excerpt:
+            notes.append(
+                "No allowlisted financial or clause rows were found; no external AI audit was sent."
             )
-            ai_status = "semantic_complete"
-        except GeminiUnavailable as failure:
-            if failure.reason == "usage_limited":
-                ai_status = "semantic_unavailable"
-                notes.append("AI usage limit reached; deterministic checks still ran.")
-            else:
-                ai_status = "semantic_failed"
-                notes.append(f"Semantic audit unavailable: {failure.reason}. Deterministic checks still ran.")
-        t_ai = time.perf_counter()
+        else:
+            try:
+                ai = client.generate_audit(
+                    excerpt,
+                    image_bytes,
+                    request.image_mime_type if image_bytes else None,
+                )
+                ai_status = "semantic_complete"
+                if image_bytes is not None:
+                    notes.append(
+                        "The attached image was redacted on your device; the server cannot verify "
+                        "pixel-level redaction, so treat the text transcript as the authoritative input."
+                    )
+            except GeminiUnavailable as failure:
+                if failure.reason == "usage_limited":
+                    ai_status = "semantic_unavailable"
+                    notes.append("AI usage limit reached; deterministic checks still ran.")
+                else:
+                    ai_status = "semantic_failed"
+                    notes.append(f"Semantic audit unavailable: {failure.reason}. Deterministic checks still ran.")
+            t_ai = time.perf_counter()
     else:
         notes.append("GEMINI_API_KEY is not configured; no semantic result was generated or simulated.")
 
@@ -799,7 +969,9 @@ def run_audit(
     fields, merge_rejected, merge_pages_dropped = _merge_gemini_fields(
         fields, ai, spans, source_type, page_count
     )
-    fields = _reconcile_deductions(fields, scrubbing.text, spans, source_type)
+    fields = _reconcile_deductions(fields, effective_text, spans, source_type)
+    fields, cross_check_reasons = _cross_check_extraction(fields)
+    notes.extend(cross_check_reasons)
     rejected = list(merge_rejected)
     if (
         ai is not None
@@ -817,7 +989,15 @@ def run_audit(
     t_merge = time.perf_counter()
 
     finance = finance_from_fields(fields, survival, scheme) if fields.math_ready else None
-    categories = list(dict.fromkeys([*scrubbing.categories, *request.client_scrub_categories]))
+    categories = list(
+        dict.fromkeys(
+            [
+                *scrubbing.categories,
+                *extraction_scrub.categories,
+                *request.client_scrub_categories,
+            ]
+        )
+    )
     if extraction:
         categories = list(dict.fromkeys([*categories, *extraction.scrub_categories]))
 
@@ -843,9 +1023,22 @@ def run_audit(
         math_ready=fields.math_ready,
         finance=finance,
         pii_scrub=ScrubSummary(
-            performed=True,
+            # True when at least one identifier category was masked by the
+            # client or the server. It is not a completeness proof; the
+            # residual list and `safe_to_transmit` carry that signal.
+            performed=bool(categories),
             categories=categories,
-            note="A regex PII pass ran locally in the browser and again on the server before any AI request.",
+            residual_categories=list(residual_categories),
+            safe_to_transmit=safe_to_transmit,
+            note=(
+                "Detected identifiers were masked locally and re-checked on the server before any "
+                "external request. This is pattern/context redaction, not guaranteed anonymisation. "
+                "Residual identifiers block transmission; manual entry is always available."
+                if safe_to_transmit
+                else "Automatic redaction could not confirm a clean result. No external AI audit "
+                "was sent; deterministic checks ran only on the redacted copy. Review the document "
+                "or enter the figures manually."
+            ),
         ),
         ai_status=ai_status,  # type: ignore[arg-type]
         notes=notes,

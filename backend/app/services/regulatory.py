@@ -13,13 +13,19 @@ from typing import Literal
 from app.schemas.ingestion import FieldSource, RuleCheckSchema, SemanticFlagSchema
 from app.services.ingestion import find_quote_source
 from app.services.ingestion import TextSpan
+from app.services.loan_math import detect_flat_rate, reconcile_stated_apr
 from app.services.rbi_citations import RBI_CITATIONS
 from app.services.rounding import round_half_up
 
 MONEY = re.compile(r"(?:Rs\.?|₹)\s*([\d,]+(?:\.\d+)?)", re.IGNORECASE)
 RATE = re.compile(r"([\d.]+)\s*%(?:\s*p\.?a\.?)?", re.IGNORECASE)
-WORKING_DAYS = re.compile(r"(?:valid(?:ity)?[^\n]*?)(\d+)\s+working days", re.IGNORECASE)
+WORKING_DAYS = re.compile(r"(?:valid(?:ity)?[^\n]*?)(\d+)\s+working days?", re.IGNORECASE)
 BLOCKED_COOLING = re.compile(r"cannot be cancelled|no cooling|non-?cancellable", re.IGNORECASE)
+REPAYMENT_STRUCTURE = re.compile(
+    r"emi\s+in\s+advance|advance\s+emi|deferred\s+first\s+(?:emi|instal?ment)|"
+    r"moratorium|balloon|bullet\s+repayment|step-?up\s+(?:emi|instal?ment)",
+    re.IGNORECASE,
+)
 
 
 def _find_line(text: str, pattern: re.Pattern[str]) -> str | None:
@@ -54,21 +60,46 @@ def _rate(line: str | None) -> float | None:
         return None
 
 
-def deterministic_checks(text: str) -> list[RuleCheckSchema]:
+def deterministic_checks(
+    text: str,
+    *,
+    tenure_months: int | None = None,
+) -> list[RuleCheckSchema]:
+    """Deterministic text checks with an explicit evidence status.
+
+    `insufficient_info` means the document did not contain enough to decide.
+    It is never a pass: a missing clause is not evidence of compliance.
+    """
     citation = RBI_CITATIONS["kfsValidity"]
     validity = WORKING_DAYS.search(text)
     days = int(validity.group(1)) if validity else None
+    if days is None:
+        quote_status = "insufficient_info"
+        quote_detail = (
+            "No quote-validity period was found. Verify the KFS proposal date and validity; "
+            "this is not evidence that the offer is compliant."
+        )
+    elif tenure_months is None:
+        quote_status = "insufficient_info"
+        quote_detail = (
+            f"The offer states {days} working days. The minimum depends on tenor: three working "
+            "days for a tenor of seven days or more, one working day for a shorter tenor. "
+            "Tenor was not available, so the requirement cannot be decided."
+        )
+    else:
+        required_days = 3 if tenure_months >= 1 else 1
+        quote_status = "confirmed" if days < required_days else "pass"
+        quote_detail = (
+            f"The offer states {days} working days; the applicable minimum is {required_days} "
+            f"working day{'s' if required_days != 1 else ''} for this tenor."
+            if days < required_days
+            else f"The offer states {days} working days, meeting the {required_days}-working-day minimum for this tenor."
+        )
     quote_check = RuleCheckSchema(
         id="quote_validity",
-        label="3-working-day quote validity",
-        status="confirmed" if days is not None and days < 3 else "potential" if days is None else "pass",
-        detail=(
-            "No quote-validity period was found. Verify the KFS proposal date and validity."
-            if days is None
-            else f"The offer states {days} working days; RBI requires at least three for tenors of seven days or more."
-            if days < 3
-            else f"The offer states {days} working days, meeting the three-working-day minimum."
-        ),
+        label="Quote validity for this tenor",
+        status=quote_status,
+        detail=quote_detail,
         citation_id="kfsValidity",
         official_url=citation.url,
     )
@@ -78,13 +109,15 @@ def deterministic_checks(text: str) -> list[RuleCheckSchema]:
     cooling_check = RuleCheckSchema(
         id="cooling_off_disclosure",
         label="Cooling-off window disclosure",
-        status="confirmed" if blocked else "potential" if not cooling_discovered else "pass",
+        status="confirmed" if blocked else "potential" if cooling_discovered else "insufficient_info",
         detail=(
-            "The text removes the cooling-off exit. RBI requires an explicit penalty-free exit option."
+            "The text removes the cooling-off exit. RBI requires an explicit penalty-free exit option "
+            "for digital loans; verify that this loan is a digital loan before treating it as a breach."
             if blocked
-            else "No cooling-off wording was found. Check the KFS for the exit window."
-            if not cooling_discovered
-            else "A cooling-off reference was found; confirm the exact period in the KFS."
+            else "A cooling-off reference was found; confirm the exact period and that the loan is a digital loan."
+            if cooling_discovered
+            else "No cooling-off wording was found. Check the KFS and whether this is a digital loan; "
+            "absence of wording is not evidence of compliance."
         ),
         citation_id="digitalLendingCoolingOff",
         official_url=RBI_CITATIONS["digitalLendingCoolingOff"].url,
@@ -100,16 +133,79 @@ def deterministic_checks(text: str) -> list[RuleCheckSchema]:
     charges_check = RuleCheckSchema(
         id="unstated_charges",
         label="No unstated charges",
-        status="confirmed" if unstated else "potential",
+        status="confirmed" if unstated else "insufficient_info",
         detail=(
-            "The text allows charges beyond the disclosed KFS. RBI says undeclared charges cannot be levied without explicit consent."
+            "The text allows charges beyond the disclosed KFS. RBI says undeclared charges cannot be "
+            "levied without explicit consent."
             if unstated
-            else "No explicit undeclared-charge wording was found. Verify the full fee schedule in the KFS."
+            else "No explicit undeclared-charge wording was found. This is not a clearance: verify the "
+            "full fee schedule in the KFS."
         ),
         citation_id="kfsUnstatedCharges",
         official_url=RBI_CITATIONS["kfsUnstatedCharges"].url,
     )
-    return [quote_check, cooling_check, charges_check]
+    checks = [quote_check, cooling_check, charges_check]
+
+    structure = REPAYMENT_STRUCTURE.search(text)
+    if structure:
+        checks.append(
+            RuleCheckSchema(
+                id="repayment_structure",
+                label="Repayment schedule to verify",
+                status="insufficient_info",
+                detail=(
+                    f"The document mentions “{structure.group(0)}”. The APR assumes level month-end "
+                    "EMIs; verify the actual schedule (advance, deferred, balloon or step-up) before "
+                    "relying on the APR."
+                ),
+                citation_id="kfsApr",
+                official_url=RBI_CITATIONS["kfsApr"].url,
+            )
+        )
+    return checks
+
+
+def apr_checks(
+    *,
+    principal: int | None,
+    emi: int | None,
+    tenure: int | None,
+    stated_rate: float | None,
+    deductions: int,
+) -> list[RuleCheckSchema]:
+    """Stated-rate vs computed-APR reconciliation and flat-rate detection."""
+    if principal is None or emi is None or tenure is None or principal <= 0 or emi <= 0 or tenure <= 0:
+        return []
+    citation = RBI_CITATIONS["kfsApr"]
+    reconciliation = reconcile_stated_apr(stated_rate, principal, emi, tenure, deductions)
+    status = {
+        "matches": "pass",
+        "differs": "potential",
+        "cannot_compare": "insufficient_info",
+    }[reconciliation.status]
+    checks = [
+        RuleCheckSchema(
+            id="apr_reconciliation",
+            label="Stated rate vs computed APR",
+            status=status,
+            detail=reconciliation.detail,
+            citation_id="kfsApr",
+            official_url=citation.url,
+        )
+    ]
+    flat = detect_flat_rate(stated_rate, principal, emi, tenure, deductions)
+    if flat.detected:
+        checks.append(
+            RuleCheckSchema(
+                id="flat_rate_pattern",
+                label="Flat-rate quote pattern",
+                status="potential",
+                detail=flat.detail,
+                citation_id="kfsApr",
+                official_url=citation.url,
+            )
+        )
+    return checks
 
 
 def deterministic_flags(
@@ -181,7 +277,7 @@ def deterministic_flags(
         "penal_charges",
         penal,
         "danger",
-        "confirmed",
+        "potential",
         "Penal interest instead of penal charges",
         "RBI says a default penalty must be a penal charge, not extra interest added to the rate and capitalised.",
         round_half_up((emi * penal_rate) / 100 / 12) if penal_rate is not None else None,
@@ -202,7 +298,7 @@ def deterministic_flags(
         "foreclosure_lockin",
         foreclosure,
         "danger" if floating else "amber",
-        "confirmed" if floating else "potential",
+        "potential",
         "Foreclosure charge on a floating-rate loan" if floating else "Foreclosure or lock-in clause",
         (
             "RBI directions bar prepayment charges and minimum lock-in on floating-rate individual loans for non-business purposes. Confirm borrower type, loan purpose and RE category against the KFS."
@@ -220,7 +316,7 @@ def deterministic_flags(
         "cooling_off",
         cooling,
         "danger" if blocked else "amber",
-        "confirmed" if blocked else "potential",
+        "potential",
         "Cooling-off exit is blocked" if blocked else "Cooling-off disclosure to verify",
         (
             "RBI Digital Lending Directions require an explicit penalty-free exit option during the initial cooling-off period (minimum one day, Board-determined; reasonable disclosed one-time processing fee may be retained)."

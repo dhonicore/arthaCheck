@@ -68,6 +68,7 @@ export interface FinanceRequestPayload {
     income_change_percent?: number;
     unexpected_expense?: number;
     shock_mode?: "emergency_5000" | "pay_drop_10";
+    real_world_buffer_percent?: number;
   };
   scheme?: {
     principal: number | null;

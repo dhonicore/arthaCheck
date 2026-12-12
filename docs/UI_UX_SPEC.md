@@ -44,7 +44,7 @@ No blue/indigo accent; the only primary action colour is ink. Status meaning is 
 - **Instrument Serif** for editorial headings and hero figures: H1 `56px` desktop / `44px` mobile; True APR `112px` / `96px`; comparison verdict `52px` / `40px`.
 - **Geist Mono** for supporting numbers: input values, receipt figures, comparison values, mobile result bar. All figures use tabular numerals with slashed zero so nothing jitters.
 - Indian digit grouping (`₹1,00,000`); keep the symbol attached to the number. Unknown required data is `—`, never a coloured zero.
-- Verbatim copy anchors: `Stays on your device` / `Processed on your device`; `Scan offer` / `Rough numbers`; `Drop the offer or paste the message. Nothing leaves this device.`; `Three numbers from the offer are enough to begin.`; `True APR`; `See full receipt`; `Sanctioned` / `Cash in hand` / `Deducted upfront` / `You pay back`; `See the breakdown`; `Edit loan`; `KFS Diff`; `Offer B costs 3.7 points more.`; `Cash in hand and total payback are shown for context, not ranked.`
+- Verbatim copy anchors: `Local redaction ready` / `Redacted locally`; `Scan offer` / `Rough numbers`; `Drop the offer or paste the message. Detected identifiers are redacted on this device before anything is sent.`; `Three numbers from the offer are enough to begin.`; `True APR`; `See full receipt`; `Sanctioned` / `Cash in hand` / `Deducted upfront` / `You pay back`; `See the breakdown`; `Edit loan`; `KFS Diff`; `Offer B costs 3.7 points more.`; `Cash in hand and total payback are shown for context, not ranked.`
 
 ### Elevation, radius and spacing
 
@@ -61,12 +61,12 @@ No blue/indigo accent; the only primary action colour is ink. Status meaning is 
 
 ### Header
 
-Static header with the ArthaCheck logomark + wordmark left and the privacy pill right. The pill reads `Stays on your device` until a local PII check has actually run on pasted text, then `Processed on your device`. A filename-only check never claims the file contents were scanned.
+Static header with the ArthaCheck logomark + wordmark left and the privacy pill right. The pill reads `Local redaction ready` until a local PII check has actually run on pasted text or a document, then `Redacted locally`. A filename-only check never claims the file contents were scanned. The pill is a local-redaction state, not a claim that nothing is transmitted: only sanitized text and a locally redacted image may be sent for audit, and redaction is pattern/context based rather than guaranteed anonymisation.
 
 ### Entry hero and tabs
 
 Eyebrow `Loan X-Ray`; H1 `What this loan` / `really costs you.`; tab-dependent subcopy:
-- Scan: `Drop the offer or paste the message. Nothing leaves this device.`
+- Scan: `Drop the offer or paste the message. Detected identifiers are redacted on this device before anything is sent.`
 - Manual: `Three numbers from the offer are enough to begin.`
 
 Compact inline tabs: `Scan offer` (default) and `Rough numbers`; active tab is a white pill with medium weight, inactive is regular weight.
@@ -74,11 +74,11 @@ Compact inline tabs: `Scan offer` (default) and `Rough numbers`; active tab is a
 ### Scan path
 
 Dashed dropzone: `Drop KFS PDF, WhatsApp screenshot, or paste loan SMS.` with `PDF, PNG, JPG · up to 10 MB`. Paste area: `Or paste the agent pitch` with `Analyze offer`. Secondary actions: `Compare two offers side-by-side (KFS Diff)` and `Try a sample offer`. The scrub checklist lists:
-1. `Stripping PAN, Aadhaar & account numbers locally`
+1. `Redacting PAN, Aadhaar, phone, email, name, address & account numbers locally`
 2. `Extracting fee structure & APR schedule`
 3. `Auditing against RBI KFS borrower protections`
 
-Only step 1 can complete in this milestone; steps 2–3 remain visibly pending. No document content is read or uploaded; the status text says exactly what was checked.
+Steps advance only when the corresponding local extraction/redaction or audit request actually runs; there is no timer or simulated progress. When an identifier cannot be located or redacted reliably, the browser sends nothing and offers manual entry or a re-paste. The status text says exactly what was checked and never claims guaranteed anonymisation.
 
 ### Manual path
 
@@ -99,9 +99,9 @@ The dark panel becomes the compact hero; on mobile it is `358×292` at `x=16, y=
 **Objective:** unify budgeting, debt ratio diagnostics and stress testing on one screen (future milestone; same tokens).
 
 - **Context header:** pinned pill `Testing New Loan: ₹5,000 / mo EMI` with `[Edit Loan]`.
-- **Quick input:** `Monthly Take-Home Salary`, `Monthly Living Bills`, `Existing Loan EMIs`; Indian formatting and `-₹1,000` / `+₹1,000` steppers. `Include Planned Savings` is off/separate by default with: *"Kept separate because you can pause savings in an emergency, but you cannot pause an EMI."*
-- **FOIR meter:** mint/amber/danger status pills: `Safe Zone (…% of salary)`, `Tight Buffer (…% of salary)`, `Danger Zone (…% of salary — High EMI Bounce Risk)`.
-- **Three survival cards:** `Planned Month`, `Real-World Month (+15% UPI Spend)`, `Shock Month (₹5,000 Emergency)`. The shock card uses `--shock-tint` and warns about EMI bounce/CIBIL. A 10%-pay-drop shock mode is also supported.
+- **Quick input:** `Monthly take-home pay`, `Monthly Living Bills`, `Existing Loan EMIs`; Indian formatting and `-₹1,000` / `+₹1,000` steppers. `Include Planned Savings` is off/separate by default with: *"Kept separate because you can pause savings in an emergency, but you cannot pause an EMI."*
+- **FOIR meter:** mint/amber/danger status pills: `Safe Zone (…% of take-home pay)`, `Tight Buffer (…% of take-home pay)`, `Danger Zone (…% of take-home pay — High EMI Bounce Risk)`. At zero take-home pay FOIR is undefined: neutral dash, danger label, no fabricated 0%.
+- **Three survival cards:** `Planned Month`, `Usual Month` (editable everyday-small-spend buffer, default 15% of living bills, range 0–30%), `Tough Month` (`₹5,000 Emergency` or `10% Pay Drop`). The shock card uses `--shock-tint` and warns about EMI bounce/CIBIL. The buffer is a displayed assumption, not a hidden constant.
 - **Stress sandbox:** inside `--sandbox`, `Income Change` `-20%` to `+20%`, `Unexpected Monthly Expense` `₹0` to `₹15,000`, with presets `Bike Repair ₹3k`, `Medical ₹5k`, `Festival ₹8k`. All three cards update live.
 
 ---
@@ -122,8 +122,9 @@ The dark panel becomes the compact hero; on mobile it is `358×292` at `x=16, y=
 
 Shown only when triggered, at the bottom of Screen 2:
 - **WhatsApp negotiation card:** polite pre-written copy using the user's exact rupee figures; `Copy Message` and `Open in WhatsApp`.
-- **Government credit escape hatch:** shown only when True APR > 15% or FOIR is amber/red. Question: *"This loan costs ₹… extra. What do you need the money for?"* with pills `Business / Shop`, `Street Vending`, `Home Repair`, `Personal`. `Personal` collapses the card; the other choices show two Yes/No toggles and exact EMI savings across **PM Mudra, PMEGP, PM SVANidhi and PMAY**.
-- **Family verdict card:** `🔊 Listen in Hindi` / `ಕನ್ನಡ` / `தமிழ்` inline 20-second player, and `Share Verdict Image` that hides exact salary and shows only `Cash in Hand`, `Total Interest`, `Safety Rating`.
+- **Government credit escape hatch:** shown only when True APR > 15% or FOIR is amber/red. Question: *"This loan costs ₹… extra. What do you need the money for?"* with pills `Business / Shop`, `Street Vending`, `Home Repair`, `Personal`. `Personal` collapses the card; the other choices show screening answers (new activity, official document, annual household income band, urban/rural location) and exact EMI savings across **PM Mudra, PMEGP, PM SVANidhi and PMAY**. Published income ceilings, PMEGP rural margin money and PM SVANidhi urban coverage change the status to `Official conditions to verify`; the card never says eligible or approved.
+- **Language selector:** compact header control for English, हिन्दी, ಕನ್ನಡ and தமிழ். Core financial labels and explanatory copy are translated; FOIR, EMI, True APR and scheme names stay recognisable, and all figures remain in ₹. The choice persists locally.
+- **Family verdict card:** `🔊 Listen in Hindi` / `ಕನ್ನಡ` / `தமிழ்` inline 20-second player, and `Share Verdict Image` that hides exact take-home pay and shows only `Cash in Hand`, `Total Interest`, `Safety Rating`.
 
 ---
 
@@ -138,7 +139,7 @@ Shown only when triggered, at the bottom of Screen 2:
 
 ## 8. Trust, Privacy & Accessibility Guardrails
 
-- Client-side PII scrubber runs in-browser before any network call; the privacy pill reflects only real checks. Raw uploads auto-delete; shared verdict images hide exact salary.
+- Client-side PII scrubber runs in-browser before any network call; the privacy pill reflects only real checks. Raw uploads auto-delete; shared verdict images hide exact take-home pay.
 - Only `extracted_uncertain` fields are amber and require one-tap confirmation; user-typed and confident fields never gate math. Itemisation never gates APR. Calculation is blocked only by unknown/invalid principal, EMI or tenure.
 - Sample figures are labelled until explicitly cleared; no unlabelled sample remains after edits.
 - Jargon tooltips for `APR`, `FOIR`, `Cooling-Off Period` and `Foreclosure` use the user's own numbers.

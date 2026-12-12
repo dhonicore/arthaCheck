@@ -36,6 +36,7 @@
       },
       "expected": {
         "apr": 23.74240360222757,
+        "eay": 26.504261187645707,
         "apr1d": 23.7,
         "netCash": 94800,
         "totalPayback": 120000,
@@ -52,7 +53,8 @@
         "tenure": 24
       },
       "expected": {
-        "apr": 18.15701276063919
+        "apr": 18.15701276063919,
+        "eay": 19.746901350001078
       }
     },
     {
@@ -64,7 +66,8 @@
         "tenure": 24
       },
       "expected": {
-        "apr": 0
+        "apr": 0,
+        "eay": 0.0
       }
     },
     {
@@ -76,7 +79,8 @@
         "tenure": 24
       },
       "expected": {
-        "apr": 64.27038861438632
+        "apr": 64.27038861438632,
+        "eay": 87.02714357982542
       }
     },
     {
@@ -132,22 +136,22 @@
         {
           "foir": 39.900000000000006,
           "zone": "safe",
-          "label": "Safe Zone (39.9% of salary)"
+          "label": "Safe Zone (39.9% of take-home pay)"
         },
         {
           "foir": 40,
           "zone": "caution",
-          "label": "Tight Buffer (40% of salary)"
+          "label": "Tight Buffer (40% of take-home pay)"
         },
         {
           "foir": 50,
           "zone": "caution",
-          "label": "Tight Buffer (50% of salary)"
+          "label": "Tight Buffer (50% of take-home pay)"
         },
         {
           "foir": 50.1,
           "zone": "danger",
-          "label": "Danger Zone (50.1% of salary — High EMI Bounce Risk)"
+          "label": "Danger Zone (50.1% of take-home pay — High EMI Bounce Risk)"
         }
       ]
     },
@@ -230,7 +234,7 @@
       },
       "expected": {
         "incomeMissing": true,
-        "foir": 0,
+        "foir": null,
         "zone": "danger",
         "label": "Danger Zone (income missing — High EMI Bounce Risk)"
       }
@@ -238,11 +242,13 @@
     {
       "id": "save-instead",
       "inputs": {
-        "principal": 80000,
+        "principal": 100000,
+        "deductions": 5200,
         "emi": 5000
       },
       "expected": {
-        "months": 16,
+        "target": 94800,
+        "months": 19,
         "boundaryAt100000": 20
       }
     },
@@ -251,7 +257,9 @@
       "inputs": {
         "principal": 100000,
         "tenure": 24,
-        "apr": 23.7
+        "apr": 23.7,
+        "annualIncome": 900000,
+        "area": "urban"
       },
       "expected": {
         "business": [

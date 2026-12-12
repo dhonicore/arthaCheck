@@ -32,6 +32,6 @@ The endpoint URL and authentication method were correct; no SDK replacement was 
 {"status": "PASS", "model": "gemini-3.5-flash-lite", "fields_returned": ["advertised_rate", "bundled_insurance", "deductions", "emi", "other_charges", "principal", "processing_fee", "stamp_duty", "tenure"], "semantic_flags": 4, "pii_sent": false}
 ```
 
-The synthetic document includes insurance, penal-interest and cooling-off clauses; the live model returned four semantic flags. No key value was printed.
+The synthetic document includes insurance, penal-interest and cooling-off clauses; the live model returned four semantic flags. `pii_sent: false` records what that script asserted about the request body — it is **not** proof that every identifier was removed, because pattern-based redaction cannot guarantee completeness.
 
 Command: `cd backend && .venv/bin/python scripts/verify_gemini_live.py` (real API, synthetic fictional KFS text). No key value was printed.

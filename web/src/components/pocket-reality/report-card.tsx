@@ -42,7 +42,7 @@ export function ReportCard({ input }: { input: AuditReportInput }) {
     }
     try {
       downloadTextFile("arthacheck-audit-summary.txt", text);
-      setStatus("Download started — check your downloads folder. The file carries no salary, identifiers or raw documents.");
+      setStatus("Download started — check your downloads folder. The file carries no take-home pay, identifiers or raw documents.");
       setSaved(true);
     } catch {
       setStatus("The download could not be started on this device.");
@@ -65,7 +65,7 @@ export function ReportCard({ input }: { input: AuditReportInput }) {
       </h2>
       <p className="mt-1 text-[13px] leading-relaxed text-muted-ink">
         Verified figures, True APR, fee breakdown, findings with evidence and lender questions.
-        Generated on this device with no extra network calls — no salary, identifiers or raw
+        Generated on this device with no extra network calls — no take-home pay, identifiers or raw
         documents included.
       </p>
 

@@ -16,6 +16,7 @@ export type SchemeId = "pm_mudra" | "pmegp" | "pm_svanidhi" | "pmay_u2";
 export type LoanPurpose = "business" | "vending" | "home" | "personal";
 export type YesNo = "yes" | "no";
 export type SchemeStatus = "worth_checking" | "check_conditions" | "not_for_this_purpose";
+export type SchemeArea = "urban" | "rural" | "not_sure";
 
 export const LOAN_PURPOSE_OPTIONS: readonly { id: LoanPurpose; label: string }[] = [
   { id: "business", label: "Business / Shop" },
@@ -141,6 +142,9 @@ export interface SchemeComparisonInput {
   purpose: LoanPurpose;
   newActivity: YesNo;
   hasOfficialDocument: YesNo;
+  /** Household income in rupees; used only for published scheme ceilings. */
+  annualIncome?: number | null;
+  area?: SchemeArea;
 }
 
 export interface SchemeComparisonRow {
@@ -153,6 +157,17 @@ export interface SchemeComparisonRow {
   /** Exact rupee difference at the same disclosed reference rate. */
   monthlySaving: number | null;
   assumption: string | null;
+}
+
+function benefitFor(scheme: SchemeFact, input: SchemeComparisonInput): SchemeFact["benefit"] {
+  if (scheme.id === "pmegp" && input.area === "rural") {
+    return {
+      kind: "principal_subsidy",
+      share: 0.25,
+      label: "25% general-category margin money (rural) of project cost",
+    };
+  }
+  return scheme.benefit;
 }
 
 function applicability(
@@ -177,6 +192,27 @@ function applicability(
       reason: "PMEGP guidance is for new units; existing subsidy-availed units are excluded.",
     };
   }
+  if (scheme.id === "pmay_u2" && input.annualIncome != null && input.annualIncome > 900_000) {
+    return {
+      status: "check_conditions",
+      reason:
+        "Published PMAY-U 2.0 household income ceiling is ₹9 lakh; verify the current guideline before applying.",
+    };
+  }
+  if (scheme.id === "pmay_u2" && input.annualIncome == null) {
+    return {
+      status: "check_conditions",
+      reason:
+        "PMAY-U 2.0 has a ₹9 lakh household-income ceiling; confirm your income band in the official guidelines.",
+    };
+  }
+  if (scheme.id === "pm_svanidhi" && input.area === "rural") {
+    return {
+      status: "check_conditions",
+      reason:
+        "PM SVANidhi is administered through notified urban local bodies; verify that your location is covered.",
+    };
+  }
   return {
     status: "worth_checking",
     reason: "Published purpose matches. Official documents and lender decision still decide any outcome.",
@@ -195,6 +231,7 @@ export function compareSchemes(input: SchemeComparisonInput): SchemeComparisonRo
 
   return GOVERNMENT_SCHEMES.map((scheme) => {
     const { status, reason } = applicability(scheme, input);
+    const benefit = benefitFor(scheme, input);
     const cap = scheme.comparisonCap ?? Number.MAX_SAFE_INTEGER;
     const comparisonPrincipal = principal === null ? null : Math.min(principal, cap);
 
@@ -221,23 +258,23 @@ export function compareSchemes(input: SchemeComparisonInput): SchemeComparisonRo
 
     const baselineEmi = emiForRate(comparisonPrincipal, referenceRate, months);
 
-    if (scheme.benefit.kind === "none") {
+    if (benefit.kind === "none") {
       referenceEmi = baselineEmi;
       monthlySaving = 0;
       assumption =
         "No scheme-wide rate subsidy is published; the lender sets the rate. ₹0 is the verified benefit from official terms, not an offered rate.";
-    } else if (scheme.benefit.kind === "principal_subsidy") {
-      const subsidisedPrincipal = Math.round(comparisonPrincipal * (1 - scheme.benefit.share));
+    } else if (benefit.kind === "principal_subsidy") {
+      const subsidisedPrincipal = Math.round(comparisonPrincipal * (1 - benefit.share));
       referenceEmi = emiForRate(subsidisedPrincipal, referenceRate, months);
       monthlySaving =
         baselineEmi !== null && referenceEmi !== null ? Math.max(0, baselineEmi - referenceEmi) : null;
-      assumption = `Uses this loan's True APR (${referenceRate.toFixed(1)}%) as a common reference rate and the official ${scheme.benefit.label}. Not an offer.`;
+      assumption = `Uses this loan's True APR (${referenceRate.toFixed(1)}%) as a common reference rate and the official ${benefit.label}. Not an offer.`;
     } else {
-      const subsidisedRate = Math.max(0, referenceRate - scheme.benefit.points);
+      const subsidisedRate = Math.max(0, referenceRate - benefit.points);
       referenceEmi = emiForRate(comparisonPrincipal, subsidisedRate, months);
       monthlySaving =
         baselineEmi !== null && referenceEmi !== null ? Math.max(0, baselineEmi - referenceEmi) : null;
-      assumption = `Uses this loan's True APR (${referenceRate.toFixed(1)}%) as a common reference rate less the official ${scheme.benefit.label}, credited only on timely repayment. Not an offer.`;
+      assumption = `Uses this loan's True APR (${referenceRate.toFixed(1)}%) as a common reference rate less the official ${benefit.label}, credited only on timely repayment. Not an offer.`;
     }
 
     return {

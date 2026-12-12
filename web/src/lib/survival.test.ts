@@ -50,6 +50,35 @@ describe("M5 cashflow survival & FOIR deterministic engine", () => {
     expect(withSavings.foir).toBeCloseTo(20, 5);
   });
 
+  it("uses an editable usual-month buffer instead of a hidden 15% constant", () => {
+    const base = calculateSurvival({
+      salary: 40_000,
+      expenses: 24_000,
+      existingEmis: 3_000,
+      newEmi: 5_000,
+    });
+    const zero = calculateSurvival({
+      salary: 40_000,
+      expenses: 24_000,
+      existingEmis: 3_000,
+      newEmi: 5_000,
+      realWorldBufferPercent: 0,
+    });
+    const high = calculateSurvival({
+      salary: 40_000,
+      expenses: 24_000,
+      existingEmis: 3_000,
+      newEmi: 5_000,
+      realWorldBufferPercent: 30,
+    });
+    expect(base.realWorldBufferPercent).toBe(15);
+    expect(base.upiLeakage).toBe(3_600);
+    expect(zero.upiLeakage).toBe(0);
+    expect(high.upiLeakage).toBe(7_200);
+    expect(base.plannedSurplus).toBe(zero.plannedSurplus);
+    expect(base.realWorldSurplus).toBeGreaterThan(high.realWorldSurplus);
+  });
+
   it("matches the spec golden vector when planned savings of ₹4,000 are included (AC-M5.3)", () => {
     const result = calculateSurvival({
       salary: 40_000,
@@ -113,17 +142,21 @@ describe("M5 cashflow survival & FOIR deterministic engine", () => {
     expect(classifyFoirZone(50)).toBe("caution");
     expect(classifyFoirZone(50.1)).toBe("danger");
     expect(classifyFoirZone(55)).toBe("danger");
+    expect(classifyFoirZone(null)).toBe("danger");
+    expect(formatFoirStatusLabel(null)).toBe(
+      "Danger Zone (income missing — High EMI Bounce Risk)",
+    );
 
-    expect(formatFoirStatusLabel(20)).toBe("Safe Zone (20% of salary)");
-    expect(formatFoirStatusLabel(39.9)).toBe("Safe Zone (39.9% of salary)");
-    expect(formatFoirStatusLabel(40)).toBe("Tight Buffer (40% of salary)");
-    expect(formatFoirStatusLabel(45)).toBe("Tight Buffer (45% of salary)");
-    expect(formatFoirStatusLabel(50)).toBe("Tight Buffer (50% of salary)");
+    expect(formatFoirStatusLabel(20)).toBe("Safe Zone (20% of take-home pay)");
+    expect(formatFoirStatusLabel(39.9)).toBe("Safe Zone (39.9% of take-home pay)");
+    expect(formatFoirStatusLabel(40)).toBe("Tight Buffer (40% of take-home pay)");
+    expect(formatFoirStatusLabel(45)).toBe("Tight Buffer (45% of take-home pay)");
+    expect(formatFoirStatusLabel(50)).toBe("Tight Buffer (50% of take-home pay)");
     expect(formatFoirStatusLabel(50.1)).toBe(
-      "Danger Zone (50.1% of salary — High EMI Bounce Risk)",
+      "Danger Zone (50.1% of take-home pay — High EMI Bounce Risk)",
     );
     expect(formatFoirStatusLabel(55)).toBe(
-      "Danger Zone (55% of salary — High EMI Bounce Risk)",
+      "Danger Zone (55% of take-home pay — High EMI Bounce Risk)",
     );
   });
 
@@ -169,7 +202,7 @@ describe("M5 cashflow survival & FOIR deterministic engine", () => {
     });
     // FOIR divides by take-home pay: at zero income it is undefined, never 100%.
     expect(zeroSalary.incomeMissing).toBe(true);
-    expect(zeroSalary.foir).toBe(0);
+    expect(zeroSalary.foir).toBeNull();
     expect(zeroSalary.foirZone).toBe("danger");
     expect(zeroSalary.foirStatusLabel).toBe(
       "Danger Zone (income missing — High EMI Bounce Risk)",

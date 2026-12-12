@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Literal
 
 from app.services.rounding import GST_RATE, format_percent_1, round_half_up
 
@@ -40,6 +41,39 @@ class AprResult:
     message: str | None = None
 
 
+APR_RECONCILIATION_TOLERANCE_POINTS = 0.25
+
+
+@dataclass(frozen=True)
+class AprReconciliation:
+    """Stated rate vs the APR computed from actual cash flows.
+
+    The comparison is only meaningful when the computed APR uses the same
+    cash-flow basis as the stated rate. Upfront deductions change that basis,
+    so a fee-inclusive APR is reported as not comparable instead of being
+    called a mismatch.
+    """
+
+    status: Literal["matches", "differs", "cannot_compare"]
+    stated_apr: float | None
+    computed_apr: float | None
+    difference_points: float | None
+    tolerance_points: float
+    detail: str
+
+
+@dataclass(frozen=True)
+class FlatRatePattern:
+    """A quote whose total interest matches flat-rate arithmetic."""
+
+    detected: bool
+    stated_apr: float | None
+    flat_interest: int | None
+    actual_interest: int | None
+    equivalent_reducing_apr: float | None
+    detail: str
+
+
 @dataclass(frozen=True)
 class LoanResult:
     principal: int
@@ -48,6 +82,7 @@ class LoanResult:
     total_payback: int
     total_interest_and_fees: int
     true_apr: float | None
+    effective_annual_yield: float | None
     apr_error: str | None
     tenure: int
     emi: int
@@ -159,6 +194,141 @@ def solve_true_apr(
     return AprResult(True, apr=apr)
 
 
+def effective_annual_yield(apr_percent: float | None) -> float | None:
+    """Compounded annual yield of the monthly IRR.
+
+    RBI KFS Annex B defines APR as the monthly IRR x 12 (a nominal
+    annualisation). This helper exposes the separately compounded figure so
+    the UI never presents the nominal number as an effective yield.
+    """
+    if apr_percent is None or not math.isfinite(apr_percent) or apr_percent < 0:
+        return None
+    monthly_rate = apr_percent / 100 / 12
+    return (math.pow(1 + monthly_rate, 12) - 1) * 100
+
+
+def reconcile_stated_apr(
+    stated_apr: float | None,
+    principal: int,
+    emi: int,
+    tenure: int,
+    deductions: int = 0,
+    *,
+    tolerance_points: float = APR_RECONCILIATION_TOLERANCE_POINTS,
+) -> AprReconciliation:
+    """Compare a disclosed rate with the APR implied by the actual cash flows.
+
+    Tolerance is 0.25 percentage points. That is wide enough for the usual
+    one-decimal rounding of a KFS rate and for whole-rupee EMI rounding, but
+    far narrower than the gap a flat-rate quote produces. No legal conclusion
+    is drawn: a difference is a prompt to verify the rate basis.
+    """
+    solved = solve_true_apr(principal, emi, tenure, deductions)
+    computed = solved.apr if solved.ok else None
+    if stated_apr is None or computed is None:
+        return AprReconciliation(
+            "cannot_compare",
+            stated_apr,
+            computed,
+            None,
+            tolerance_points,
+            "A stated rate and a computable APR are both needed before the two can be compared.",
+        )
+    if deductions > 0:
+        return AprReconciliation(
+            "cannot_compare",
+            stated_apr,
+            computed,
+            None,
+            tolerance_points,
+            f"The computed APR includes ₹{deductions:,} of upfront deductions, so it is not on the same "
+            "cash-flow basis as the stated rate. Compare the KFS APR, not the headline rate.",
+        )
+    difference = computed - stated_apr
+    if abs(difference) <= tolerance_points:
+        return AprReconciliation(
+            "matches",
+            stated_apr,
+            computed,
+            difference,
+            tolerance_points,
+            f"The stated rate and the APR from the actual EMI cash flows agree within "
+            f"{tolerance_points:.2f} percentage points.",
+        )
+    return AprReconciliation(
+        "differs",
+        stated_apr,
+        computed,
+        difference,
+        tolerance_points,
+        f"The stated rate is {stated_apr:.2f}% but the actual EMI cash flows imply {computed:.2f}% — "
+        f"a difference of {abs(difference):.2f} percentage points. Verify the rate basis and fee treatment.",
+    )
+
+
+def detect_flat_rate(
+    stated_apr: float | None,
+    principal: int,
+    emi: int,
+    tenure: int,
+    deductions: int = 0,
+) -> FlatRatePattern:
+    """Detect a flat-rate quote from the actual EMI cash flows.
+
+    A flat-rate loan charges interest on the original principal for the whole
+    tenure, so total interest is close to ``principal × rate × tenure/12``.
+    A reducing-balance loan charges materially less. Detection is arithmetic,
+    not a legal finding; the equivalent reducing-balance APR is the IRR of the
+    actual cash flows.
+    """
+    if stated_apr is None or stated_apr <= 0 or principal <= 0 or emi <= 0 or tenure < 2:
+        return FlatRatePattern(
+            False,
+            stated_apr,
+            None,
+            None,
+            None,
+            "Not enough rate and repayment data to test for a flat-rate quote.",
+        )
+    flat_interest = round_half_up(principal * (stated_apr / 100) * (tenure / 12))
+    actual_interest = emi * tenure - principal
+    if actual_interest <= 0:
+        return FlatRatePattern(
+            False,
+            stated_apr,
+            flat_interest,
+            actual_interest,
+            None,
+            "The repayments do not include positive interest, so a flat-rate pattern cannot be tested.",
+        )
+    # Whole-rupee EMI rounding can shift total interest by a few rupees per
+    # instalment, so allow one rupee per month on top of the 0.1% band.
+    tolerance = max(1, round_half_up(0.001 * max(flat_interest, actual_interest)), tenure)
+    detected = abs(flat_interest - actual_interest) <= tolerance
+    solved = solve_true_apr(principal, emi, tenure, deductions)
+    equivalent = solved.apr if solved.ok else None
+    if not detected:
+        return FlatRatePattern(
+            False,
+            stated_apr,
+            flat_interest,
+            actual_interest,
+            equivalent,
+            "The total interest does not match flat-rate arithmetic.",
+        )
+    return FlatRatePattern(
+        True,
+        stated_apr,
+        flat_interest,
+        actual_interest,
+        equivalent,
+        f"The total interest (₹{actual_interest:,}) matches a flat-rate quote at {stated_apr:.2f}% "
+        f"(₹{flat_interest:,}). The equivalent reducing-balance APR from the actual cash flows is "
+        f"{equivalent:.2f}%." if equivalent is not None else
+        f"The total interest (₹{actual_interest:,}) matches a flat-rate quote at {stated_apr:.2f}%.",
+    )
+
+
 def emi_for_rate(principal: int, annual_percent: float, months: int) -> int | None:
     """EMI at a nominal annual rate; 0% amortises evenly. Whole-rupee output."""
     if principal <= 0 or months <= 0 or not math.isfinite(annual_percent) or annual_percent < 0:
@@ -192,6 +362,7 @@ def calculate_loan(
         total_payback=total_payback,
         total_interest_and_fees=interest_and_fees,
         true_apr=solved.apr if solved.ok else None,
+        effective_annual_yield=effective_annual_yield(solved.apr if solved.ok else None),
         apr_error=solved.error_code,
         tenure=tenure,
         emi=emi,

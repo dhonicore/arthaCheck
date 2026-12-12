@@ -109,7 +109,11 @@ No confirmed critical/high vulnerability in the production runtime remains after
 - `GeminiClient` redacts the key with `[REDACTED-KEY]` in error messages.
 
 ### PII / logging / retention
-- Client `pii-scrubber.ts` strips PAN, Aadhaar, Phone, Account, Name before network transmission; server `pii.py` repeats the scrub defensively before Gemini.
+- Client `pii-scrubber.ts` and server `pii.py` implement the same label-anchored/contextual contract for name, PAN, Aadhaar, phone, email, address, PIN, DOB, account, IFSC, card, passport, voter ID, driving licence and customer/loan identifiers. Both return masked text plus `residual_categories` and `safe_to_transmit`; a residual identifier, scrubber exception or missing redaction blocks the external request.
+- Redaction is pattern/context based, **not guaranteed anonymisation**. Names without a recognizable label, split identifiers, unusual address formats and OCR errors can be missed. The UI states this and keeps manual entry available.
+- The server re-scrubs all document text and spans before Gemini, and sends only an allowlisted financial/clause excerpt; if no allowlisted row exists, no semantic call is made.
+- The locally redacted image can still contain unredacted pixels if local OCR fails to locate a span. The UI refuses the image when detected text cannot be mapped to a box; the server cannot verify pixels and says so instead of claiming verification.
+- `pii_sent: false` in an audit record is a statement about the request body, **not proof** that every residual identifier was absent. Privacy regression tests assert the actual outbound payload for known patterns and fail-closed paths; they are not a completeness proof.
 - No `console.log`/`print` of document text, fields, or keys found in source.
 - Raw uploads are held in memory and never written to disk; `raw_upload_deleted` is `True` by construction.
 - `web/src/lib/audit-session.ts` stores only already-sanitized merged audit JSON in `sessionStorage`, never raw uploads/images.
@@ -168,6 +172,31 @@ No confirmed critical/high vulnerability in the production runtime remains after
 8. Hosted Vercel frontend URL is unavailable; hosted frontend, real Vercel headers, CORS with the real origin, and provider dashboards were not verified from this workspace.
 9. `render.yaml` pins `GEMINI_MODEL=gemini-3.5-flash-lite`, `TRUSTED_PROXY_CIDRS=[]`, and the new AI limits, but this branch is not deployed. ASSUMED: live Render/Vercel dashboards may override or lag behind repo config. Before deployment, verify all dashboard env vars, `CORS_ORIGINS`, `BACKEND_API_URL`, secrets with `sync: false`, provider quotas/budgets, and RLS.
 10. Rollback: Vercel **Deployments → Promote to Production** on a previous deployment; Render **Deploy → rollback** to a previous build.
+
+
+## 2026-12-11 hardening addendum — VERIFIED locally
+
+This addendum records the privacy/finance/reliability hardening pass. It does not replace the audit above; it updates the affected claims.
+
+### Privacy and data flow
+- Client and server scrubbers now share an expanded category set: PAN, Aadhaar, phone, email, account, IFSC, card, passport, voter ID, driving licence, customer/loan ID, name, address/PIN and DOB. Both return `residual_categories` and `safe_to_transmit`; a residual identifier, scrubber exception or missing redaction blocks the external request.
+- `web/src/lib/audit-handoff.ts` is the single browser decision point for upload and paste. Empty text, residual PII or a scrubber exception returns `safe: false`; the UI offers manual entry or a redacted paste instead of sending.
+- The server re-scrubs all text and PDF spans before any Gemini call. The dev-only `pdf_base64` path is scrubbed; production still rejects raw PDF bytes. Gemini receives only a bounded allowlisted financial/clause excerpt (`backend/app/services/llm_excerpt.py`); no allowlisted row means no AI call.
+- Image redaction refuses to send when detected PII cannot be mapped to an OCR box or residual PII remains. The server states that it cannot verify pixel-level redaction.
+- `pii_sent: false` remains a request-body statement, not proof of anonymisation. `backend/tests/test_privacy_hardening.py` and `web/src/lib/audit-handoff.test.ts` inspect actual outbound payloads and fail-closed paths; they are not a completeness proof.
+
+### Rate limits and abuse controls
+- The in-process sliding-window and AI-budget limiters remain per application instance. `backend/tests/test_rate_limit_concurrency.py` verifies that the window and concurrency caps are atomic under concurrent requests.
+- No Redis or paid shared store was added: there is no demonstrated multi-instance need, and the existing Render deployment is single-instance. If Render scales horizontally, move the counters to a shared atomic store before treating them as a hard cap.
+
+### Extraction cross-checks
+- `backend/app/services/audit.py::_cross_check_extraction` recomputes the EMI from principal, tenure and stated rate. A disagreement beyond whole-rupee rounding downgrades the conflicting fields to `verify` and adds a plain-language note; Gemini confidence alone never releases the math gate.
+- The APR reconciliation and flat-rate checks are deterministic and cite RBI KFS Annex B. They are prompts to verify, not legal findings.
+
+### Local verification
+- Backend: `pytest -q` (see the final hardening report for the exact count).
+- Frontend: `npm test`, `npm run typecheck` (the baseline `LayoutProps` error was fixed by typing the layout children explicitly).
+- Latency: `backend/scripts/benchmark_latency.py` records cold/warm finance and audit-orchestration timings without network or a live model.
 
 ## Production security readiness
 No confirmed critical/high production-runtime vulnerability blocks review. The production npm audit and Python `pip-audit` are clean; Gemini abuse controls, deterministic fallback, bounded concurrency/retries, per-attempt AI budget accounting, verified-proxy-boundary IP handling, production restriction of server-side native PDF ingestion, PDF resource guards, CSP, and regression tests were implemented and verified locally. Readiness is conditional on the deployment requirements above: merge after review, redeploy Render/Vercel, verify dashboard env/provider quotas, and smoke-test the hosted frontend. No merge or deploy is performed in this change.

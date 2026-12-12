@@ -30,6 +30,35 @@ describe("digital PDF extraction and clause citation regression", () => {
     expect(lines.every((line) => line.length < 200)).toBe(true);
   });
 
+  it("matches quotes across PDF items with or without trailing spaces", () => {
+    const viewport = { transform: [1, 0, 0, -1, 0, 842], scale: 1, width: 595, height: 842 };
+    const make = (str: string, x: number) => ({
+      str,
+      transform: [1, 0, 0, 1, x, 700],
+      width: 40,
+      height: 10,
+    });
+    const quote = "The loan cannot be cancelled after disbursement.";
+
+    const spaced = findClauseBox(
+      pdf,
+      [make("The loan ", 10), make("cannot be cancelled ", 60), make("after disbursement.", 160)],
+      viewport,
+      quote,
+    );
+    const unspaced = findClauseBox(
+      pdf,
+      [make("The loan", 10), make("cannot be cancelled", 60), make("after disbursement.", 160)],
+      viewport,
+      quote,
+    );
+    expect(spaced).not.toBeNull();
+    expect(unspaced).not.toBeNull();
+    expect(spaced!.width).toBeGreaterThan(100);
+    expect(unspaced!.width).toBeGreaterThan(100);
+    expect(findClauseBox(pdf, [make("Different", 10)], viewport, quote)).toBeNull();
+  });
+
   it("locates a clause quote in the rendered PDF for highlighting", async () => {
     pdf.GlobalWorkerOptions.workerSrc = new URL(
       "pdfjs-dist/build/pdf.worker.min.mjs",

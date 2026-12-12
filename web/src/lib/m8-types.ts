@@ -92,6 +92,7 @@ export interface BackendLoanResult {
   total_payback: number;
   total_interest_and_fees: number;
   true_apr: number | null;
+  effective_annual_yield: number | null;
   apr_error: string | null;
   tenure: number;
   emi: number;
@@ -110,13 +111,15 @@ export interface BackendSurvivalResult {
   savings_applied: number;
   include_planned_savings: boolean;
   upi_leakage: number;
+  real_world_buffer_percent: number;
   unexpected_expense: number;
   shock_mode: "emergency_5000" | "pay_drop_10";
   shock_buffer: number;
   income_missing: boolean;
-  foir: number;
+  foir: number | null;
   foir_zone: "safe" | "caution" | "danger";
   foir_status_label: string;
+  affordability_amount: number;
   planned_surplus: number;
   real_world_surplus: number;
   shock_surplus: number;
@@ -155,7 +158,13 @@ export interface AuditResponse {
   needs_verification: string[];
   math_ready: boolean;
   finance: FinanceResponse | null;
-  pii_scrub: { performed: boolean; categories: string[]; note: string };
+  pii_scrub: {
+    performed: boolean;
+    categories: string[];
+    residual_categories?: string[];
+    safe_to_transmit?: boolean;
+    note: string;
+  };
   raw_upload_deleted: boolean;
   ai_status: "semantic_complete" | "semantic_unavailable" | "semantic_failed";
   notes: string[];

@@ -22,6 +22,31 @@ function normalize(value: string): string {
   return value.replace(/[’]/g, "'").replace(/\s+/g, " ").trim();
 }
 
+interface NormalizedStream {
+  text: string;
+  /** Item index for every character in `text`. */
+  owners: number[];
+}
+
+function buildStream(
+  items: Array<{ str: string }>,
+  separateItems: boolean,
+): NormalizedStream {
+  let text = "";
+  const owners: number[] = [];
+  items.forEach((item, index) => {
+    const normalized = normalize(item.str);
+    if (!normalized) return;
+    if (separateItems && text && !text.endsWith(" ") && !normalized.startsWith(" ")) {
+      text += " ";
+      owners.push(index);
+    }
+    text += normalized;
+    for (let offset = 0; offset < normalized.length; offset += 1) owners.push(index);
+  });
+  return { text, owners };
+}
+
 export function findClauseBox(
   pdf: PdfModule,
   items: Array<{ str: string; transform: number[]; width: number; height: number }>,
@@ -30,25 +55,23 @@ export function findClauseBox(
   page = 1,
 ): ClauseBox | null {
   const wanted = normalize(quote);
-  const joined = normalize(items.map((item) => item.str).join(""));
-  const index = joined.indexOf(wanted);
-  if (index < 0) return null;
+  if (!wanted) return null;
 
-  let consumed = 0;
-  const matched: typeof items = [];
-  for (const item of items) {
-    const text = normalize(item.str);
-    if (!text) continue;
-    if (consumed + text.length <= index) {
-      consumed += text.length;
-      continue;
-    }
-    matched.push(item);
-    consumed += text.length;
-    if (consumed >= index + wanted.length) break;
+  // PDF text items do not reliably carry spaces. Try a boundary-separated
+  // stream first (the common case) and a raw concatenation second (kerning
+  // splits inside a word). The owner map makes the match independent of
+  // per-item whitespace collapsing, which the previous index arithmetic was not.
+  let matchedIndices: Set<number> | null = null;
+  for (const separate of [true, false]) {
+    const stream = buildStream(items, separate);
+    const index = stream.text.indexOf(wanted);
+    if (index < 0) continue;
+    matchedIndices = new Set(stream.owners.slice(index, index + wanted.length));
+    break;
   }
-  if (matched.length === 0) return null;
+  if (!matchedIndices || matchedIndices.size === 0) return null;
 
+  const matched = items.filter((_item, index) => matchedIndices.has(index));
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
@@ -260,6 +283,9 @@ export function ClauseViewer({ target, file, sourceLabel, onClose }: ClauseViewe
           <p className="mb-3 text-[11px] text-muted-ink">
             {sourceName}
             {!quoteOnly && <> · page {target.clauseBox?.page ?? 1}</>}
+            {evidenceMode === "pdf" && (
+              <> · matched locally with PDF.js; the PDF was not uploaded</>
+            )}
           </p>
 
           {quoteOnly ? (

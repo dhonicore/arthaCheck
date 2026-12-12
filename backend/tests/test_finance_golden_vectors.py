@@ -14,6 +14,7 @@ import pytest
 from app.services.loan_math import (
     DeductionBreakdown,
     calculate_loan,
+    effective_annual_yield,
     emi_for_rate,
     net_disbursal,
     solve_true_apr,
@@ -95,6 +96,17 @@ def test_true_apr_vectors(vector_id: str) -> None:
     solved = solve_true_apr(inputs["principal"], inputs["emi"], inputs["tenure"], inputs["deductions"])
     assert solved.ok is True
     assert solved.apr == pytest.approx(vector["expected"]["apr"], rel=0, abs=1e-7)
+    assert effective_annual_yield(solved.apr) == pytest.approx(
+        vector["expected"]["eay"], rel=0, abs=1e-7
+    )
+
+
+def test_rbi_annex_b_worked_example() -> None:
+    """RBI Annex B: 20,000 principal, 24 x 969.73, 400 fee, monthly IRR x 12 = 17.07%."""
+    solved = solve_true_apr(20_000, 969.73, 24, 400)
+    assert solved.ok is True
+    assert solved.apr == pytest.approx(17.07, abs=0.005)
+    assert effective_annual_yield(solved.apr) == pytest.approx(18.47, abs=0.01)
 
 
 def test_sample_loan_full_result_vector() -> None:
@@ -111,6 +123,7 @@ def test_sample_loan_full_result_vector() -> None:
     assert result.total_payback == expected["totalPayback"]
     assert result.total_interest_and_fees == expected["totalInterestAndFees"]
     assert result.true_apr == pytest.approx(expected["apr"], rel=0, abs=1e-7)
+    assert result.effective_annual_yield == pytest.approx(expected["eay"], rel=0, abs=1e-7)
     assert f"{result.true_apr:.1f}" == f"{expected['apr1d']:.1f}"
     from app.services.loan_math import cost_per_hundred
 
@@ -174,10 +187,12 @@ def test_stress_extremes_and_zero_income_vectors() -> None:
 
 
 def test_save_instead_vector() -> None:
-    from app.services.survival_math import months_to_save_for_purchase
+    from app.services.survival_math import months_to_save
 
     vector = vec("save-instead")
-    assert months_to_save_for_purchase(vector["inputs"]["principal"], vector["inputs"]["emi"]) == vector["expected"]["months"]
+    target = vector["inputs"]["principal"] - vector["inputs"]["deductions"]
+    assert target == vector["expected"]["target"]
+    assert months_to_save(target, vector["inputs"]["emi"]) == vector["expected"]["months"]
     # UI hides the module at exactly ₹1L even though the arithmetic is defined.
     assert vector["expected"]["boundaryAt100000"] == 20
 
@@ -193,6 +208,8 @@ def test_scheme_comparison_vectors(purpose: str) -> None:
             purpose=purpose,  # type: ignore[arg-type]
             new_activity="yes",
             has_official_document="yes",
+            annual_income=vector["inputs"]["annualIncome"],
+            area=vector["inputs"]["area"],
         )
     )
     expected_rows = vector["expected"][purpose]

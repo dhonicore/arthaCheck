@@ -28,9 +28,9 @@ This document audits every acceptance criterion in `docs/history/BUILD_PLAN_V2.m
 | M3.5 collapse + spring figures | **PASS** | `AnimatePresence`, `AnimatedFigure`, reduced-motion guard. |
 | M3.6 evidence | **PASS** | `web/artifacts/m3`. |
 | M4.1 four flag families + LLM semantic analysis | **PASS** | Deterministic four-family matcher and hardcoded checks pass; Gemini structured-output semantic audit verified live with a synthetic KFS (`docs/GEMINI_LIVE_FIX.md`, `verify_gemini_live.py = PASS` with `gemini-3.5-flash`). Model/schema fix documented; no key value recorded. |
-| M4.2 three hardcoded RBI checks | **PASS** | `backend/app/services/regulatory.py`: quote validity, cooling-off disclosure, unstated charges; verified citations and tests. |
-| M4.3 `See in PDF` citations incl. scans | **PASS** | PDF.js canvas + precise PyMuPDF boxes; scanned images use local OCR word boxes with normalized overlay (M9 pass3 `06-scan-citation`). |
-| M4.4 3-step checklist | **PASS** | Exact strings at 400/800/1200ms in `scan-offer-tab.tsx`. |
+| M4.2 hardcoded RBI checks | **PASS** | `backend/app/services/regulatory.py`: tenor-dependent quote validity (3 working days for tenor ≥ 7 days, 1 working day for shorter), cooling-off disclosure, unstated charges, APR reconciliation, flat-rate pattern and repayment-structure routing; versioned citations and tests. Missing clauses return `insufficient_info`, never compliance. |
+| M4.3 `See in PDF` citations incl. scans | **PASS** | PDF.js text + local quote-box location; scanned images use local OCR word boxes with normalized overlay (M9 pass3 `06-scan-citation`). The backend PyMuPDF path is dev-only; production rejects raw PDF bytes. |
+| M4.4 3-step checklist | **PASS** | Stages advance on real local read, redaction and audit events; no timer or simulated progress. |
 | M4.5 sticky CTA + context | **PASS** | Actual EMI, 390px thumb reach, `/budget?emi=…` round-trip; `docs/BUILD_LOG_M4.md`. |
 | M4.6 evidence | **PASS** | `web/artifacts/m4`. |
 | M5.1 three fields + separate savings | **PASS** | Savings off by default with exact micro-note; never in EMIs/FOIR. |
@@ -41,7 +41,7 @@ This document audits every acceptance criterion in `docs/history/BUILD_PLAN_V2.m
 | M5.6 shock tint + conditional warning | **PASS (documented deviation)** | `#FEF2F2` + `#DC2626`; certain sentence replaced with conditional simulated-shortfall copy; conflict logged in M5 log and plan §6. |
 | M5.7 evidence | **PASS** | `web/artifacts/m5`. |
 | M6.1 WhatsApp negotiation | **PASS** | Triggered by real findings/fees; copy and clipboard/wa.me verified interactively. |
-| M6.2 save-instead | **PASS** | Strict `<₹1L` boundary; 16-month vector. |
+| M6.2 save-instead | **PASS** | Strict `<₹1L` target boundary; ₹94,800 net-disbursal proxy at ₹5,000/mo = 19 months, labelled as a proxy. |
 | M6.3 govt trigger + Personal | **PASS** | `>15%` APR or amber/red FOIR; Personal collapses card. |
 | M6.4 four-scheme EMI savings | **PARTIAL** | Four sourced schemes, two toggles and exact arithmetic at a disclosed reference rate; no official scheme-wide quote exists. `docs/BUILD_LOG_M6.md`. |
 | M6.5 vernacular audio | **PARTIAL** | Three pills, inline player/transcript, optional provider adapter; no hosted TTS credentials. |
@@ -52,7 +52,7 @@ This document audits every acceptance criterion in `docs/history/BUILD_PLAN_V2.m
 | M7.3 no UI/LLM arithmetic | **PASS** | Screens call `/api/finance/compute`; no LLM arithmetic; TS mirror only a labelled offline fallback with parity tests (resolved in M8). |
 | M7.4 strict Pydantic + confidence | **PASS** | `high`/`verify`, `math_ready`, `gated_fields`, computed signatures; schema endpoint. |
 | M7.5 pytest boundaries | **PASS** | 54 backend tests incl. Hypothesis properties and boundary/convergence cases. |
-| M8.1 in-browser PII scrub | **PASS** | Regex text scrub + OCR word/canvas redaction; 0 raw PII in network bodies across M8/M9 captures. |
+| M8.1 in-browser PII scrub | **PASS (pattern-based)** | Regex/context text scrub + OCR word/canvas redaction. Payload tests assert known identifiers are absent and residual/exception paths fail closed; redaction is not guaranteed anonymisation and the 0-PII claim is not a completeness proof. |
 | M8.2 Tier 1 / Tier 2 ingestion | **PASS** | PyMuPDF/pdfplumber coordinates tested; Gemini structured JSON output verified live with a synthetic document after the model/schema fix (`docs/GEMINI_LIVE_FIX.md`). |
 | M8.3 flags + deterministic checks | **PASS** | Quote, rupee impact, confidence and citation on every flag; checks run alongside semantic path. |
 | M8.4 verify gate | **PASS** | Amber card blocks math until one-tap confirmation; confirmed endpoint recomputes through Python. |
@@ -71,10 +71,10 @@ This document audits every acceptance criterion in `docs/history/BUILD_PLAN_V2.m
 | Flow | Result | Evidence |
 | :--- | :--- | :--- |
 | Manual loan entry → True APR → receipt | PASS | M9 `01/02/02b`; backend engine note; golden APR 23.7%. |
-| Digital PDF ingestion and citation | PASS | M9 `05-digital-citation`; PyMuPDF text + PDF.js highlight. |
-| Scanned KFS ingestion, redaction and highlight | PASS | M9 `06-scan-citation`; local OCR boxes; no raw PII in network. |
-| PII scrubbing and prompt-injection resistance | PASS | M9 `04`; masked PAN/Aadhaar/phone, injection text quoted only as untrusted data, no approval claim. |
-| Gemini extraction and confidence verification | PASS | Mocked contract tests pass and live structured output verified (`docs/GEMINI_LIVE_FIX.md`, `verify_gemini_live.py = PASS`, `gemini-3.5-flash-lite`, `pii_sent: false`); verify gate proven with deterministic extraction. |
+| Digital PDF ingestion and citation | PASS | M9 `05-digital-citation`; browser PDF.js text + local quote-box highlight; the PDF itself is never uploaded. |
+| Scanned KFS ingestion, redaction and highlight | PASS | M9 `06-scan-citation`; local OCR boxes. In the captured run only the locally redacted image and sanitized text were sent; this is pattern-based, not a guarantee that every pixel or identifier was clean. |
+| PII scrubbing and prompt-injection resistance | PASS (pattern-based) | M9 `04`; masked PAN/Aadhaar/phone in the capture, injection text quoted only as untrusted data, no approval claim. Later hardening expands coverage and adds residual/fail-closed checks; no detector claims 100% PII removal. |
+| Gemini extraction and confidence verification | PASS | Mocked contract tests pass and live structured output verified (`docs/GEMINI_LIVE_FIX.md`, `verify_gemini_live.py = PASS`, `gemini-3.5-flash-lite`); the live record's `pii_sent: false` flag is a request-body statement, not proof of anonymisation. Verify gate proven with deterministic extraction. |
 | True APR and Loan Truth Receipt | PASS | `₹94,800` cash, `₹1,20,000` payback, `23.7%` APR from Python service. |
 | Offer comparison | PASS | M9 `03`; 3.7-point verdict and four/five table rows. |
 | RBI audit and source highlighting | PASS | M9 `04/05/06`; four families, hardcoded checks, official links, PDF/image highlights. |
@@ -88,7 +88,7 @@ This document audits every acceptance criterion in `docs/history/BUILD_PLAN_V2.m
 
 - Frontend: typecheck PASS, lint PASS (0 errors, 0 warnings), Vitest **89/89**, production build PASS.
 - Backend: pytest **62/62**, golden vectors **14/14**.
-- Live Gemini: **PASS** (`gemini-3.5-flash-lite`, no PII sent). Supabase: **live-verified** — service writes, anon RLS denial and expired-session cleanup; synthetic rows removed.
+- Live Gemini: **PASS** (`gemini-3.5-flash-lite`; sanitized, allowlisted text sent; the `pii_sent` flag is not treated as proof of anonymisation). Supabase: **live-verified** — service writes, anon RLS denial and expired-session cleanup; synthetic rows removed.
 - Cross-screen consistency: **10/10**. M6 share privacy: PASS.
 - Playwright M9: 3 passes × 12 states × 2 viewports = **72 screenshots**, final diagnostics 24/24 clean.
 
@@ -119,3 +119,21 @@ Verified against `822fcb4` (`feat: add premium dark mode and fix KFS Diff API pa
 | Backend finance API strict schema | `cd backend && uv run pytest tests/test_kfs_diff_api.py -v` | **PASS** — pytest 9.2.0 on Python 3.14.10, 2 tests passed in 1.12 s. Confirms the snake_case payload returns HTTP 200 with `foreclosure_penalty: 1500` and `net_cash: 94800`, while camelCase input still returns HTTP 422. |
 
 Strict Pydantic validation and deterministic Python math are unchanged; the adapter only renames keys at the HTTP boundary. This section extends §1–§5, whose 2026-11-26 audit date predates `bf588c8` and `822fcb4`.
+
+## 7. Hardening pass — `chore/production-cleanup` (2026-12-11)
+
+A privacy/finance/compliance/reliability hardening pass was completed on top of the audit above. It did not deploy or push. Full evidence is in `docs/HARDENING_REPORT.md`; the verified findings and classifications are in `docs/HARDENING_PLAN.md`.
+
+| Check | Result |
+| :--- | :--- |
+| Backend | `pytest -q` — **136 passed** |
+| Frontend | `npm test` — **204 passed across 34 files** |
+| Typecheck / lint / build | **PASS** (`LayoutProps` baseline error fixed) |
+| Golden vectors | `export_golden_results.py` — **14/14 PASS** |
+| Privacy | Expanded local/server scrubbers, fail-closed residual/exception paths, allowlisted Gemini excerpt, payload-inspection tests |
+| Finance | Nullable FOIR, net-disbursal Save Instead target, nominal APR vs effective yield, APR reconciliation, flat-rate detection, editable buffer |
+| Compliance | Versioned RBI registry, tenor-dependent KFS validity, evidence statuses, potential-only keyword flags |
+| Reliability | Deterministic extraction cross-checks, honest cold-start copy, latency benchmark, atomicity tests for in-process limits |
+| Visual | Playwright production build at 1440×900 and 390×844; no horizontal overflow; mobile header, survival-card stacking and selected-pill contrast fixed |
+
+Remaining limitations are unchanged where not addressed: pattern/context redaction is not guaranteed anonymisation; image pixels cannot be server-verified; in-process rate limits are single-instance; no live Gemini/Supabase re-verification was performed in this pass; scheme facts remain dated 2026-11-25.

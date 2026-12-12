@@ -1,20 +1,22 @@
 import { describe, expect, it } from "vitest";
 import {
   buildShareData,
-  monthsToSaveForPurchase,
+  monthsToSave,
   sharePlainText,
   shouldShowSaveInstead,
 } from "./actions";
 import { buildExplainer, VERNACULAR_OPTIONS } from "./vernacular";
 
 describe("M6 save-instead and privacy-safe share (AC-M6.2 / AC-M6.6)", () => {
-  it("counts months of saving the EMI for sub-₹1L purchases only", () => {
+  it("counts months of saving toward an explicit sub-₹1L target", () => {
     expect(shouldShowSaveInstead(99_999)).toBe(true);
     expect(shouldShowSaveInstead(100_000)).toBe(false);
     expect(shouldShowSaveInstead(null)).toBe(false);
-    expect(monthsToSaveForPurchase(80_000, 5_000)).toBe(16);
-    expect(monthsToSaveForPurchase(5_000, 5_000)).toBe(1);
-    expect(monthsToSaveForPurchase(5_000, 0)).toBeNull();
+    expect(monthsToSave(94_800, 5_000)).toBe(19);
+    expect(monthsToSave(80_000, 5_000)).toBe(16);
+    expect(monthsToSave(5_000, 5_000)).toBe(1);
+    expect(monthsToSave(5_000, 0)).toBeNull();
+    expect(monthsToSave(null, 5_000)).toBeNull();
   });
 
   it("never carries salary into share data or WhatsApp text", () => {

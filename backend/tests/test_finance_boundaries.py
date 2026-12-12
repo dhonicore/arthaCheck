@@ -57,7 +57,7 @@ def test_survival_slider_extremes_and_zero_income() -> None:
     assert over.effective_salary == 48_000 and over.unexpected_expense == 15_000
 
     zero = calculate_survival(SurvivalInputs(salary=0, expenses=10_000, existing_emis=2_000, new_emi=3_000))
-    assert zero.income_missing and zero.foir == 0 and zero.foir_zone == "danger"
+    assert zero.income_missing and zero.foir is None and zero.foir_zone == "danger"
     assert "income missing" in zero.foir_status_label
     assert math.isfinite(zero.planned_surplus) and math.isfinite(zero.shock_surplus)
 

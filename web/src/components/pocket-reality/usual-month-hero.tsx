@@ -8,6 +8,7 @@ import { AnimatedFigure } from "@/components/loan-xray/spring-figure";
 import { formatINR } from "@/lib/math";
 import { EXPENSE_PRESETS, formatSignedINR, type SurvivalResult } from "@/lib/survival";
 import type { ShockMode } from "@/lib/survival";
+import { useLanguage } from "@/lib/i18n";
 import { PlannedSavingsToggle } from "./pocket-inputs-card";
 import { SurvivalCards } from "./survival-cards";
 
@@ -25,6 +26,8 @@ interface WhatIfProps {
   includePlannedSavings: boolean;
   onTogglePlannedSavings: (checked: boolean) => void;
   onShockModeChange: (mode: ShockMode) => void;
+  realWorldBufferPercent: number;
+  onRealWorldBufferChange: (percent: number) => void;
 }
 
 /**
@@ -35,6 +38,7 @@ interface WhatIfProps {
  * unchanged.
  */
 export function UsualMonthVerdict({ result, instant = false }: { result: SurvivalResult; instant?: boolean }) {
+  const { t } = useLanguage();
   const short = result.realWorldSurplus < 0;
   const toughShort = !short && result.shockSurplus < 0;
   return (
@@ -44,7 +48,7 @@ export function UsualMonthVerdict({ result, instant = false }: { result: Surviva
       className="rounded-[20px] bg-surface p-5 shadow-card sm:p-7"
     >
       <p className="text-[11px] font-medium tracking-[0.08em] text-muted-ink uppercase sm:text-[12px]">
-        In a usual month
+        {t("hero.usualMonth")}
       </p>
       <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <AnimatedFigure
@@ -57,25 +61,25 @@ export function UsualMonthVerdict({ result, instant = false }: { result: Surviva
           }`}
         />
         <span className={`text-[14px] font-medium sm:text-[20px] ${short ? "text-danger-bright" : "text-mint-ink"}`}>
-          {short ? "short in a usual month" : "left after the EMI"}
+          {short ? t("hero.short") : t("hero.left")}
         </span>
       </div>
 
       <div className="mt-[18px] flex gap-3">
         <div className="min-w-0 flex-1 rounded-[12px] bg-canvas p-3.5">
-          <p className="text-[12px] text-muted-ink">Good</p>
+          <p className="text-[12px] text-muted-ink">{t("hero.planned")}</p>
           <p className={`tabular-figures mt-1 font-mono text-[16px] ${result.plannedSurplus < 0 ? "text-danger-bright" : "text-mint-ink"}`}>
             {formatSignedINR(result.plannedSurplus)}
           </p>
         </div>
         <div className="hidden min-w-0 flex-1 rounded-[12px] bg-canvas p-3.5 sm:block">
-          <p className="text-[12px] text-muted-ink">Usual</p>
+          <p className="text-[12px] text-muted-ink">{t("hero.usual")}</p>
           <p className={`tabular-figures mt-1 font-mono text-[16px] ${short ? "text-danger-bright" : "text-ink"}`}>
             {formatSignedINR(result.realWorldSurplus)}
           </p>
         </div>
         <div className="min-w-0 flex-1 rounded-[12px] bg-canvas p-3.5">
-          <p className="text-[12px] text-muted-ink">Tough</p>
+          <p className="text-[12px] text-muted-ink">{t("hero.tough")}</p>
           <p className={`tabular-figures mt-1 font-mono text-[16px] ${result.shockSurplus < 0 ? "text-danger-bright" : "text-ink"}`}>
             {formatSignedINR(result.shockSurplus)}
           </p>
@@ -85,19 +89,17 @@ export function UsualMonthVerdict({ result, instant = false }: { result: Surviva
       <p className="mt-4 text-[13px] leading-relaxed text-muted-ink" aria-live="polite">
         {short ? (
           <>
-            Your usual month already runs {formatSignedINR(result.realWorldSurplus)} short. A
-            smaller EMI or lower upfront costs could make it safer.
+            {t("hero.shortCopy")} ({formatSignedINR(result.realWorldSurplus)})
           </>
         ) : toughShort ? (
           <>
-            A tough month goes slightly negative. Keep a{" "}
+            {t("hero.toughCopy")}{" "}
             {result.shockMode === "pay_drop_10"
-              ? "10% pay dip"
-              : `${formatINR(result.shockBuffer)} emergency`}{" "}
-            buffer.
+              ? t("hero.payDip")
+              : `${formatINR(result.shockBuffer)} ${t("hero.emergency")}`}
           </>
         ) : (
-          <>A usual month leaves room to breathe. The scenarios below test tougher months.</>
+          <>{t("hero.room")}</>
         )}
       </p>
     </section>
@@ -118,7 +120,10 @@ export function WhatIfControls({
   includePlannedSavings,
   onTogglePlannedSavings,
   onShockModeChange,
+  realWorldBufferPercent,
+  onRealWorldBufferChange,
 }: WhatIfProps) {
+  const { t } = useLanguage();
   const reduceMotion = useReducedMotion();
   const isStressed = incomeChangePercent !== 0 || unexpectedExpense > 0;
   const incomeSign = incomeChangePercent > 0 ? "+" : "";
@@ -130,7 +135,7 @@ export function WhatIfControls({
         <div className="rounded-[16px] border border-hairline bg-field p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <label htmlFor="hero-income-change" className="text-[13px] font-medium text-label">
-              Pay change
+              {t("scenarios.payChange")}
             </label>
             <span
               data-testid="income-change-readout"
@@ -168,7 +173,7 @@ export function WhatIfControls({
         <div className="rounded-[16px] border border-hairline bg-field p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <label htmlFor="hero-unexpected-expense" className="text-[13px] font-medium text-label">
-              Extra expense this month
+              {t("scenarios.extraExpense")}
             </label>
             <span
               data-testid="unexpected-expense-readout"
@@ -229,6 +234,45 @@ export function WhatIfControls({
         </div>
       </div>
 
+      <div className="mt-4 rounded-[16px] border border-hairline bg-field p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <label htmlFor="hero-real-world-buffer" className="text-[13px] font-medium text-label">
+            {t("scenarios.smallSpends")}
+          </label>
+          <span
+            data-testid="real-world-buffer-readout"
+            className="tabular-figures text-[14px] font-medium text-ink"
+          >
+            {realWorldBufferPercent}% of living bills ({formatINR(result.upiLeakage)}/mo)
+          </span>
+        </div>
+        <div
+          className="mt-2 touch-pan-y select-none"
+          onPointerDown={() => onDragChange(true)}
+          onPointerUp={() => onDragChange(false)}
+          onPointerCancel={() => onDragChange(false)}
+        >
+          <Slider
+            id="hero-real-world-buffer"
+            aria-label="Everyday small spends as a percentage of living bills"
+            min={0}
+            max={30}
+            step={1}
+            value={[realWorldBufferPercent]}
+            onValueChange={(vals) => onRealWorldBufferChange(vals[0] ?? 0)}
+            className="min-h-12 touch-pan-y [&_[data-slot=slider-range]]:bg-ink [&_[data-slot=slider-thumb]]:size-6 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb]]:border-ink [&_[data-slot=slider-thumb]]:bg-surface [&_[data-slot=slider-thumb]]:after:-inset-3 [&_[data-slot=slider-track]]:h-2 [&_[data-slot=slider-track]]:bg-field-border"
+          />
+        </div>
+        <div className="tabular-figures flex items-center justify-between text-[11px] text-muted-ink">
+          <span>0%</span>
+          <span>15% default</span>
+          <span>30%</span>
+        </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-muted-ink">
+          {t("scenarios.smallSpendsNote")}
+        </p>
+      </div>
+
       <div className="mt-4">
         <PlannedSavingsToggle
           plannedSavings={plannedSavings}
@@ -252,8 +296,9 @@ export function WhatIfControls({
           : `${formatINR(result.shockBuffer)} emergency`}.
       </p>
       <p className="mt-2 border-t border-divider pt-3 text-[11px] leading-relaxed text-muted-ink">
-        Good month is your plan as written. Usual month adds about 15% of living bills for
-        everyday small spends. Tough month adds a{" "}
+        Planned month is your plan as written: the affordability amount (take-home pay minus living
+        bills and all EMIs) minus any savings or extra expense you add. Usual month adds{" "}
+        {realWorldBufferPercent}% of living bills for everyday small spends. Tough month adds a{" "}
         {result.shockMode === "pay_drop_10"
           ? "10% pay dip"
           : `${formatINR(result.shockBuffer)} emergency`}{" "}

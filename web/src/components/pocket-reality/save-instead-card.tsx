@@ -1,17 +1,21 @@
 "use client";
 
 import { formatINR } from "@/lib/math";
-import { monthsToSaveForPurchase, shouldShowSaveInstead } from "@/lib/actions";
+import { monthsToSave, shouldShowSaveInstead } from "@/lib/actions";
 
 interface SaveInsteadCardProps {
   principal: number | null;
+  deductions: number | null;
   emi: number;
 }
 
-export function SaveInsteadCard({ principal, emi }: SaveInsteadCardProps) {
-  if (principal === null || !shouldShowSaveInstead(principal)) return null;
-  const months = monthsToSaveForPurchase(principal, emi);
+export function SaveInsteadCard({ principal, deductions, emi }: SaveInsteadCardProps) {
+  const target =
+    principal === null ? null : Math.max(0, principal - Math.max(0, deductions ?? 0));
+  if (target === null || !shouldShowSaveInstead(target)) return null;
+  const months = monthsToSave(target, emi);
   if (months === null) return null;
+  const upfront = Math.max(0, deductions ?? 0);
 
   return (
     <section
@@ -25,12 +29,16 @@ export function SaveInsteadCard({ principal, emi }: SaveInsteadCardProps) {
           {months}
         </span>
         <h2 id="save-instead-heading" className="text-[15px] font-medium text-label">
-          {months === 1 ? "month" : "months"} of setting aside {formatINR(emi)} buys this {formatINR(principal)} purchase outright.
+          {months === 1 ? "month" : "months"} of setting aside {formatINR(emi)} reaches this{" "}
+          {formatINR(target)} target.
         </h2>
       </div>
       <p className="mt-3 text-[13px] leading-relaxed text-muted-ink">
-        Saving the same amount instead of borrowing means no interest and no EMI after the{" "}
-        {months === 1 ? "month" : "months"} — assuming you can genuinely pause the purchase for that long.
+        The target is net disbursal — the {formatINR(principal ?? 0)} sanctioned amount minus{" "}
+        {formatINR(upfront)} upfront deductions. It is a proxy for the cash you would set aside, not
+        cash already in hand. Saving it means no interest and no EMI after the{" "}
+        {months === 1 ? "month" : "months"} — assuming you can genuinely pause the purchase for that
+        long.
       </p>
     </section>
   );

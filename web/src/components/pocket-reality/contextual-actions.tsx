@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { buildShareData, monthsToSaveForPurchase, shouldShowSaveInstead } from "@/lib/actions";
+import { buildShareData, monthsToSave, shouldShowSaveInstead } from "@/lib/actions";
 import { calculateLoan } from "@/lib/math";
 import { toLoanResult } from "@/lib/m8-adapters";
 import { buildLenderQuestions, type LenderQuestionFinding, type NegotiationInput } from "@/lib/negotiation";
@@ -117,10 +117,12 @@ export function ContextualActions({
   );
 
   const govtVisible = shouldShowGovtMatcher({ apr: context.apr, foirZone: result.foirZone });
+  const saveTarget =
+    context.principal === null
+      ? null
+      : Math.max(0, context.principal - Math.max(0, context.deductions ?? 0));
   const saveInsteadVisible =
-    context.principal !== null &&
-    shouldShowSaveInstead(context.principal) &&
-    monthsToSaveForPurchase(context.principal, context.emi) !== null;
+    shouldShowSaveInstead(saveTarget) && monthsToSave(saveTarget, context.emi) !== null;
   const talkVisible = questions.length > 0;
   const exploreVisible = govtVisible || saveInsteadVisible;
 
@@ -178,7 +180,11 @@ export function ContextualActions({
               tenure={context.tenure}
               totalInterestAndFees={loan?.totalInterestAndFees ?? null}
             />
-            <SaveInsteadCard principal={context.principal} emi={context.emi} />
+            <SaveInsteadCard
+              principal={context.principal}
+              deductions={context.deductions}
+              emi={context.emi}
+            />
           </div>
         </Disclosure>
       )}

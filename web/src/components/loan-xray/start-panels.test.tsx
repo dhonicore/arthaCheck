@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import React from "react";
 import { renderToString } from "react-dom/server";
-import { PastePanel, UploadPanel } from "./start-panels";
+import { auditStatusText, PastePanel, UploadPanel } from "./start-panels";
 
 function renderUpload(busy: boolean): string {
   return renderToString(
@@ -46,6 +46,16 @@ describe("start upload panel", () => {
     expect(html).toContain('data-testid="scan-stage-2" data-state="active"');
     // Duplicate submission stays disabled while processing.
     expect(html).toContain("disabled");
+  });
+});
+
+describe("audit status copy", () => {
+  it("is honest about a slow cold start and never fakes completion", () => {
+    expect(auditStatusText("auditing", false, true)).toBe("Checking the sanitized terms…");
+    expect(auditStatusText("auditing", true, true)).toContain("cold start");
+    expect(auditStatusText("extracting", true, false)).toContain("on this device");
+    expect(auditStatusText("idle", false, true)).toContain("only sanitized text was sent");
+    expect(auditStatusText("idle", false, false)).toBeNull();
   });
 });
 

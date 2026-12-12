@@ -48,6 +48,7 @@ describe("KFS Diff comparison boundary", () => {
       total_payback: 120_000,
       total_interest_and_fees: 20_000,
       true_apr: 23.7,
+      effective_annual_yield: 26.5,
       apr_error: null,
       tenure: 24,
       emi: 5_000,

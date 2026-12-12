@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { FieldReviewWorkspace } from "@/components/loan-xray/verification-card";
 import { ClauseViewer } from "@/components/loan-xray/clause-viewer";
-import { Logomark } from "@/components/loan-xray/logomark";
+import { BrandLockup } from "@/components/brand/brand-intro";
 import { PrivacyPill } from "@/components/loan-xray/privacy-pill";
 import { RiskFlagCard } from "@/components/loan-xray/risk-flag-card";
 import { RiskSourceRail, RiskSourceSheet } from "@/components/loan-xray/risk-source-sheet";
@@ -221,10 +221,7 @@ export function CheckRisksScreen({ id }: { id: string }) {
       <header className="bg-canvas">
         <div className="app-shell flex h-16 items-center justify-between gap-3 sm:h-[72px]">
           <Link href="/" className="flex min-h-11 min-w-11 items-center gap-2.5 focus-visible:outline-none">
-            <Logomark className="size-[26px] shrink-0" />
-            <span className="truncate text-[16px] font-semibold tracking-[-0.01em] text-ink">
-              ArthaCheck
-            </span>
+            <BrandLockup />
           </Link>
           <div className="flex items-center gap-2">
             {session.sampleLoan && (

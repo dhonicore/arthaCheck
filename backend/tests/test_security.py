@@ -230,7 +230,7 @@ def test_usage_limit_returns_deterministic_only(monkeypatch: pytest.MonkeyPatch)
     assert body["ai_status"] == "semantic_unavailable"
     assert any("AI usage limit reached" in note for note in body["notes"])
     assert body["semantic_flags"] == []
-    assert len(body["deterministic_checks"]) == 3
+    assert len(body["deterministic_checks"]) >= 3
 
 
 def test_production_rejects_server_side_pdf_bytes(monkeypatch: pytest.MonkeyPatch) -> None:

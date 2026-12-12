@@ -64,7 +64,7 @@ FOIR thresholds map **only** to mint/amber/danger: `<40%` mint, `40–50%` amber
 - Never letterspace body copy. Use Indian digit grouping (`₹1,00,000`), keep the rupee symbol attached to the number, and never wrap a rupee figure from its unit.
 - Unknown required data renders `—` in muted ink. Optional fields left blank stay blank; they never fabricate a zero.
 
-**Verbatim copy anchors:** `Stays on your device` / `Processed on your device`; `Scan offer` / `Rough numbers`; `Drop the offer or paste the message. Nothing leaves this device.`; `Three numbers from the offer are enough to begin.`; `True APR`; `See full receipt`; `Sanctioned` / `Cash in hand` / `Deducted upfront` / `You pay back`; `See the breakdown`; `Edit loan`; `KFS Diff`; `Offer B costs 3.7 points more.`; `Cash in hand and total payback are shown for context, not ranked.`
+**Verbatim copy anchors:** `Local redaction ready` / `Redacted locally`; `Scan offer` / `Rough numbers`; `Drop the offer or paste the message. Detected identifiers are redacted on this device before anything is sent.`; `Three numbers from the offer are enough to begin.`; `True APR`; `See full receipt`; `Sanctioned` / `Cash in hand` / `Deducted upfront` / `You pay back`; `See the breakdown`; `Edit loan`; `KFS Diff`; `Offer B costs 3.7 points more.`; `Cash in hand and total payback are shown for context, not ranked.` Any privacy line must state that redaction is pattern/context based, not guaranteed anonymisation, and that manual entry is always available.
 
 ---
 

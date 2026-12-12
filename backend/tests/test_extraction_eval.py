@@ -84,6 +84,13 @@ def test_mocked_ceiling_never_counts_fallback_as_ai_success() -> None:
         # answers, the pipeline merges them. A fallback must never inflate
         # a "raw AI" score because no raw-AI score is read from final output.
         assert row["raw_mocked_mismatches"] == [], row["id"]
-        assert row["ai_status"] == "semantic_complete", row["id"]
+        # A fixture with no allowlisted financial/clause line is deliberately
+        # not transmitted. It must be recorded as such, never as a success.
+        if row["excerpt_sent"]:
+            assert row["ai_status"] == "semantic_complete", row["id"]
+        else:
+            assert row["ai_status"] == "semantic_unavailable", row["id"]
+        assert row["final_mismatches"] == [], row["id"]
+    assert summary["excerpts_sent"] + summary["excerpts_skipped_no_allowlisted_content"] == len(fixtures)
     assert summary["field_accuracy"] >= det["field_accuracy"], (summary, det)
     assert summary["schema_validity_rate"] == 1.0

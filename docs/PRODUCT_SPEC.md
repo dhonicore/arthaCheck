@@ -16,7 +16,7 @@
 | :--- | :--- | :--- |
 | **Loan Aggregators** *(Paisabazaar, BankBazaar)* | Commission-driven lead-gen; incentivized to push approvals and highlight low headline rates. | **Zero-conflict auditor** built strictly on the borrower's side with no lender commissions. |
 | **Standard EMI Calculators** *(Banks, Groww)* | Assumes `₹1,00,000` sanctioned = `₹1,00,000` in bank; ignores upfront fee deductions and living expenses. | **Net-disbursal & survival math** showing exact cash credited after fees and household impact. |
-| **Expense Trackers** *(Jupiter, Fi, Fold)* | Backward-looking; tracks historical spending rather than multi-year contract risk. | **Forward-looking stress simulator** modeling salary dips and emergency shocks. |
+| **Expense Trackers** *(Jupiter, Fi, Fold)* | Backward-looking; tracks historical spending rather than multi-year contract risk. | **Forward-looking stress simulator** modeling pay dips and emergency shocks. |
 | **Raw LLM Chat** *(ChatGPT PDF upload)* | Hallucinates IRR/APR math, lacks Indian RBI regulatory context, and gives generic definitions. | **Hybrid engine** combining client-side PII redaction, RBI KFS rules, and deterministic math. |
 
 ---
@@ -47,7 +47,7 @@
 **Goal:** Combine budgeting, loan impact, and what-if simulation into a single interactive view.
 
 1. **Minimalist Financial Inputs (3 Fields + 1 Toggle):**
-   * `Monthly Take-Home Salary` (e.g., ₹40,000)
+   * `Monthly take-home pay` (e.g., ₹40,000)
    * `Monthly Living Expenses` (Rent, groceries, utilities — e.g., ₹24,000)
    * `Existing Loan EMIs` (e.g., ₹3,000)
    * *Optional Toggle:* `Include Planned Savings` (e.g., ₹4,000 — kept separate because savings can pause in an emergency, whereas EMIs cannot).
@@ -59,14 +59,14 @@
      * `Over 50%` → **Red (High Debt-Trap / EMI Bounce Risk)**
    * **3-State Monthly Cashflow Survival:**
      * **Planned Month:** `₹4,000` surplus *(Paper budget)*
-     * **Real-World Month (+15% UPI Leakage Buffer):** `₹400` surplus *(Accounts for untracked micro-spends)*
+     * **Usual Month (editable small-spend buffer, default 15% of living bills):** `₹400` surplus *(Accounts for untracked micro-spends; the user can change the percentage)*
      * **Shock Month (₹5,000 Emergency or 10% Pay Drop):** `-₹4,600` *(Flags high risk of NACH bounce & CIBIL penalty)*
-   * **Inline Interactive Sliders:** Live sliders for `Salary Change` (`-20%` to `+20%`) and `Unexpected Expense` (`₹0` to `+₹15,000`) updating the verdict in real time.
+   * **Inline Interactive Sliders:** Live sliders for `Pay change` (`-20%` to `+20%`) and `Unexpected Expense` (`₹0` to `+₹15,000`) updating the verdict in real time.
 
 3. **Actionable Exit & Negotiation Layer:**
    * **1-Tap WhatsApp Negotiation / Cancellation Script:** Generates a ready-to-copy message based on exact KFS findings (e.g., requesting waiver of processing fees or removal of optional insurance, or invoking the RBI cooling-off clause).
    * **Save-Instead Counterfactual:** For small personal loans (`< ₹1,00,000`), shows how many months of saving the proposed EMI buys the item outright without interest.
-   * **Contextual Government Credit Matcher:** Triggered *only* when the loan has high APR (`> 15%`) or puts the user in the Amber/Red zone. Asks one question (*"What is this loan for?"*):
+   * **Contextual Government Credit Matcher:** Triggered *only* when the loan has high APR (`> 15%`) or puts the user in the Amber/Red zone. Asks one question (*"What is this loan for?"*) plus published screening conditions (new activity, official document, annual household income band, urban/rural location):
      * `Personal` → Hides immediately (no govt subsidy schemes apply).
      * `Business / Shop` · `Street Vending` · `Home Repair` → Runs a 2-question eligibility check against **4 credit-linked schemes** (**PM Mudra**, **PMEGP**, **PM SVANidhi**, **PMAY**) showing exact monthly EMI savings.
    * **Family Verdict Card & Vernacular Voice:** Exports a shareable WhatsApp summary image + 20-second audio explanation in Hindi, Kannada, or Tamil.
@@ -78,19 +78,20 @@
     +-----------------------------------------------------------------------------------+
     |                        CLIENT LAYER (Next.js / Browser)                           |
     |  1. PDF.js Renderer + Bounding-Box Citation Highlighter                           |
-    |  2. Local-First Regex PII Scrubber (Strips Name, PAN, Aadhaar, Phone, Acct No.)   |
+    |  2. Local-First PII Redaction (name, PAN, Aadhaar, phone, email,         |
+    |     address, account & related identifiers; residual check fails closed)  |
     |  3. Live Interactive Stress Sliders & Shareable Verdict Card Generator            |
     +-----------------------------------------+-----------------------------------------+
-                                              | Sanitized Text / Cropped Image
+                                              | Sanitized text / locally redacted image
                                               v
     +-----------------------------------------------------------------------------------+
     |                     API & ORCHESTRATION LAYER (FastAPI)                           |
     |                                                                                   |
     |   +-----------------------------------+   +-----------------------------------+   |
     |   |   HYBRID DOCUMENT INGESTION       |   |   DETERMINISTIC MATH ENGINE       |   |
-    |   |   • Tier 1: PyMuPDF / pdfplumber  |   |   • Net Disbursal & Fee Haircut   |   |
-    |   |     (Digital KFS + coordinates)   |-->|   • True APR (IRR Solver)         |   |
-    |   |   • Tier 2: Gemini Flash Vision   |   |   • FOIR & 3-State Survival Math  |   |
+    |   |   • Dev-only Tier 1: PyMuPDF /     |   |   • Net Disbursal & Fee Haircut   |   |
+    |   |     pdfplumber (prod rejects raw)  |-->| • True APR (nominal IRR × 12)     |   |
+    |   |   • Tier 2: Gemini (sanitized)     |   |   • FOIR & 3-State Survival Math  |   |
     |   |     (Scans/Screenshots -> JSON)   |   |   • Govt Scheme EMI Delta Calc    |   |
     |   +-----------------+-----------------+   +-----------------+-----------------+   |
     |                     |                                       |                     |
@@ -109,9 +110,9 @@
     +-----------------------------------------------------------------------------------+
 
 ### Key Architectural Guardrails
-1. **Client-Side PII Redaction:** Personal identifiers are scrubbed in-browser before network transmission so sensitive KYC data never touches external LLM APIs.
+1. **Client-Side PII Redaction:** Detected identifiers (name, PAN, Aadhaar, phone, email, address, account, card, passport, voter ID, driving licence and customer/loan identifiers) are redacted in-browser before network transmission. Only sanitized text and a locally redacted image may leave the device; a residual-identifier check fails closed and manual entry is always available. This is pattern/context redaction, not guaranteed anonymisation, and the UI must never claim otherwise.
 2. **Strict Schema Enforcement:** Vision/text extraction uses Structured Outputs (JSON Schema) with field-level confidence flags (`high` vs. `verify`). Low-confidence fields highlight in amber for one-tap user confirmation before math execution.
-3. **Rule-Backed Compliance Engine:** Hardcoded checks validate RBI KFS rules (3-working-day quote validity, cooling-off window disclosure, absence of unstated charges) alongside LLM semantic clause analysis.
+3. **Rule-Backed Compliance Engine:** Versioned RBI rule registry with `rule_id`, primary `source_url`, `effective_date`, `last_verified`, `applicability`, `conditions` and `severity`. Deterministic checks cover tenor-dependent KFS validity (3 working days for tenor ≥ 7 days, 1 working day for shorter tenors), cooling-off disclosure, unstated charges, APR reconciliation, flat-rate patterns and repayment-structure wording, alongside LLM semantic clause analysis. Statuses distinguish `pass`, `potential`, `confirmed`, `insufficient_info`, `not_applicable` and `outside_scope`; a missing clause is never treated as compliance.
 
 ---
 
@@ -120,9 +121,9 @@
 | Layer | Technology | Rationale |
 | :--- | :--- | :--- |
 | **Frontend** | **Next.js (App Router), TypeScript, Tailwind CSS** | Fast SSR, strong type safety for financial models, mobile-first responsive UI. |
-| **Client PDF & Privacy** | **PDF.js + Custom Regex Sanitizer** | Renders KFS pages with bounding-box highlights and strips PII locally in the browser. |
+| **Client PDF & Privacy** | **PDF.js + context-aware sanitizer** | Renders KFS pages, extracts digital text and locates clause quotes with local bounding-box highlights, and redacts detected identifiers in the browser. Redaction is pattern/context based, not guaranteed anonymisation; residual identifiers block transmission. |
 | **Backend API** | **Python + FastAPI** | High-performance async endpoints, native Pydantic schema validation, clean separation for financial math. |
-| **Document Parsing** | **PyMuPDF (`fitz`) / `pdfplumber`** | Fast, free coordinate-accurate text/table extraction for digital bank KFS PDFs. |
+| **Document Parsing** | **PDF.js (client) + dev-only PyMuPDF (`fitz`) / `pdfplumber`** | Production citation boxes are located locally by PDF.js; the backend PyMuPDF/pdfplumber path exists for development and never receives raw PDF bytes in production. |
 | **AI / Vision Layer** | **Gemini 2.5 Flash (Structured Outputs)** | Low-latency multimodal parsing for scanned PDFs/screenshots, RBI clause auditing, and vernacular translation. |
 | **Financial Math** | **NumPy / `numpy-financial` (or custom IRR solver)** | Exact deterministic computation of True APR (IRR), amortization schedules, and stress scenarios. |
 | **Database & Storage** | **Supabase (PostgreSQL)** | Stores anonymized KFS benchmarks, hardcoded govt credit scheme rules, and optional user session snapshots (auto-deleting raw uploads). |
@@ -143,8 +144,9 @@ Calculated as the annualized Internal Rate of Return ($\text{IRR}$) where the bo
 $$\text{Net Disbursal} = \sum_{t=1}^{n} \frac{\text{EMI}}{(1 + r_{\text{monthly}})^t}, \quad \text{True APR} = r_{\text{monthly}} \times 12$$
 
 ### 3. FOIR & 3-State Survival Surplus
-$$\text{FOIR} = \frac{\text{EMI}_{\text{existing}} + \text{EMI}_{\text{new}}}{\text{Net Monthly Salary}} \times 100$$
+$$\text{FOIR} = \frac{\text{EMI}_{\text{existing}} + \text{EMI}_{\text{new}}}{\text{Net Monthly Take-Home Pay}} \times 100$$
 
-* **Planned Surplus:** $S_{\text{planned}} = \text{Salary} - (\text{Expenses} + \text{EMI}_{\text{existing}} + \text{EMI}_{\text{new}} + \text{Savings})$
-* **Real-World Surplus:** $S_{\text{real}} = S_{\text{planned}} - (0.15 \times \text{Expenses})$
+* **Affordability amount:** $S_{\text{afford}} = \text{Take-home pay} - (\text{Expenses} + \text{EMI}_{\text{existing}} + \text{EMI}_{\text{new}})$. This is the money left after living bills and all EMIs, before optional savings or a simulated shock. "Left" in the usual-month view means this amount after the usual-month small-spend assumption.
+* **Planned Surplus:** $S_{\text{planned}} = S_{\text{afford}} - \text{Savings} - \text{Unexpected Expense}$
+* **Usual-Month Surplus:** $S_{\text{real}} = S_{\text{planned}} - (\text{buffer\%} \times \text{Expenses})$, where the buffer is a displayed, editable assumption (default 15%).
 * **Shock Surplus:** $S_{\text{shock}} = S_{\text{real}} - \text{ShockBuffer}$ *(Default: `₹5,000` emergency or `10%` income drop)*

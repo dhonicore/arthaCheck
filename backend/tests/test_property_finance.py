@@ -15,7 +15,7 @@ from app.services.loan_math import (
 )
 from app.services.rounding import round_half_up, round_signed_half_up
 from app.services.scheme_math import SchemeComparisonInput, compare_schemes
-from app.services.survival_math import SurvivalInputs, calculate_survival, months_to_save_for_purchase
+from app.services.survival_math import SurvivalInputs, calculate_survival, months_to_save
 
 money = st.integers(min_value=1, max_value=10_000_000)
 small_money = st.integers(min_value=0, max_value=500_000)
@@ -92,17 +92,20 @@ def test_survival_ordering_and_clamps(
     assert result.total_emis == existing + new_emi
     assert result.savings_applied == savings
     assert -20 <= income_change <= 20 and 0 <= unexpected <= 15_000
-    assert math.isfinite(result.foir) and result.foir >= 0
+    if result.income_missing:
+        assert result.foir is None
+    else:
+        assert result.foir is not None and math.isfinite(result.foir) and result.foir >= 0
     assert result.foir_status_label
 
 
 @settings(max_examples=100, deadline=None)
-@given(principal=money, emi=money)
-def test_months_to_save_is_ceiling_division(principal: int, emi: int) -> None:
-    months = months_to_save_for_purchase(principal, emi)
-    assert months is not None
-    assert months >= 1
-    assert (months - 1) * emi < principal <= months * emi
+@given(target=money, emi=money)
+def test_months_to_save_is_ceiling_division(target: int, emi: int) -> None:
+    months = months_to_save(target, emi)
+    if months is not None:
+        assert months >= 1
+        assert (months - 1) * emi < target <= months * emi
 
 
 @settings(max_examples=60, deadline=None)
